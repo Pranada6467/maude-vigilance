@@ -273,11 +273,14 @@ describe("search evidence under a changed cutoff", () => {
     expect(screen.queryByText("REPORT-2023-06-01")).toBeNull();
   });
 
-  it("re-runs an empty-query search that was still in flight when the cutoff changed", async () => {
+  it("waits for a query when comparison is enabled with an empty input", async () => {
     await openAt("2023-06-01");
     fireEvent.click(screen.getByRole("button", { name: "Compare Modes" }));
     pickDate("2024-01-01");
     await lastCall(RESOLVE, "2024-01-01").respond(entityBody("2024-01-01"));
+    expect(callsTo(COMPARE)).toHaveLength(0);
+    fireEvent.change(screen.getByLabelText("Search event descriptions"), {target: {value: "alarm"}});
+    fireEvent.click(screen.getByText("Compare Top-5"));
     await lastCall(COMPARE, "2024-01-01").respond(compareBody("2024-01-01"));
     expect(screen.getByText("REPORT-2024-01-01")).toBeTruthy();
   });
@@ -338,4 +341,35 @@ it("replays cluster clicks, attributes votes to results, and resets drafts on de
   fireEvent.submit(device.closest("form")!);
   await lastCall(RESOLVE).respond(entityBody(date, ""));
   expect(input.value).toBe("");
+});
+
+it("updates the workbench link after a successful date change", async () => {
+  await openAt("2023-06-01");
+  pickDate("2024-01-01");
+  expect(location.search).toContain("as_of=2023-06-01");
+  await lastCall(RESOLVE).respond(entityBody("2024-01-01"));
+  expect(location.search).toContain("as_of=2024-01-01");
+});
+
+it("opens a full report and removes stale hits if the replacement search fails", async () => {
+  await openAt("2023-06-01", "&q=alarm");
+  await lastCall(SEARCH).respond(searchBody("2023-06-01"));
+  fireEvent.click(screen.getByText("REPORT-2023-06-01"));
+  expect(document.querySelector(".full-description")?.textContent).toBe("alarm");
+  fireEvent(document.querySelector("dialog")!, new Event("close"));
+  fireEvent.click(screen.getByRole("button", {name: "BM25"}));
+  await lastCall(SEARCH).respond({detail:"Search unavailable"}, 503);
+  expect(screen.queryByText("REPORT-2023-06-01")).toBeNull();
+  expect(screen.getByText("Search unavailable")).toBeTruthy();
+});
+
+it("dismisses settings on outside click and Escape", async () => {
+  await openAt("2023-06-01");
+  const menu = document.querySelector<HTMLDetailsElement>(".settings")!;
+  fireEvent.click(menu.querySelector("summary")!);
+  fireEvent.keyDown(document, {key:"Escape"});
+  expect(menu.open).toBe(false);
+  fireEvent.click(menu.querySelector("summary")!);
+  fireEvent.click(screen.getByText("Export PDF").parentElement!);
+  expect(menu.open).toBe(false);
 });

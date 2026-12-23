@@ -1,3 +1,4 @@
+import "./stories.css";
 import { useState } from "react";
 import { DevicePlate } from "./components/DevicePlate";
 import demos from "./demos.json";

@@ -158,6 +158,16 @@ export function TimelineChart({ timeline, recalls }: TimelineChartProps) {
                 return (
                   <g
                     key={bucket.period}
+                    tabIndex={0}
+                    role="button"
+                    aria-label={`${bucket.period}, ${bucket.count} reports`}
+                    onClick={() => setHoveredPeriod(bucket.period)}
+                    onKeyDown={event => {
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        setHoveredPeriod(bucket.period);
+                      }
+                    }}
                     onMouseEnter={() => setHoveredPeriod(bucket.period)}
                     onFocus={() => setHoveredPeriod(bucket.period)}
                     style={{ cursor: "pointer" }}
@@ -204,7 +214,7 @@ export function TimelineChart({ timeline, recalls }: TimelineChartProps) {
                 <div>
                   <strong className="mono">{activeBucket.period}</strong>
                   <span className="muted-note"> · </span>
-                  <strong className="mono">{activeBucket.count.toLocaleString()} MDRs</strong>
+                  <strong className="mono">{activeBucket.count.toLocaleString()} {activeBucket.count === 1 ? "report" : "reports"}</strong>
                 </div>
                 <div className="pill-list">
                   {Object.entries(activeBucket.event_types).map(([evType, cnt]) => (

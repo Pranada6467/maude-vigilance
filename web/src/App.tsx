@@ -1,6 +1,7 @@
+import "./styles.css";
 import { DevicePlate } from "./components/DevicePlate";
 import demos from "./demos.json";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   buildDossierUrl,
   fetchHealth,
@@ -42,7 +43,7 @@ const DEMO_SCENARIOS = demos as DemoScenario[];
 interface EntityRequest {
   scope: ParsedDeviceScope;
   asOfDate: string;
-  jumpContext: TemporalJumpContext | null;
+  jumpContext: (TemporalJumpContext & { previousDate?: string }) | null;
   /** Search to run once this entity is on screen. */
   followUp?: { query?: string; openCompare?: boolean };
 }
@@ -51,7 +52,7 @@ interface EntityRequest {
 interface LoadedEntity {
   scope: ParsedDeviceScope;
   asOfDate: string;
-  jumpContext: TemporalJumpContext | null;
+  jumpContext: (TemporalJumpContext & { previousDate?: string }) | null;
   data: EntityResolveResponse;
 }
 
@@ -88,12 +89,31 @@ export function App() {
     return params.get("compare") === "1" || params.get("compare") === "true";
   });
   const [evalOpen, setEvalOpen] = useState(false);
+  const closeEval = useCallback(() => setEvalOpen(false), []);
 
   const resolved = loaded?.data ?? null;
   const activeScope = loaded?.scope ?? null;
   const loadedAsOf = loaded?.asOfDate ?? "";
   const temporalJump = loaded?.jumpContext ?? null;
   const resolving = pending !== null;
+
+  useEffect(() => {
+    const dismissMenus = (event: Event) => {
+      if (event instanceof KeyboardEvent && event.key !== "Escape") return;
+      document.querySelectorAll<HTMLDetailsElement>(".pick[open], .settings[open]").forEach(menu => {
+        if (event instanceof KeyboardEvent || !menu.contains(event.target as Node)) {
+          menu.open = false;
+          if (event instanceof KeyboardEvent) menu.querySelector("summary")?.focus();
+        }
+      });
+    };
+    document.addEventListener("click", dismissMenus);
+    document.addEventListener("keydown", dismissMenus);
+    return () => {
+      document.removeEventListener("click", dismissMenus);
+      document.removeEventListener("keydown", dismissMenus);
+    };
+  }, []);
 
   useEffect(() => {
     fetchHealth()
@@ -115,12 +135,14 @@ export function App() {
     const paramDevice = params.get("device")?.trim() || params.get("k")?.trim() || "";
     const paramAsOf = params.get("as_of")?.trim() || "";
     const paramQuery = params.get("q")?.trim() || "";
-    const effectiveCutoff = paramAsOf || todayIso();
-    if (paramAsOf) {
+    const effectiveCutoff = params.has("as_of") ? paramAsOf : todayIso();
+    if (params.has("as_of")) {
       setAsOfDate(paramAsOf);
     }
     if (paramDevice) {
       const scope = parseDeviceInput(paramDevice);
+      const code = parseDeviceInput(params.get("product") || "").product_code;
+      if (code && scope.brand_or_oem) scope.product_code = code;
       if (scope.k_number || scope.product_code || scope.brand_or_oem) {
         void loadEntity(
           {
@@ -163,6 +185,21 @@ export function App() {
     try {
       const data = await resolveDeviceEntity(scope, cutoff || undefined, ticket.signal);
       if (!ticket.isLatest()) return;
+      const url = new URL(window.location.href);
+      const params = url.searchParams;
+      params.delete("k");
+      params.delete("product");
+      params.set("device", describeScope(scope));
+      if (scope.brand_or_oem && scope.product_code) params.set("product", scope.product_code);
+      params.set("as_of", cutoff);
+      if (!options?.preserveSearch || followUp?.query) {
+        params.delete("q");
+        params.delete("compare");
+      }
+      if (followUp?.query) params.set("q", followUp.query);
+      if (followUp?.openCompare) params.set("compare", "1");
+      if (loaded) url.hash = "";
+      window.history.replaceState(window.history.state, "", url);
       setLoaded({ scope, asOfDate: cutoff, jumpContext, data });
       setPending(null);
       if (followUp?.query) {
@@ -192,7 +229,7 @@ export function App() {
         jumpContext: null,
         followUp: pending?.followUp,
       },
-      deviceInput,
+      describeScope(current.scope),
       { preserveSearch: true }
     );
   };
@@ -205,7 +242,10 @@ export function App() {
       return;
     }
     setActiveScenarioId(null);
-    void loadEntity({ scope, asOfDate, jumpContext: null }, deviceInput.trim());
+    const sameScope = activeScope && describeScope(activeScope) === describeScope(scope)
+      && activeScope.product_code === scope.product_code;
+    void loadEntity({ scope, asOfDate, jumpContext: null }, deviceInput.trim(),
+      { preserveSearch: Boolean(sameScope) });
   };
 
   const handleQuickPick = (item: TopEntityItem) => {
@@ -235,9 +275,10 @@ export function App() {
       cutoffDate,
     };
     setActiveScenarioId(null);
+    document.querySelector(".lookup")?.scrollIntoView?.({block: "center"});
     setAsOfDate(cutoffDate);
     void loadEntity(
-      { scope: activeScope, asOfDate: cutoffDate, jumpContext: jumpCtx },
+      { scope: activeScope, asOfDate: cutoffDate, jumpContext: { ...jumpCtx, previousDate: loadedAsOf } },
       describeScope(activeScope),
       { preserveSearch: true }
     );
@@ -266,6 +307,14 @@ export function App() {
       { preserveSearch: Boolean(scenario.query) }
     );
   };
+
+  useEffect(() => {
+    if (!loaded) return;
+    const id = window.location.hash.slice(1);
+    if (["activity", "patterns", "reports"].includes(id)) {
+      document.getElementById(id)?.scrollIntoView?.();
+    }
+  }, [loaded]);
 
   const suggestedQueries = useMemo(() => {
     if (!resolved) return [];
@@ -405,7 +454,18 @@ export function App() {
                 Excludes Box H9, remedial actions and later narratives.
               </div>
             </div>
+            {temporalJump?.previousDate !== undefined && (
+              <button className="btn btn-secondary btn-sm" onClick={() => handleCutoffChange(temporalJump.previousDate ?? "")}>
+                Back to {temporalJump.previousDate || "all dates"}
+              </button>
+            )}
             {(temporalJump || isHistoricalCutoff) && <button type="button" className="btn btn-secondary btn-sm" onClick={handleResetToLatest}>Reset to Latest</button>}
+          </div>
+        )}
+
+        {resolved && resolved.entity.total_mdrs_as_of === 0 && (
+          <div className="refresh-notice" role="status">
+            No reports in this sample for the selected device and date. Try a later date or another device.
           </div>
         )}
 
@@ -433,7 +493,7 @@ export function App() {
             aria-busy={resolving}
           >
             {/* 1. Resolved Device Entity & Provenance Card */}
-            <section className="panel" aria-label="Resolved Device Entity and Provenance">
+            <section className="panel" key={describeScope(activeScope)} aria-label="Resolved Device Entity and Provenance">
               <div className="panel-body">
                 <div className="entity-top-row">
                   <div>
@@ -646,7 +706,7 @@ export function App() {
         )}
       </main>
 
-      <EvalDrawer open={evalOpen} onClose={() => setEvalOpen(false)} />
+      <EvalDrawer open={evalOpen} onClose={closeEval} />
     </div>
   );
 }

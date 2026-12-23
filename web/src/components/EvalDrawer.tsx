@@ -238,6 +238,21 @@ export function EvalDrawer({ open, onClose }: EvalDrawerProps) {
     loadDrawerData();
   }, [open, loadDrawerData]);
 
+  useEffect(() => {
+    if (!open) return;
+    const previous = document.activeElement;
+    const escape = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    document.addEventListener("keydown", escape);
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.querySelector<HTMLButtonElement>(".drawer-header button:last-child")?.focus();
+    return () => {
+      document.removeEventListener("keydown", escape);
+      document.body.style.overflow = overflow;
+      if (previous instanceof HTMLElement) previous.focus();
+    };
+  }, [open, onClose]);
+
   if (!open) return null;
 
   const evalReport = data && isEvalReport(data) ? data : null;
@@ -471,7 +486,7 @@ export function EvalDrawer({ open, onClose }: EvalDrawerProps) {
                       </div>
                     )}
 
-                  <table className="data-table">
+                  <div className="scroll-table" tabIndex={0}><table className="data-table">
                     <thead>
                       <tr>
                         <th>Channel / Mode</th>
@@ -526,7 +541,7 @@ export function EvalDrawer({ open, onClose }: EvalDrawerProps) {
                         );
                       })}
                     </tbody>
-                  </table>
+                  </table></div>
                 </div>
               )}
 
@@ -540,7 +555,7 @@ export function EvalDrawer({ open, onClose }: EvalDrawerProps) {
                       {trainTestTable.testCases}
                     </span>
                   </div>
-                  <table className="data-table">
+                  <div className="scroll-table" tabIndex={0}><table className="data-table">
                     <thead>
                       <tr>
                         <th>Mode</th>
@@ -571,7 +586,7 @@ export function EvalDrawer({ open, onClose }: EvalDrawerProps) {
                         </tr>
                       ))}
                     </tbody>
-                  </table>
+                  </table></div>
                 </div>
               )}
 
@@ -591,7 +606,7 @@ export function EvalDrawer({ open, onClose }: EvalDrawerProps) {
                           <div className="meta-cell-label" style={{ marginBottom: 6 }}>
                             {sliceTable.title}
                           </div>
-                          <table className="data-table">
+                          <div className="scroll-table" tabIndex={0}><table className="data-table">
                             <thead>
                               <tr>
                                 <th>Query Slice</th>
@@ -618,7 +633,7 @@ export function EvalDrawer({ open, onClose }: EvalDrawerProps) {
                                 </tr>
                               ))}
                             </tbody>
-                          </table>
+                          </table></div>
                         </div>
                       );
                     })}

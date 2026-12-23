@@ -181,6 +181,11 @@ export function SearchPanel({
   const [compareResponse, setCompareResponse] = useState<SearchCompareResponse | null>(null);
   // Single and compare searches share one slot: only one result view is on screen at a time.
   const searchRequests = useLatestRequest();
+  const [selectedHit, setSelectedHit] = useState<SearchHit | null>(null);
+  const reportDialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (selectedHit) reportDialog.current?.showModal?.();
+  }, [selectedHit]);
   const [votes, setVotes] = useState<Record<string, "up" | "down">>({});
 
   const scopeKey = `${scope.k_number ?? ""}|${scope.product_code ?? ""}|${scope.brand_or_oem ?? ""}`;
@@ -203,14 +208,29 @@ export function SearchPanel({
     return merged.slice(0, 6);
   }, [suggestedQueries]);
 
+  const beginSearch = (targetQuery: string) => {
+    const ticket = searchRequests.begin();
+    setResponse(null);
+    setCompareResponse(null);
+    setSelectedHit(null);
+    setVotes({});
+    if (!targetQuery.trim()) {
+      setLoading(false);
+      setError("Enter a search term or select a suggestion.");
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    return ticket;
+  };
+
   const executeSingleSearch = async (
     targetQuery: string,
     targetMode: RetrievalMode,
     targetAsOf: string = asOfDate
   ) => {
-    const ticket = searchRequests.begin();
-    setLoading(true);
-    setError(null);
+    const ticket = beginSearch(targetQuery);
+    if (!ticket) return;
     try {
       const res = await runScopedSearch(
         {
@@ -240,9 +260,8 @@ export function SearchPanel({
     targetAsOf: string = asOfDate,
     withRerank: boolean = includeRerank
   ) => {
-    const ticket = searchRequests.begin();
-    setLoading(true);
-    setError(null);
+    const ticket = beginSearch(targetQuery);
+    if (!ticket) return;
     try {
       const res = await runCompareSearch(
         {
@@ -296,6 +315,8 @@ export function SearchPanel({
 
     if (scopeChanged || asOfChanged) {
       searchRequests.cancel();
+      setSelectedHit(null);
+      setVotes({});
       setLoading(false);
       setResponse(null);
       setCompareResponse(null);
@@ -349,6 +370,14 @@ export function SearchPanel({
   const handleToggleCompare = () => {
     const next = !compareMode;
     setCompareMode(next);
+    if (!queryText.trim()) {
+      searchRequests.cancel();
+      setLoading(false);
+      setResponse(null);
+      setCompareResponse(null);
+      setError(null);
+      return;
+    }
     if (next) {
       void executeCompareSearch(queryText);
     } else if (loading || queryText.trim() || compareResponse) {
@@ -365,7 +394,7 @@ export function SearchPanel({
   const executedQuery = (compareMode ? compareResponse : response)?.filters.query_text ?? "";
 
   const handleVote = (hit: SearchHit, vote: "up" | "down", activeMode: string) => {
-    setVotes((prev) => ({ ...prev, [hit.mdr_report_key]: vote }));
+    setVotes((prev) => ({ ...prev, [activeMode + hit.mdr_report_key]: vote }));
     void postUsageEvent({
       invite_code: inviteCode,
       event_type: "feedback",
@@ -381,6 +410,7 @@ export function SearchPanel({
   };
 
   const handleReportClick = (hit: SearchHit, activeMode: string) => {
+    setSelectedHit(hit);
     void postUsageEvent({
       invite_code: inviteCode,
       event_type: "click",
@@ -396,6 +426,27 @@ export function SearchPanel({
 
   return (
     <section className="panel" aria-label="Scoped As-Of Hybrid Search">
+      {selectedHit && (
+        <dialog ref={reportDialog} className="report-dialog" aria-labelledby="report-heading"
+          onClose={() => setSelectedHit(null)}
+          onClick={event => {
+            if (event.target === event.currentTarget) event.currentTarget.close();
+          }}>
+          <div className="panel-body">
+            <div className="panel-header">
+              <h2 id="report-heading" className="panel-title">
+                Report {selectedHit.report_number || selectedHit.mdr_report_key}
+              </h2>
+              <button className="btn btn-secondary" onClick={() => reportDialog.current?.close()}>Close</button>
+            </div>
+            <p>{[selectedHit.brand_name, selectedHit.model_number, selectedHit.event_type,
+              selectedHit.date_received].filter(Boolean).join(" · ")}</p>
+            <h3>Earliest event description</h3>
+            <p className="full-description">{selectedHit.earliest_description || "No description available."}</p>
+            {selectedHit.product_problems.length > 0 && <p>{selectedHit.product_problems.join(" · ")}</p>}
+          </div>
+        </dialog>
+      )}
       <div className="panel-header">
         <div>
           <h2 className="panel-title">
@@ -403,7 +454,7 @@ export function SearchPanel({
           </h2>
           <div className="panel-subtitle">
             {compareMode
-              ? "Compare the five highest-ranked reports from each search method."
+              ? "Enter a search term to compare the top five reports from each method."
               : "Search the first event descriptions available at the selected date."}
           </div>
         </div>
@@ -425,7 +476,7 @@ export function SearchPanel({
               onClick={() => {
                 const next = !includeRerank;
                 setIncludeRerank(next);
-                void executeCompareSearch(queryText, asOfDate, next);
+                if (queryText.trim()) void executeCompareSearch(queryText, asOfDate, next);
               }}
               aria-pressed={includeRerank}
               title="Include optional ONNX cross-encoder hybrid_rerank column"
@@ -460,6 +511,7 @@ export function SearchPanel({
             placeholder='Enter a device code or failure symptom...'
             value={queryText}
             onChange={(e) => {
+              setError(null);
               setQueryText(e.target.value);
               onQueryChange(e.target.value);
             }}
@@ -490,6 +542,9 @@ export function SearchPanel({
         </div>
 
         {error && <div className="error-banner">{error}</div>}
+        {executedQuery && executedQuery !== queryText.trim() && (
+          <p role="status">Showing results for “{executedQuery}”. Run the search to update them.</p>
+        )}
 
         {/* Side-by-Side Retriever Comparison Mode */}
         {compareMode && compareResponse && (
@@ -568,7 +623,7 @@ export function SearchPanel({
                             hit,
                             compareResponse.extracted_query_codes
                           );
-                          const currentVote = votes[hit.mdr_report_key];
+                          const currentVote = votes[modeKey + hit.mdr_report_key];
 
                           return (
                             <article
@@ -581,9 +636,9 @@ export function SearchPanel({
                               <div className="compare-hit-top">
                                 <div className="pill-list">
                                   <span className="hit-rank">#{rank}</span>
-                                  <strong className="mono" style={{ fontSize: 12 }}>
+                                  <button type="button" className="mono report-link" title="Open full report">
                                     {hit.report_number || hit.mdr_report_key}
-                                  </strong>
+                                  </button>
                                 </div>
                                 <span className="badge badge-score">
                                   {hit.score.toFixed(4)}
@@ -692,7 +747,7 @@ export function SearchPanel({
             ) : (
               <div className="hits-list">
                 {response.hits.map((hit, idx) => {
-                  const currentVote = votes[hit.mdr_report_key];
+                  const currentVote = votes[mode + hit.mdr_report_key];
                   return (
                     <article
                       key={hit.mdr_report_key}
@@ -702,9 +757,9 @@ export function SearchPanel({
                       <div className="hit-header">
                         <div className="hit-id-row">
                           <span className="hit-rank">#{idx + 1}</span>
-                          <strong className="mono">
+                          <button type="button" className="mono report-link" title="Open full report">
                             {hit.report_number || hit.mdr_report_key}
-                          </strong>
+                          </button>
                           <span className="badge mono">{hit.date_received}</span>
                           {hit.event_type && <span className="badge">{hit.event_type}</span>}
                           {hit.pma_pmn_number && (

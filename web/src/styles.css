@@ -1278,3 +1278,32 @@ button:disabled { cursor: wait; }
   .jump-links { position: static; }
   .workspace-evidence > div { scroll-margin-top: 10px; }
 }
+
+/* Keep the search controls in view when an empty report panel gains results. */
+#reports:target, #reports:focus-within { min-height: calc(100dvh - 72px); }
+
+.report-link { color: var(--accent); font-size: 12px; font-weight: 600; padding: 0; background: none; border: none; overflow-wrap: anywhere; text-align: left; }
+.report-link:hover { text-decoration: underline; }
+.report-dialog { width: min(680px, 92vw); padding: 0; max-height: 85dvh; border: 0; border-radius: 12px; color: var(--ink); overflow-wrap: anywhere; }
+.report-dialog::backdrop { background: #0f172a80; }
+.report-dialog .panel-header { padding: 0 0 12px; }
+.full-description { line-height: 1.7; white-space: pre-wrap; }
+body:has(.report-dialog[open]) { overflow: hidden; }
+.compare-grid-four { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.compare-hit-top, .compare-hit-footer, .hit-header, .hit-footer { flex-wrap: wrap; }
+@media (max-width: 760px) {
+  .compare-grid-four { grid-template-columns: 1fr; }
+  .drawer-header { flex-wrap: wrap; }
+}
+
+.drawer-panel { height: 100dvh; max-width: 100%; }
+.drawer-body { overflow-wrap: anywhere; overscroll-behavior: contain; }
+.drawer-body > section { min-width: 0; flex-shrink: 0; }
+.drawer-section-head, .gate-card-head { flex-wrap: wrap; }
+.drawer-panel .badge { white-space: normal; }
+.scroll-table { max-width: 100%; overflow-x: auto; }
+.scroll-table table { overflow-wrap: normal; }
+@media (max-width: 520px) {
+  .drawer-body, .drawer-header { padding: 12px; }
+  .drawer-header { gap: 10px; }
+}
