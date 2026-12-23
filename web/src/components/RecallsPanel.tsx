@@ -1,12 +1,10 @@
-import type { LinkedRecallSummary, TemporalJumpContext } from "../types";
+import type { LinkedRecallSummary } from "../types";
 
 interface RecallsPanelProps {
   recalls: LinkedRecallSummary[];
   activeAsOfDate: string;
   isHistoricalCutoff: boolean;
-  temporalJump: TemporalJumpContext | null;
   onJumpPreRecall: (recall: LinkedRecallSummary, cutoffDate: string) => void;
-  onResetToLatest: () => void;
 }
 
 function isClassOne(classification: string): boolean {
@@ -28,52 +26,23 @@ export function RecallsPanel({
   recalls,
   activeAsOfDate,
   isHistoricalCutoff,
-  temporalJump,
   onJumpPreRecall,
-  onResetToLatest,
 }: RecallsPanelProps) {
   return (
     <section className="panel" aria-label="Linked FDA Recalls">
       <div className="panel-header">
         <div>
           <h2 className="panel-title">
-            Linked FDA Class I / II Recalls
+            Linked FDA recalls
             <span className="badge mono">{recalls.length}</span>
           </h2>
           <div className="panel-subtitle">
-            Joined recall &amp; enforcement records with 1-click 6m pre-recall temporal jump
+            Class I and II recalls available at the selected date
           </div>
         </div>
-        {(isHistoricalCutoff || temporalJump) && (
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={onResetToLatest}
-          >
-            Reset to Latest
-          </button>
-        )}
       </div>
 
       <div className="panel-body">
-        {temporalJump && (
-          <div className="recall-leakage-proof">
-            <div>
-              <strong>Pre-Recall Inspection Active:</strong>{" "}
-              <span className="mono">{temporalJump.recallNumber}</span> (initiated{" "}
-              <span className="mono">{temporalJump.initiationDate}</span>) is structurally
-              excluded at cutoff <span className="mono">{temporalJump.cutoffDate}</span>.
-            </div>
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={onResetToLatest}
-            >
-              Reset to Latest
-            </button>
-          </div>
-        )}
-
         {recalls.length === 0 ? (
           <div className="muted-note">
             No linked Class I or Class II FDA recalls matched this device scope before{" "}
@@ -143,17 +112,8 @@ export function RecallsPanel({
                         }`}
                         onClick={() => onJumpPreRecall(rec, preRecallDate)}
                       >
-                        Inspect 6m Pre-Recall (As-Of {preRecallDate})
+                        View 180 days earlier · {preRecallDate}
                       </button>
-                      {(isHistoricalCutoff || isJumpTarget) && (
-                        <button
-                          type="button"
-                          className="btn btn-secondary btn-sm"
-                          onClick={onResetToLatest}
-                        >
-                          Reset to Latest
-                        </button>
-                      )}
                     </div>
                   )}
                 </article>

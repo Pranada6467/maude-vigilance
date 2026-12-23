@@ -11,11 +11,11 @@ export function ClustersPanel({ clusters, onSelectCode }: ClustersPanelProps) {
       <div className="panel-header">
         <div>
           <h2 className="panel-title">
-            Failure-Mode Clusters &amp; Grounded Evidence
+            Failure modes
             <span className="badge mono">{clusters.length}</span>
           </h2>
           <div className="panel-subtitle">
-            Hardware failure groupings with verbatim character-offset quotes from earliest descriptions
+            Select a code to search reports. Quotes come from the earliest event descriptions.
           </div>
         </div>
       </div>
@@ -23,7 +23,7 @@ export function ClustersPanel({ clusters, onSelectCode }: ClustersPanelProps) {
       <div className="panel-body">
         {clusters.length === 0 ? (
           <div className="muted-note">
-            No failure clusters constructed for the current as-of device scope.
+            No failure modes found for this device and date.
           </div>
         ) : (
           <div className="clusters-grid">

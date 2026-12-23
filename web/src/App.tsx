@@ -1,3 +1,4 @@
+import { DevicePlate } from "./components/DevicePlate";
 import demos from "./demos.json";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -251,6 +252,7 @@ export function App() {
 
   const handleRunDemoScenario = (scenario: DemoScenario) => {
     const cutoff = scenario.asOfDate ?? todayIso();
+    document.querySelector(".lookup")?.scrollIntoView?.({block: "center"});
     setActiveScenarioId(scenario.id);
     setAsOfDate(cutoff);
     void loadEntity(
@@ -291,167 +293,92 @@ export function App() {
       ? "gate-dot-pass"
       : "gate-dot-fail";
 
+  const categories = [
+    ["FRN", "Infusion pumps"],
+    ["CBK", "Facility ventilators"],
+    ["OWB", "Fluoroscopic X-ray systems"],
+  ] as const;
+  const cases = (
+    <section className="cases" aria-label="Demo scenarios">
+      <h2>Pre-recall case studies</h2>
+      {DEMO_SCENARIOS.map((sc) => (
+        <button key={sc.id} type="button" aria-label={sc.label}
+          className={activeScenarioId === sc.id ? "demo-scenario-btn-active" : ""}
+          onClick={() => handleRunDemoScenario(sc)} disabled={resolving}>
+          <span className="mono">{sc.productCode}</span>
+          <strong>{sc.label.split(" K")[0]}</strong>
+          <span>{sc.query}</span>
+          <span className="mono">{sc.displayLabel}</span>
+          <time>{sc.asOfDate}</time>
+          <span className="arrow">→</span>
+        </button>
+      ))}
+    </section>
+  );
+
   return (
-    <div>
-      {/* Top Compliance Banner */}
-      <div className="compliance-bar">
-        <div className="compliance-bar-inner">
-          <div className="compliance-notice">
-            <span className="compliance-dot" aria-hidden="true" />
-            <span>
-              Public FDA data only (FRN · CBK · OWB) — do not paste confidential complaint data.
-            </span>
-          </div>
-          <div className="status-controls">
-            {health && (
-              <>
-                <span className="sys-pill">DB: {health.backend}</span>
-                <span className="sys-pill">
-                  PDF: {health.chrome_available ? "Chrome Ready" : "Unavailable"}
-                </span>
-              </>
-            )}
-            <button
-              type="button"
-              className="eval-trigger-btn"
-              onClick={() => setEvalOpen(true)}
-            >
-              <span className={`gate-dot ${gateDotClass}`} />
-              Eval Gates &amp; Telemetry
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Workstation Masthead & Controls Bar */}
-      <header className="workstation-header">
-        <div className="workstation-header-inner">
-          <div className="brand-row">
-            <div className="brand-title-group">
-              <span className="brand-wordmark">REVAMP</span>
-              <span className="brand-tag">MAUDE Vigilance Workstation</span>
+    <div className={resolved ? "inspecting" : "exploring"}>
+      <header className="mast">
+        <nav aria-label="Main">
+          <a href="./" className="logo">
+            <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+              <rect width="32" height="32" rx="8" fill="currentColor"/>
+              <path d="M4 17H10L14 7L18 25L22 14L24 17H28" stroke="white" strokeWidth="2.3" strokeLinejoin="round" fill="none"/>
+            </svg>
+            MAUDE <span>Vigilance</span>
+          </a>
+          <a href="?workbench" className="nav-current">Explorer</a>
+          <button type="button" onClick={() => setEvalOpen(true)}>
+            <i className={gateDotClass}/> Evaluation
+          </button>
+          <a className="source-link" href="https://github.com/Pranada6467/maude-vigilance" target="_blank" rel="noreferrer">GitHub ↗</a>
+          <details className="settings">
+            <summary aria-label="Workspace settings" title="Workspace settings">
+              <svg width="20" height="20" viewBox="0 0 20 20" stroke="currentColor" fill="white" strokeWidth="1.6">
+                <path d="M2 6H18M2 14H18"/><circle cx="7" cy="6" r="2.4"/><circle cx="13" cy="14" r="2.4"/>
+              </svg>
+            </summary>
+            <div>
+              <label htmlFor="invite-input">Invite code (optional)</label>
+              <input id="invite-input" className="text-input" value={inviteCode} onChange={e=>setInviteCode(e.target.value)}/>
+              {health && <small>Database · {health.backend} / PDF · {health.chrome_available ? "Ready" : "Unavailable"}</small>}
             </div>
-            {loadedAsOf && (
-              <div className="watermark-indicator">
-                AS-OF CUTOFF: {loadedAsOf}
-                {resolved?.as_of_watermark_key !== null &&
-                resolved?.as_of_watermark_key !== undefined
-                  ? ` · mdr_text_key <= #${resolved.as_of_watermark_key.toLocaleString()}`
-                  : ""}
-              </div>
-            )}
-          </div>
-
-          <form className="controls-form" onSubmit={handleResolveSubmit}>
-            <div className="field-group">
-              <label className="field-label" htmlFor="device-input">
-                <span>Device Target (K-Number, Product Code, or Brand / OEM)</span>
-              </label>
-              <input
-                id="device-input"
-                type="text"
-                className="text-input"
-                placeholder="e.g. K133532, K162877, FRN, Baxter, CareFusion, Philips..."
-                value={deviceInput}
-                onChange={(e) => setDeviceInput(e.target.value)}
-              />
-            </div>
-
-            <div className="field-group">
-              <label className="field-label" htmlFor="asof-input">
-                <span>As-Of Date</span>
-                {asOfDate && (
-                  <button
-                    type="button"
-                    style={{
-                      border: "none",
-                      background: "transparent",
-                      color: "var(--accent)",
-                      cursor: "pointer",
-                      fontSize: 11,
-                      padding: 0,
-                    }}
-                    onClick={() => handleCutoffChange("")}
-                  >
-                    Clear
-                  </button>
-                )}
-              </label>
-              <input
-                id="asof-input"
-                type="date"
-                className="text-input mono"
-                value={asOfDate}
-                onChange={(e) => handleCutoffChange(e.target.value)}
-              />
-            </div>
-
-            <div className="field-group">
-              <label className="field-label" htmlFor="invite-input">
-                <span>Invite Code (Optional)</span>
-              </label>
-              <input
-                id="invite-input"
-                type="text"
-                className="text-input mono"
-                placeholder="pilot-team-01"
-                value={inviteCode}
-                onChange={(e) => setInviteCode(e.target.value)}
-              />
-            </div>
-
-            <button type="submit" className="btn btn-primary" disabled={resolving}>
-              {resolving ? "Resolving…" : "Inspect Device"}
-            </button>
-          </form>
-
-          <div className="demo-scenarios-bar" aria-label="Demo Scenarios">
-            <span className="quick-picks-label">Demo Scenarios:</span>
-            {DEMO_SCENARIOS.map((sc) => (
-              <button
-                key={sc.id}
-                type="button"
-                className={`demo-scenario-btn ${
-                  activeScenarioId === sc.id ? "demo-scenario-btn-active" : ""
-                }`}
-                onClick={() => handleRunDemoScenario(sc)}
-                disabled={resolving}
-              >
-                <span className="badge badge-code">{sc.productCode}</span>
-                <span>{sc.label.replace(/^(?:FRN|CBK|OWB)\s*·\s*/, "")}</span>
-              </button>
-            ))}
-          </div>
-
-          {topEntities.length > 0 && (
-            <div className="quick-picks" aria-label="Top resolved devices">
-              <span className="quick-picks-label">Quick Pick:</span>
-              {topEntities.slice(0, 10).map((item) => {
-                const isSelected =
-                  (item.k_number && activeScope?.k_number === item.k_number) ||
-                  (!item.k_number && activeScope?.brand_or_oem === item.canonical_oem);
-                return (
-                  <button
-                    key={item.entity_id}
-                    type="button"
-                    className={`chip-btn ${isSelected ? "chip-btn-active" : ""}`}
-                    onClick={() => handleQuickPick(item)}
-                  >
-                    <span className="mono">{item.k_number || item.canonical_oem}</span>
-                    <span className="badge mono" style={{ padding: "0 5px", fontSize: 10 }}>
-                      {item.product_code}
-                    </span>
-                    <span className="chip-count">{item.mdr_count.toLocaleString()}</span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
+          </details>
+        </nav>
       </header>
-
-      {/* Main Workspace */}
       <main className="workspace-main">
+        {!resolved && <div className="intro">
+          <h1>Device explorer</h1>
+          <p>Search FDA adverse event reports and see what was reported before a recall.</p>
+        </div>}
+        <div>
+          <form className="lookup" onSubmit={handleResolveSubmit}>
+            <label className="device-field">
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15L21 21"/></svg>
+              <input id="device-input" aria-label="Device Target" placeholder="Search by manufacturer, brand, K-number or product code"
+                value={deviceInput} onChange={e=>setDeviceInput(e.target.value)} />
+            </label>
+            <label className="date-field">As of
+              <input id="asof-input" aria-label="As-Of Date" type="date" value={asOfDate} onChange={e=>handleCutoffChange(e.target.value)}/>
+            </label>
+            <button type="submit" className="btn btn-primary" disabled={resolving}>{resolving ? "Loading…" : "Inspect Device"}</button>
+          </form>
+          <div className="under-search">
+            <span>Public FDA data only. Don’t enter confidential complaint data.</span>
+            {topEntities.length > 0 && <details className="pick">
+              <summary>Top devices</summary>
+              <div>{topEntities.map(item=>
+                <button key={item.entity_id} type="button" onClick={e=>{
+                  e.currentTarget.closest("details")?.removeAttribute("open");
+                  handleQuickPick(item);
+                }}>
+                  <strong>{item.canonical_oem}</strong>
+                  <span className="mono">{item.k_number || item.product_code}</span>
+                  <span>{item.mdr_count.toLocaleString()} reports</span>
+                </button>)}</div>
+            </details>}
+          </div>
+        </div>
         {resolveError && <div className="error-banner">{resolveError}</div>}
 
         {pending && loaded && (
@@ -468,115 +395,37 @@ export function App() {
           </div>
         )}
 
-        {/* As-Of Watermark Active Banner */}
         {resolved && loadedAsOf && (
-          <div
-            className={`watermark-banner ${
-              temporalJump || isHistoricalCutoff
-                ? "watermark-banner-historical"
-                : "watermark-banner-latest"
-            }`}
-            role="status"
-            aria-live="polite"
-          >
-            <div className="watermark-banner-left">
-              <span
-                className={`badge mono ${
-                  temporalJump || isHistoricalCutoff ? "badge-class2" : "badge-verified"
-                }`}
-              >
-                {temporalJump || isHistoricalCutoff
-                  ? `AS-OF WATERMARK ACTIVE · Historical Pre-Recall Cutoff (${loadedAsOf})`
-                  : `AS-OF WATERMARK ACTIVE · Latest Snapshot (${loadedAsOf})`}
-              </span>
+          <div className={`watermark-banner ${isHistoricalCutoff ? "watermark-banner-historical" : "watermark-banner-latest"}`} role="status">
+            <div>
+              <strong className="watermark-indicator">Reports received before {loadedAsOf}</strong>
+              {temporalJump && <span> · Before recall {temporalJump.recallNumber} ({temporalJump.classification}, initiated {temporalJump.initiationDate})</span>}
               <div className="watermark-banner-text">
-                {temporalJump ? (
-                  <>
-                    <strong>
-                      6m Pre-Recall View for{" "}
-                      <span className="mono">{temporalJump.recallNumber}</span> (
-                      {temporalJump.classification}, initiated{" "}
-                      <span className="mono">{temporalJump.initiationDate}</span>):
-                    </strong>{" "}
-                    strictly bounded to <span className="mono">date_received &lt; {loadedAsOf}</span>
-                  </>
-                ) : isHistoricalCutoff ? (
-                  <>
-                    <strong>Historical Pre-Recall Cutoff:</strong> strictly bounded to{" "}
-                    <span className="mono">date_received &lt; {loadedAsOf}</span>
-                  </>
-                ) : (
-                  <>
-                    <strong>Latest Snapshot:</strong> bounded to{" "}
-                    <span className="mono">date_received &lt; {loadedAsOf}</span>
-                  </>
-                )}
-                {resolved.as_of_watermark_key !== null && (
-                  <>
-                    {" "}
-                    and{" "}
-                    <span className="mono">
-                      mdr_text_key &lt;= #{resolved.as_of_watermark_key.toLocaleString()}
-                    </span>
-                  </>
-                )}
-                . Box H9, remedial action, and post-cutoff narratives are structurally excluded.
+                {resolved.as_of_watermark_key !== null && <>Narrative cutoff #{resolved.as_of_watermark_key.toLocaleString()} · </>}
+                Excludes Box H9, remedial actions and later narratives.
               </div>
             </div>
-            {(temporalJump || isHistoricalCutoff) && (
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={handleResetToLatest}
-              >
-                Reset to Latest
-              </button>
-            )}
+            {(temporalJump || isHistoricalCutoff) && <button type="button" className="btn btn-secondary btn-sm" onClick={handleResetToLatest}>Reset to Latest</button>}
           </div>
         )}
 
-        {!resolved && !resolving && (
-          <section className="empty-hero">
-            <h2>Select a Medical Device Entity to Inspect Pre-Recall Hardware Signals</h2>
-            <p>
-              Revamp resolves FDA 510(k) clearances, OEM aliases, joined Class I/II recalls, and
-              temporally watermarked MAUDE narratives across three hospital hardware product codes
-              with Box H9 quarantine enforced structurally.
-            </p>
-
-            <div className="category-cards">
-              {(
-                [
-                  ["FRN", "Infusion Pumps", "High-volume hospital infusion pumps & tubing alarms"],
-                  ["CBK", "Facility Ventilators", "ICU & respiratory life-support ventilators"],
-                  [
-                    "OWB",
-                    "Interventional Fluoroscopic X-Ray",
-                    "Catheterization & angiography imaging systems",
-                  ],
-                ] as const
-              ).map(([code, title, desc]) => (
-                <button
-                  key={code}
-                  type="button"
-                  className="category-card"
-                  onClick={() =>
-                    void loadEntity(
-                      { scope: { product_code: code }, asOfDate, jumpContext: null },
-                      code
-                    )
-                  }
-                >
-                  <div className="pill-list" style={{ marginBottom: 6 }}>
-                    <span className="badge badge-code">{code}</span>
-                    <strong>{title}</strong>
-                  </div>
-                  <div className="muted-note">{desc}</div>
+        {!resolved && <>
+          <section className="browse">
+            <h2>Browse by device type</h2>
+            <div className="plates">
+              {categories.map(([code,title]) => (
+                <button key={code} type="button" disabled={resolving} onClick={()=>{
+                  setActiveScenarioId(null);
+                  void loadEntity({scope:{product_code:code},asOfDate,jumpContext:null},code);
+                }}>
+                  <span className="plate"><span className="mono">{code}</span><DevicePlate code={code}/></span>
+                  <strong>{title}<span className="arrow">→</span></strong>
                 </button>
               ))}
             </div>
           </section>
-        )}
+          {cases}
+        </>}
 
         {resolved && activeScope && (
           <div
@@ -612,7 +461,7 @@ export function App() {
 
                   <div className="entity-kpi-row">
                     <div className="kpi-box">
-                      <div className="kpi-label">Clean MDRs As-Of</div>
+                      <div className="kpi-label">Reports in scope</div>
                       <div className="kpi-value">
                         {resolved.entity.total_mdrs_as_of.toLocaleString()}
                       </div>
@@ -663,6 +512,7 @@ export function App() {
                   </div>
                 </div>
 
+                <details className="identity"><summary>Device identifiers and sources</summary>
                 <div className="entity-meta-grid">
                   <div>
                     <div className="meta-cell-label">Merged OEM Aliases</div>
@@ -753,30 +603,35 @@ export function App() {
                     ))}
                   </div>
                 )}
+                </details>
               </div>
             </section>
 
+            <nav className="jump-links" aria-label="Evidence sections">
+              <a href="#activity">Timeline &amp; recalls</a><a href="#patterns">Failure modes</a><a href="#reports">Search reports</a>
+            </nav>
             {/* 2 & 3. Timeline Chart + Linked Recalls */}
-            <div className="two-col-grid">
+            <div className="two-col-grid" id="activity">
               <TimelineChart timeline={resolved.timeline} recalls={resolved.linked_recalls} />
               <RecallsPanel
                 recalls={resolved.linked_recalls}
                 activeAsOfDate={loadedAsOf}
                 isHistoricalCutoff={isHistoricalCutoff}
-                temporalJump={temporalJump}
                 onJumpPreRecall={handleJumpPreRecall}
-                onResetToLatest={handleResetToLatest}
               />
             </div>
 
             {/* 4. Failure-Mode Clusters */}
-            <ClustersPanel
+            <div id="patterns"><ClustersPanel
               clusters={resolved.clusters}
-              onSelectCode={injectQuery}
-            />
+              onSelectCode={(code) => {
+                injectQuery(code);
+                document.getElementById("reports")?.scrollIntoView?.();
+              }}
+            /></div>
 
             {/* 5. Scoped As-Of Hybrid Search */}
-            <SearchPanel
+            <div id="reports"><SearchPanel
               scope={activeScope}
               asOfDate={loadedAsOf}
               inviteCode={inviteCode}
@@ -785,7 +640,8 @@ export function App() {
               compareModeTrigger={compareModeTrigger}
               suggestedQueries={suggestedQueries}
               onQueryChange={setSearchQuery}
-            />
+            /></div>
+            {cases}
           </div>
         )}
       </main>

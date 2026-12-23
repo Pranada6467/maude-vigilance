@@ -40,7 +40,6 @@ image = (
     .add_local_file("README.md", remote_path="/app/README.md", copy=True)
     .add_local_dir("src", remote_path="/app/src", copy=True)
     .add_local_dir("db", remote_path="/app/db", copy=True)
-    .add_local_dir("web/dist", remote_path="/app/web/dist", copy=True)
     .run_commands(
         "cd /app && uv pip install --system --no-cache .",
         (
@@ -48,11 +47,7 @@ image = (
             "/app/.cache/fastembed /app/.cache/huggingface"
         ),
         (
-            f"curl -fsSL {RELEASE_BASE}/revamp.db.gz | gzip -dc > /app/data/revamp.db "
-            f"&& curl -fsSL {RELEASE_BASE}/eval_report.json "
-            "-o /app/data/eval-reports/eval_report.json "
-            f"&& curl -fsSL {RELEASE_BASE}/eval_report.md "
-            "-o /app/data/eval-reports/eval_report.md"
+            f"curl -fsSL {RELEASE_BASE}/revamp.db.gz | gzip -dc > /app/data/revamp.db"
         ),
         (
             "python -c \""
@@ -62,7 +57,10 @@ image = (
             "list(TextCrossEncoder('jinaai/jina-reranker-v1-tiny-en').rerank('q', ['doc']))"
             "\""
         ),
+        "cd /app && HF_HUB_OFFLINE=1 revamp-eval run --output-dir /app/data/eval-reports"
+        " > /tmp/evaluation.md",
     )
+    .add_local_dir("web/dist", remote_path="/app/web/dist", copy=True)
 )
 
 

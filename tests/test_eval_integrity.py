@@ -1371,3 +1371,36 @@ def test_onnx_embedder_that_fell_back_mid_run_is_reported_as_a_fallback() -> Non
     embedder._fallback = DeterministicHashEmbedder(dim=384)
     provenance = runner._embedder_provenance(embedder)
     assert (provenance.backend, provenance.using_fallback) == ("deterministic-hash", True)
+
+
+def test_g2_reports_every_mismatch_and_the_name_only_ceiling(repo: Repository) -> None:
+    _ingest(repo, [*CLEAN_EVENTS, MISMATCH, ("6", "ST PAUL", BD_K)])
+    g2 = evaluate_g2_oem_resolution(repo)
+    assert (g2.details["correct_rows"], g2.details["scored_rows"]) == (4, 6)
+    assert sum(m["rows"] for m in g2.details["mismatches"]) == 2
+    # "ST PAUL" is filed under two OEMs, so no name-only resolver can get both rows right.
+    assert g2.details["name_only_ceiling"] == round(5 / 6, 4)
+    assert g2.details["stale_reference_k_numbers"] == 0
+
+
+def test_g2_reports_stale_references_without_crediting_them(repo: Repository) -> None:
+    _ingest(repo, CLEAN_EVENTS)
+    repo.upsert_510k_records(
+        [CLEARANCES[PHILIPS_K].model_copy(update={"canonical_oem": "OLD LABEL"})]
+    )
+    g2 = evaluate_g2_oem_resolution(repo)
+    assert g2.passed is False
+    assert g2.measured_value == 0.5
+    assert g2.details["stale_reference_k_numbers"] == 1
+    assert g2.details["recomputed_reference_accuracy"] == 1.0
+
+
+@pytest.mark.parametrize(("delta", "expected"), [(0.04996, False), (0.0501, True)])
+def test_g3_does_not_round_up_to_its_threshold(
+    repo: Repository, monkeypatch: pytest.MonkeyPatch, delta: float, expected: bool
+) -> None:
+    _seed_dated_recall(repo, 8)
+    monkeypatch.setattr(gates, "paired_bootstrap_ci", lambda *_, **__: (delta, 0.01, 0.1))
+    dataset = build_dual_track_dataset(repo)
+    g3 = evaluate_g3_retrieval_ablation(dataset, _retriever(repo))[0]
+    assert g3.passed is expected

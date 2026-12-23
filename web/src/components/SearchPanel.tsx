@@ -399,13 +399,12 @@ export function SearchPanel({
       <div className="panel-header">
         <div>
           <h2 className="panel-title">
-            Scoped As-Of Hybrid Retrieval
-            {compareMode && <span className="badge badge-code">Side-by-Side Compare</span>}
+            Search reports
           </h2>
           <div className="panel-subtitle">
             {compareMode
-              ? "Comparing Top-5 Hybrid RRF, Dense, and BM25 rankings, rank shifts, and exact code matches live"
-              : "Compare Hybrid RRF against BM25, Exact Code, and Dense channels live over clean earliest descriptions"}
+              ? "Compare the five highest-ranked reports from each search method."
+              : "Search the first event descriptions available at the selected date."}
           </div>
         </div>
 
@@ -457,6 +456,7 @@ export function SearchPanel({
           <input
             type="text"
             className="text-input search-input-grow"
+            aria-label="Search event descriptions"
             placeholder='Enter a device code or failure symptom...'
             value={queryText}
             onChange={(e) => {
@@ -476,7 +476,7 @@ export function SearchPanel({
         </form>
 
         <div className="quick-query-row" aria-label="Sample queries">
-          <span className="quick-picks-label">Try Query:</span>
+          <span className="quick-picks-label">Suggestions</span>
           {quickQueries.map((q) => (
             <button
               key={q}

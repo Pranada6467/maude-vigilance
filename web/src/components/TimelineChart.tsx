@@ -85,9 +85,9 @@ export function TimelineChart({ timeline, recalls }: TimelineChartProps) {
     <section className="panel" aria-label="Failure-Mode Timeline">
       <div className="panel-header">
         <div>
-          <h2 className="panel-title">Adverse Event Volume Timeline</h2>
+          <h2 className="panel-title">Adverse event reports</h2>
           <div className="panel-subtitle">
-            Clean as-of MDR reports grouped by FDA received period
+            Grouped by the date the FDA received each report
           </div>
         </div>
         <div className="segmented" role="group" aria-label="Timeline granularity">

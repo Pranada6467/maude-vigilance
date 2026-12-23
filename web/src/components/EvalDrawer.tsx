@@ -281,10 +281,9 @@ export function EvalDrawer({ open, onClose }: EvalDrawerProps) {
       <div className="drawer-panel" onClick={(e) => e.stopPropagation()}>
         <div className="drawer-header">
           <div>
-            <h2 className="panel-title">Eval Gates (G0–G4) &amp; Live Telemetry</h2>
+            <h2 className="panel-title">Evaluation and usage</h2>
             <div className="panel-subtitle">
-              Leakage, pool sanity, OEM resolution, retrieval ablations, span faithfulness, and
-              session telemetry
+              Quality checks G0–G4 and activity from the current deployment
             </div>
           </div>
           <div className="pill-list">
@@ -303,10 +302,10 @@ export function EvalDrawer({ open, onClose }: EvalDrawerProps) {
         </div>
 
         <div className="drawer-body">
-          {/* Live Usage Telemetry Summary */}
-          <section aria-label="Live Usage Telemetry Summary">
+          {/* Usage summary */}
+          <section aria-label="Usage summary">
             <div className="drawer-section-head">
-              <h3 className="cluster-title">Live Usage Telemetry Summary</h3>
+              <h3 className="cluster-title">Usage summary</h3>
               <span className="badge mono">/api/usage/summary</span>
             </div>
             {usageError && <div className="error-banner">{usageError}</div>}
@@ -443,7 +442,7 @@ export function EvalDrawer({ open, onClose }: EvalDrawerProps) {
               {ablationEntries.length > 0 && (
                 <div>
                   <div className="drawer-section-head">
-                    <h3 className="cluster-title">Retrieval Channel Ablations</h3>
+                    <h3 className="cluster-title">Search performance by method</h3>
                     {recommendedMode && (
                       <span className="badge badge-code">
                         Recommended: {recommendedMode}
@@ -535,7 +534,7 @@ export function EvalDrawer({ open, onClose }: EvalDrawerProps) {
               {trainTestTable && (
                 <div>
                   <div className="drawer-section-head">
-                    <h3 className="cluster-title">Train vs Test Split Ablation</h3>
+                    <h3 className="cluster-title">Training and test results</h3>
                     <span className="badge mono">
                       Train (&le;2022): {trainTestTable.trainCases} · Test (&ge;2023):{" "}
                       {trainTestTable.testCases}

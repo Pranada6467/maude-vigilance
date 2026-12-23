@@ -205,6 +205,12 @@ def normalize_alias_key(raw_name: str) -> str:
     return _NON_ALNUM_RE.sub(" ", folded.lower()).strip()
 
 
+# Trailing "doing business as" / "formerly" / "a division of" text, after punctuation removal.
+_QUALIFIER_TAIL_RE = re.compile(
+    r"\s+(?:D\s+B\s+A|DBA|F\s+K\s+A|FKA|FORMERLY|AN?\s+(?:DIVISION|SUBSIDIARY)\s+OF)\b.*$"
+)
+
+
 def canonicalize_oem_name(raw_name: str) -> str:
     """Deterministically canonicalize a raw FDA manufacturer/applicant name without an LLM."""
     if not raw_name:
@@ -220,6 +226,9 @@ def canonicalize_oem_name(raw_name: str) -> str:
     # Strip trailing street addresses / PO boxes before typo & suffix normalization
     text = _STREET_ADDRESS_RE.sub("", text).strip()
 
+    # Singular and plural spellings of the same firm.
+    text = re.sub(r"^NEWPORT MEDICAL INSTRUMENT\b", "NEWPORT MEDICAL INSTRUMENTS", text)
+
     # Apply deterministic spelling typo fixes
     for pattern, repl in _TYPO_REPLACEMENTS:
         text = pattern.sub(repl, text)
@@ -230,6 +239,7 @@ def canonicalize_oem_name(raw_name: str) -> str:
         if pattern.search(text):
             return canonical
 
+    text = _QUALIFIER_TAIL_RE.sub("", text).strip() or text
     stripped = _CORP_SUFFIX_RE.sub("", text).strip()
     if stripped:
         text = stripped

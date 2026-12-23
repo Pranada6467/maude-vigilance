@@ -7,7 +7,7 @@ from collections import Counter, defaultdict
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import date
-from statistics import median
+from statistics import fmean, median
 from typing import Any
 
 import numpy as np
@@ -25,7 +25,8 @@ from revamp.eval.dataset import (
     positive_timing_by_split,
 )
 from revamp.eval.metrics import mrr, ndcg_at_k, paired_bootstrap_ci, recall_at_k
-from revamp.ingest.entity_resolution import resolve_oem_for_event
+from revamp.eval.oem_diagnostics import name_only_diagnostics
+from revamp.ingest.entity_resolution import canonicalize_oem_name, resolve_oem_for_event
 from revamp.ingest.leakage import LEAKAGE_PATTERNS
 from revamp.ingest.maude import extract_filed_oem_fields
 from revamp.llm.cluster_labeler import ClusterLabeler
@@ -55,6 +56,9 @@ ABLATION_MODES: tuple[str, ...] = (
 )
 SINGLE_CHANNEL_MODES: tuple[str, ...] = ("bm25", "exact_code", "dense")
 HYBRID_CANDIDATE_MODES: tuple[str, ...] = ("hybrid", "hybrid_rerank")
+# G3 judges the shipped default. Taking the better hybrid on the gate split would be selection
+# on test, so `hybrid_rerank` is reported but can never satisfy the gate.
+G3_PRIMARY_HYBRID_MODE = "hybrid"
 # Dense scores every embedded event, so these modes must return every pool row.
 FULL_COVERAGE_MODES = frozenset({"dense", "bm25_dense", "hybrid", "hybrid_rerank"})
 
@@ -510,6 +514,9 @@ def evaluate_g2_oem_resolution(
     correct_rows = 0
     mismatches: Counter[tuple[str, str, str, str]] = Counter()
     examples: dict[tuple[str, str, str, str], tuple[str, str]] = {}
+    name_rows: list[tuple[str, str, bool]] = []
+    stale_references: dict[str, dict[str, str]] = {}
+    recomputed_correct_rows = 0
 
     for mdr_key, filing in filings:
         raw_name, k_num = extract_filed_oem_fields(filing)
@@ -523,7 +530,21 @@ def evaluate_g2_oem_resolution(
         if not predicted:
             continue
         scored_rows += 1
-        if _normalize_oem_label(predicted) == _normalize_oem_label(reference):
+        predicted_label = _normalize_oem_label(predicted)
+        reference_label = _normalize_oem_label(reference)
+        current_reference = canonicalize_oem_name(applicant)
+        current_label = _normalize_oem_label(current_reference)
+        if current_label != reference_label:
+            stale_references[k_num] = {
+                "k_number": k_num,
+                "fda_applicant": applicant,
+                "stored_oem": reference,
+                "recomputed_oem": current_reference,
+            }
+        recomputed_correct_rows += bool(current_label) and predicted_label == current_label
+        correct = bool(reference_label) and predicted_label == reference_label
+        name_rows.append((raw_name, reference_label, correct))
+        if correct:
             correct_rows += 1
             continue
         key = (raw_name, predicted, reference, applicant)
@@ -539,6 +560,18 @@ def evaluate_g2_oem_resolution(
         and consistency["passed"]
     )
 
+    mismatch_rows = [
+        {
+            "raw_manufacturer": key[0],
+            "predicted_oem": key[1],
+            "reference_oem": key[2],
+            "fda_applicant": key[3],
+            "example_mdr_report_key": examples[key][0],
+            "example_filed_k_number": examples[key][1],
+            "rows": count,
+        }
+        for key, count in mismatches.most_common()
+    ]
     details: dict[str, Any] = {
         "masked_accuracy": round(accuracy, 4),
         "masked_coverage": round(coverage, 4),
@@ -549,18 +582,15 @@ def evaluate_g2_oem_resolution(
         "scored_rows": scored_rows,
         "correct_rows": correct_rows,
         "mismatched_rows": scored_rows - correct_rows,
-        "sample_mismatches": [
-            {
-                "raw_manufacturer": key[0],
-                "predicted_oem": key[1],
-                "reference_oem": key[2],
-                "fda_applicant": key[3],
-                "example_mdr_report_key": examples[key][0],
-                "example_filed_k_number": examples[key][1],
-                "rows": count,
-            }
-            for key, count in mismatches.most_common(10)
-        ],
+        "sample_mismatches": mismatch_rows[:10],
+        "mismatches": mismatch_rows,
+        # Diagnostics only: `passed` still uses the stored reference.
+        "stale_reference_k_numbers": len(stale_references),
+        "sample_stale_references": [stale_references[k] for k in sorted(stale_references)[:10]],
+        "recomputed_reference_accuracy": (
+            round(recomputed_correct_rows / scored_rows, 4) if scored_rows else 0.0
+        ),
+        **name_only_diagnostics(name_rows),
         "referential_consistency": consistency,
     }
     if scored_rows == 0:
@@ -689,12 +719,16 @@ def _build_split_summary(
     }
     available_singles = [m for m in SINGLE_CHANNEL_MODES if m in mode_metrics]
     available_hybrids = [m for m in HYBRID_CANDIDATE_MODES if m in mode_metrics]
-    if not available_singles or not available_hybrids:
+    if not available_singles or G3_PRIMARY_HYBRID_MODE not in available_hybrids:
         return {"case_count": case_count, "modes": mode_metrics}
 
     best_single = max(
         available_singles,
-        key=lambda m: (mode_metrics[m]["ndcg_at_10"], mode_metrics[m]["recall_at_50"], m),
+        key=lambda m: (
+            fmean(row[1] for row in per_mode_records[m]),
+            fmean(row[2] for row in per_mode_records[m]),
+            m,
+        ),
     )
     single_n10 = [n10 for _, n10, _, _ in per_mode_records[best_single]]
 
@@ -709,6 +743,8 @@ def _build_split_summary(
             seed=seed,
         )
         comparisons[h_mode] = {
+            "mean_diff_exact": diff,
+            "ci_low_exact": lo,
             "ndcg_at_10": mode_metrics[h_mode]["ndcg_at_10"],
             "recall_at_50": mode_metrics[h_mode]["recall_at_50"],
             "mean_diff": round(diff, 4),
@@ -716,15 +752,7 @@ def _build_split_summary(
             "ci_high": round(hi, 4),
         }
 
-    # Select strongest hybrid candidate on this split (preferring hybrid on exact tie for latency)
-    best_hybrid = max(
-        available_hybrids,
-        key=lambda m: (
-            comparisons[m]["mean_diff"],
-            mode_metrics[m]["recall_at_50"],
-            m == "hybrid",
-        ),
-    )
+    best_hybrid = G3_PRIMARY_HYBRID_MODE
     primary_cmp = comparisons[best_hybrid]
     return {
         "case_count": case_count,
@@ -736,6 +764,8 @@ def _build_split_summary(
         "hybrid_recall_at_50": primary_cmp["recall_at_50"],
         "best_single_recall_at_50": mode_metrics[best_single]["recall_at_50"],
         "mean_diff": primary_cmp["mean_diff"],
+        "mean_diff_exact": primary_cmp["mean_diff_exact"],
+        "ci_low_exact": primary_cmp["ci_low_exact"],
         "ci_low": primary_cmp["ci_low"],
         "ci_high": primary_cmp["ci_high"],
         "hybrid_comparisons": comparisons,
@@ -854,7 +884,11 @@ def evaluate_g3_retrieval_ablation(
                 ablations[mode] = agg
                 latency_summary[mode] = _aggregate_latency_stats(mode_records)
 
-    if not primary_cases or "hybrid" not in per_mode_primary_records:
+    if (
+        not primary_cases
+        or G3_PRIMARY_HYBRID_MODE not in per_mode_primary_records
+        or not any(mode in per_mode_primary_records for mode in SINGLE_CHANNEL_MODES)
+    ):
         gate = GateResult(
             gate_id="G3",
             name="Hybrid RRF Ablation & Paired Bootstrap CI",
@@ -867,7 +901,7 @@ def evaluate_g3_retrieval_ablation(
                 "g3_eval_split": "none",
                 "evaluated_cases": len(primary_cases),
                 "recommended_mode": "bm25",
-                "reason": "Insufficient evaluation cases to run ablation.",
+                "reason": "Insufficient cases or missing hybrid or single-channel baseline.",
             },
         )
         return (gate, all_tracks, ablations, "bm25")
@@ -910,10 +944,13 @@ def evaluate_g3_retrieval_ablation(
     pools_complete = (
         not invalid_pools and not retrieval_gaps and not unembedded
     )
-    passed = mean_diff >= delta_threshold and ci_low > 0.0 and pools_complete
+    # Compare unrounded values: 0.04996 must not round up to a pass.
+    mean_diff_exact = float(eval_summary["mean_diff_exact"])
+    ci_low_exact = float(eval_summary["ci_low_exact"])
+    passed = mean_diff_exact >= delta_threshold and ci_low_exact > 0.0 and pools_complete
 
-    # Honest recommended_mode: pick best hybrid variant when statistically ahead, else best mode.
-    if mean_diff > 0.0 and ci_low > 0.0:
+    # Recommendations are separate from the fixed candidate used for the gate.
+    if mean_diff_exact > 0.0 and ci_low_exact > 0.0:
         recommended_mode = evaluated_hybrid
     else:
         recommended_mode = max(
@@ -982,6 +1019,8 @@ def evaluate_g3_retrieval_ablation(
             "hybrid_recall_at_50": float(eval_summary["hybrid_recall_at_50"]),
             "best_single_recall_at_50": float(eval_summary["best_single_recall_at_50"]),
             "mean_diff": round(mean_diff, 4),
+            "mean_diff_exact": mean_diff_exact,
+            "ci_low_exact": ci_low_exact,
             "ci_low": round(ci_low, 4),
             "ci_high": round(ci_high, 4),
             "hybrid_comparisons": eval_summary.get("hybrid_comparisons", {}),

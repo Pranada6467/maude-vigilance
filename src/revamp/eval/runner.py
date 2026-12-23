@@ -369,6 +369,15 @@ def render_eval_markdown(report: EvalReport) -> str:
     g2_summary = _format_g2_summary(g2_gate.details) if g2_gate is not None else ""
     if g2_gate is not None and g2_summary:
         lines.extend(["", "## OEM Resolution (G2, K-Number Masked)", "", f"- {g2_summary}"])
+        if g2_gate.details.get("name_only_ceiling") is not None:
+            d = g2_gate.details
+            lines.append(
+                f"Name-only ceiling on scored rows {d['name_only_ceiling']:.4f}; "
+                f"accuracy per unique name {d['macro_name_accuracy']:.4f} "
+                f"({d['unique_raw_names']} names); "
+                f"stale stored references {d['stale_reference_k_numbers']}; "
+                f"accuracy against recomputed references {d['recomputed_reference_accuracy']:.4f}"
+            )
         g2_mismatches = g2_gate.details["sample_mismatches"]
         if g2_mismatches:
             lines.extend(
