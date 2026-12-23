@@ -1,5 +1,7 @@
 # Revamp — FDA Hardware Failure & Pre-Recall Intelligence
 
+**Live Demo:** [pranada6467--maude-vigilance-web.us-east.modal.run](https://pranada6467--maude-vigilance-web.us-east.modal.run) *(scales to zero on Modal — first cold load takes a few seconds; full 5,413-report SQLite snapshot + local ONNX embeddings/reranker + Chromium PDF export).*
+
 Search, temporal failure-mode clustering, and EU MDR CER/PSUR vigilance dossier generation over FDA medical device adverse events (MAUDE), Recall/Enforcement records, and 510(k) clearances across three hospital hardware product codes:
 
 - `FRN` — Infusion Pumps

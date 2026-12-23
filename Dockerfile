@@ -18,7 +18,12 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     CHROME_BIN=/usr/bin/chromium \
     API_HOST=0.0.0.0 \
     API_PORT=8000 \
-    DATA_DIR=/app/data
+    DATA_DIR=/app/data \
+    FASTEMBED_CACHE_PATH=/app/.cache/fastembed \
+    HF_HOME=/app/.cache/huggingface \
+    HOME=/tmp \
+    DEMO_DB_URL=https://github.com/Pranada6467/maude-vigilance/releases/download/v0.1.0-demo-data/revamp.db.gz \
+    DEMO_REPORT_BASE_URL=https://github.com/Pranada6467/maude-vigilance/releases/download/v0.1.0-demo-data
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
@@ -27,6 +32,7 @@ RUN apt-get update \
         curl \
         fonts-liberation \
         fonts-dejavu-core \
+        gzip \
         libpq5 \
     && rm -rf /var/lib/apt/lists/*
 
@@ -41,11 +47,15 @@ COPY scripts/ ./scripts/
 COPY --from=web-builder /app/web/dist ./web/dist
 
 RUN uv sync --frozen --no-dev \
-    && mkdir -p /app/data/dossiers /app/data/eval-reports
+    && mkdir -p /app/data/dossiers /app/data/eval-reports /app/.cache/fastembed /app/.cache/huggingface \
+    && uv run --no-sync python -c "from fastembed import TextEmbedding; from fastembed.rerank.cross_encoder import TextCrossEncoder; list(TextEmbedding('BAAI/bge-small-en-v1.5').embed(['warmup'])); list(TextCrossEncoder('jinaai/jina-reranker-v1-tiny-en').rerank('q', ['doc']))" \
+    && chmod +x /app/scripts/docker-entrypoint.sh \
+    && chmod -R a+rX /app \
+    && chmod -R a+rwX /app/data
 
 EXPOSE 8000
 
-HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=4 \
-    CMD curl -fsS http://127.0.0.1:8000/api/health || exit 1
+HEALTHCHECK --interval=15s --timeout=5s --start-period=60s --retries=4 \
+    CMD curl -fsS "http://127.0.0.1:${API_PORT}/api/health" || exit 1
 
-CMD ["uv", "run", "--no-sync", "revamp-api"]
+CMD ["/app/scripts/docker-entrypoint.sh"]
