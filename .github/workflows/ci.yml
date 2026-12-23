@@ -1,0 +1,142 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main, gemini-trial]
+  push:
+    branches: [main, gemini-trial, "fix/*"]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python-ci:
+    name: Python Lint, Tests & Contract/Smoke Gates (SQLite)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up uv and Python 3.12
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          python-version: "3.12"
+
+      - name: Install Python dependencies
+        run: uv sync
+
+      - name: Lint with Ruff
+        run: uv run ruff check src tests scripts
+
+      - name: Run pytest suite
+        run: uv run pytest -v
+
+      - name: Seed offline SQLite evaluation database
+        run: uv run python scripts/seed_ci_eval_db.py --db-path /tmp/revamp_ci_eval.db
+
+      # Smoke check on a small synthetic database with the offline hash embedder. It shows the gate
+      # code works; it does not measure retrieval quality. G3 runs and prints but is not enforced,
+      # which is why this uses --no-fail-exit and greps each enforced gate.
+      - name: Contract & Smoke Gate Checks (G0/G1/G2/G4 on seeded offline SQLite DB; G3 excluded)
+        run: |
+          uv run revamp-eval check-gates \
+            --database-url sqlite:////tmp/revamp_ci_eval.db \
+            --offline-embedder \
+            --no-fail-exit | tee /tmp/revamp_ci_gates.txt
+          grep -q "\[PASS\] G0 " /tmp/revamp_ci_gates.txt
+          grep -q "\[PASS\] G1 " /tmp/revamp_ci_gates.txt
+          grep -q "\[PASS\] G2 " /tmp/revamp_ci_gates.txt
+          grep -q "\[PASS\] G4 " /tmp/revamp_ci_gates.txt
+
+  paradedb-integration:
+    name: ParadeDB v0.28.3-pg18 Integration & Contract/Smoke Gates
+    runs-on: ubuntu-latest
+    services:
+      paradedb:
+        image: paradedb/paradedb:v0.28.3-pg18
+        env:
+          POSTGRES_USER: revamp
+          POSTGRES_PASSWORD: revamp
+          POSTGRES_DB: revamp
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U revamp -d revamp"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 15
+    env:
+      TEST_POSTGRES_URL: postgresql://revamp:revamp@127.0.0.1:5432/revamp
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up uv and Python 3.12
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          python-version: "3.12"
+
+      - name: Install Python dependencies
+        run: uv sync
+
+      - name: Apply ParadeDB schema migration (001_schema.sql)
+        run: |
+          uv run python - <<'PYTHON'
+          import os
+          from pathlib import Path
+
+          import psycopg
+
+          ddl = Path("db/migrations/001_schema.sql").read_text(encoding="utf-8")
+          with psycopg.connect(os.environ["TEST_POSTGRES_URL"]) as conn:
+              conn.execute(ddl)
+          print("Applied 001_schema.sql cleanly")
+          PYTHON
+
+      - name: Run ParadeDB live contract tests
+        run: uv run pytest tests/test_postgres_contract.py tests/test_eval_integrity.py tests/test_lexical_parity.py -v
+
+      - name: Seed ParadeDB evaluation database
+        run: >-
+          uv run python scripts/seed_ci_eval_db.py
+          --database-url "$TEST_POSTGRES_URL"
+
+      # Smoke check on a small synthetic database with the offline hash embedder. It shows the gate
+      # code works; it does not measure retrieval quality. G3 runs and prints but is not enforced,
+      # which is why this uses --no-fail-exit and greps each enforced gate.
+      - name: Contract & Smoke Gate Checks (G0/G1/G2/G4 on seeded offline ParadeDB DB; G3 excluded)
+        run: |
+          uv run revamp-eval check-gates \
+            --database-url "$TEST_POSTGRES_URL" \
+            --offline-embedder \
+            --no-fail-exit | tee /tmp/revamp_paradedb_gates.txt
+          grep -q "\[PASS\] G0 " /tmp/revamp_paradedb_gates.txt
+          grep -q "\[PASS\] G1 " /tmp/revamp_paradedb_gates.txt
+          grep -q "\[PASS\] G2 " /tmp/revamp_paradedb_gates.txt
+          grep -q "\[PASS\] G4 " /tmp/revamp_paradedb_gates.txt
+
+  web-ci:
+    name: Web TypeScript & Vite Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install dependencies and build web bundle
+        run: npm ci && npm run build
+
+      - name: Run web tests
+        run: npm test

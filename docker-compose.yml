@@ -1,0 +1,49 @@
+services:
+  paradedb:
+    image: paradedb/paradedb:v0.28.3-pg18
+    container_name: revamp-paradedb
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-revamp}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-revamp}
+      POSTGRES_DB: ${POSTGRES_DB:-revamp}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - paradedb_data:/var/lib/postgresql
+      - ./db/migrations/001_schema.sql:/docker-entrypoint-initdb.d/001_schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-revamp} -d ${POSTGRES_DB:-revamp}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  api:
+    profiles: ["app"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: revamp-api
+    restart: unless-stopped
+    depends_on:
+      paradedb:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-revamp}:${POSTGRES_PASSWORD:-revamp}@paradedb:5432/${POSTGRES_DB:-revamp}
+      DATA_DIR: /app/data
+      CHROME_BIN: /usr/bin/chromium
+      API_HOST: 0.0.0.0
+      API_PORT: 8000
+      LLM_PROVIDER: ${LLM_PROVIDER:-none}
+      LLM_MODEL: ${LLM_MODEL:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      OPENFDA_API_KEY: ${OPENFDA_API_KEY:-}
+    ports:
+      - "${API_PORT:-8000}:8000"
+    volumes:
+      - ./data:/app/data
+
+volumes:
+  paradedb_data:

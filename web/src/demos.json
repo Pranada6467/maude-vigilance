@@ -1,0 +1,62 @@
+[
+  {
+    "id": "k111386",
+    "productCode": "FRN",
+    "label": "Smiths Medical K111386 (4000 audible alarm)",
+    "scope": {
+      "k_number": "K111386"
+    },
+    "displayLabel": "K111386",
+    "asOfDate": "2022-03-18",
+    "jumpContext": {
+      "recallNumber": "Z-1271-2022",
+      "classification": "Class I",
+      "initiationDate": "2022-04-18",
+      "cutoffDate": "2022-03-18"
+    },
+    "query": "4000 audible alarm",
+    "openCompare": true,
+    "model": "4000",
+    "symptom": "audible alarm"
+  },
+  {
+    "id": "k083526",
+    "productCode": "CBK",
+    "label": "Philips K083526 (model 1054260 inlet air path foam)",
+    "scope": {
+      "k_number": "K083526"
+    },
+    "displayLabel": "K083526",
+    "asOfDate": "2022-11-07",
+    "jumpContext": {
+      "recallNumber": "Z-0882-2023",
+      "classification": "Class I",
+      "initiationDate": "2022-12-07",
+      "cutoffDate": "2022-11-07"
+    },
+    "query": "model 1054260 inlet air path foam",
+    "openCompare": true,
+    "model": "model 1054260",
+    "symptom": "foam"
+  },
+  {
+    "id": "k181407",
+    "productCode": "OWB",
+    "label": "Siemens K181407 (model 10094137 collision)",
+    "scope": {
+      "k_number": "K181407"
+    },
+    "displayLabel": "K181407",
+    "asOfDate": "2020-07-03",
+    "jumpContext": {
+      "recallNumber": "Z-0108-2021",
+      "classification": "Class II",
+      "initiationDate": "2020-08-03",
+      "cutoffDate": "2020-07-03"
+    },
+    "query": "model 10094137 collision",
+    "openCompare": true,
+    "model": "model 10094137",
+    "symptom": "collision"
+  }
+]
