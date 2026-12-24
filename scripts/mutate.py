@@ -86,7 +86,7 @@ class Mutant:
 # timeline and evaluation cutoffs, once separate, are now the one rule in `Repository._visible`.
 MUTANTS = [
     Mutant("copies: lose repeats", ROUTES, ".append(index)", ".clear()"),
-    Mutant("copies: merge missing text", ROUTES, "words or index", "words"),
+    Mutant("copies: merge missing text", ROUTES, "words or alone", "words"),
     Mutant(
         "copies: comparison stops at the page",
         ROUTES,
@@ -126,12 +126,44 @@ MUTANTS = [
     Mutant(
         "scope: a product widens to its manufacturer",
         STORE,
-        "            if len(makers) == 1:\n                return makers[0][\"canonical_oem\"]\n",
-        "            if rows := session.rows(\n"
-        '                "SELECT canonical_oem FROM maude_events WHERE LOWER(brand_name) LIKE ? "\n'
-        '                "LIMIT 1", [name.lower() + "%"]):\n'
-        '                return rows[0]["canonical_oem"]\n'
-        "            if len(makers) == 1:\n                return makers[0][\"canonical_oem\"]\n",
+        "            brand_or_oem=name or None,\n",
+        "            brand_or_oem=self.name_scope(name.split()[0])[0] if is_maker else None,\n",
+    ),
+    Mutant(
+        "scope: only one of several makers is named",
+        STORE,
+        'row["name"] for row in makers if row["name"])\n        total',
+        'row["name"] for row in makers[:1] if row["name"])\n        total',
+    ),
+    Mutant(
+        "scope: a model without clearances borrows recalls",
+        EVIDENCE,
+        'list(entity.k_numbers) or ["-"]',
+        "list(entity.k_numbers)",
+    ),
+    Mutant(
+        "scope: a name in raw text is not resolved",
+        ROUTES,
+        'update={"brand_or_oem": name or None}',
+        'update={}',
+    ),
+    Mutant(
+        "scope: a name of symbols is accepted",
+        ROUTES,
+        "if name and not any(",
+        "if False and any(",
+    ),
+    Mutant(
+        "copies: missing text never overlaps",
+        ROUTES,
+        "report_keys[index] if report_keys else index",
+        "index",
+    ),
+    Mutant(
+        "report: new watermarks go unnoticed",
+        STORE,
+        "+ sample_count) FROM mdr_text_key_watermarks) AS day_keys",
+        "+ sample_count) * NULL FROM mdr_text_key_watermarks) AS day_keys",
     ),
     Mutant(
         "scope: product recalls stop at the sample",
@@ -227,9 +259,9 @@ MUTANTS = [
     Mutant(
         "cutoff: dossier evidence ignores it",
         EVIDENCE,
-        """        brand_or_oem=name,
+        """        brand_or_oem=name or None,
         as_of_date=as_of_date,""",
-        """        brand_or_oem=name,
+        """        brand_or_oem=name or None,
         as_of_date=None,""",
     ),
     Mutant(

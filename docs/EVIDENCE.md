@@ -135,7 +135,7 @@ The last row is mostly ages, dates, ranges and quantities, so being harder to fi
 | | Caught |
 | --- | --- |
 | Audit's 23 breaks, before | 16 |
-| All 154 breaks now | 154 |
+| All 160 breaks now | 160 |
 
 The audit's breaks are all covered. Two were in precursor code that has been deleted. Several separate cutoff breaks are now one, because the rule is written once. Two breaks turned out to change nothing, so the redundant code behind them was deleted instead: a recall phrase already covered by `recall`, and a second merge of excluded words. The PostgreSQL connection code is not covered by this script, because it needs a server.
 
@@ -184,10 +184,15 @@ pump stopped, infusion pump alarm, battery failure, air in line, occlusion alarm
 
 An independent review before release found that a brand or model search widened to its whole
 manufacturer in the chart, groups and dossier: "1054260" showed 100 reports beside a chart of 1,748.
-Every view now filters by the same scope. On 208 names and dates the count, chart and search agreed
-each time. `test_every_view_of_a_name_covers_the_same_reports` holds the rule. The same review found
-two story reports that the workbench's own cutoff hides, and an "Overheating" group whose reports
-described patient burns. All three are fixed.
+Every view now filters by the same scope. `test_every_view_of_a_name_covers_the_same_reports` and
+`test_every_endpoint_reads_combined_filters_the_same_way` hold the rule. A second review found that a
+model number such as "8100" was then credited to an unrelated firm with a similar product name, so
+the manufacturer is now read from the matching reports, and several are named if there are several.
+Afterwards, every brand, model, filing name and manufacturer in the database was tried, with other
+names and combined filters: 3,304 cases, with the same total in all four endpoints each time.
+
+The first review also found two story reports that the workbench's own cutoff hides, and an
+"Overheating" group whose reports described patient burns. Both are fixed.
 
 ## Names of failure groups
 

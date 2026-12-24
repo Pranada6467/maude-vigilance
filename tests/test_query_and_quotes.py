@@ -300,7 +300,7 @@ def test_query_fills_unset_scope_and_narrows_event_types() -> None:
     assert res.scope_notes == []
 
 
-@pytest.mark.parametrize("invalid", ["2024-02-30", "2024/02/30"])
+@pytest.mark.parametrize("invalid", ["2024-02-30", "2024/02/30", "2023-13"])
 def test_an_impossible_date_is_refused_not_ignored(invalid: str) -> None:
     with pytest.raises(ValueError, match="not a valid date"):
         parse_query_deterministic(f"pump as of {invalid}")

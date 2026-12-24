@@ -17,7 +17,7 @@ from typing import Any, Protocol
 
 import numpy as np
 
-from revamp.db.shared import build_timeline, match_linked_recalls, preferred_oem
+from revamp.db.shared import build_timeline, match_linked_recalls
 from revamp.models import (
     DeviceEntityRecord,
     EvalReport,
@@ -173,13 +173,23 @@ class Repository(ABC):
         """
 
     def data_version(self) -> str:
-        """Return a cheap mark that changes whenever something is ingested."""
+        """Return a cheap mark that changes whenever something is ingested.
+
+        Every other fingerprinted table is written together with one of the reports read here.
+        """
         with self._session() as session:
             [row] = session.rows(
                 "SELECT (SELECT COUNT(*) FROM maude_events) AS events, "
                 "(SELECT MAX(ingested_at) FROM maude_events) AS events_at, "
                 "(SELECT MAX(ingested_at) FROM recall_events) AS recalls_at, "
-                "(SELECT COUNT(*) FROM text_embeddings) AS embeddings"
+                "(SELECT MAX(ingested_at) FROM fda_510k_clearances) AS clearances_at, "
+                "(SELECT MAX(updated_at) FROM device_entities) AS entities_at, "
+                "(SELECT MAX(updated_at) FROM oem_aliases) AS aliases_at, "
+                "(SELECT MAX(started_at) FROM ingest_runs) AS runs_at, "
+                "(SELECT MAX(finished_at) FROM ingest_runs) AS runs_done_at, "
+                "(SELECT COUNT(*) FROM text_embeddings) AS embeddings, "
+                "(SELECT SUM(min_mdr_text_key + median_min_key * 3 + max_mdr_text_key * 7 "
+                "+ sample_count) FROM mdr_text_key_watermarks) AS day_keys"
             )
         return str(tuple(row.values()))
 
@@ -575,38 +585,27 @@ class Repository(ABC):
 
     # --- Devices, timelines and recalls ---
 
-    def name_scope(self, name: str) -> str:
-        """Return the text every view filters by for `name`: a manufacturer, brand or model.
+    def name_scope(self, name: str) -> tuple[str, bool]:
+        """Return the text every view filters by for `name`, and whether it is a manufacturer.
 
         "Philips" means the whole manufacturer, but "Trilogy" and "1054260" stay as typed, so a
-        product never widens to everything its maker sells. A known alias such as "BD"
-        becomes its manufacturer.
+        product never widens to everything its maker sells. A known alias such as "BD" becomes its
+        manufacturer.
         """
         name = clean(name)
         if not (key := _alias_key(name)):
-            return name
+            return name, False
         with self._session() as session:
             makers = session.rows(
                 "SELECT DISTINCT canonical_oem FROM maude_events "
                 "WHERE LOWER(canonical_oem) = ? OR LOWER(canonical_oem) LIKE ? ESCAPE '\\'",
                 [name.lower(), escape_like(name) + " %"],
             )
-            if len(makers) == 1:
-                return makers[0]["canonical_oem"]
-            exact = session.rows(
-                "SELECT canonical_oem FROM oem_aliases WHERE alias_norm = ? LIMIT 1", [key]
-            )
-            if exact:
-                return exact[0]["canonical_oem"]
-            where, params = self._matching(session, SearchFilters(brand_or_oem=name))
-            if session.rows(f"SELECT 1 AS found FROM maude_events e WHERE {where} LIMIT 1", params):
-                return name
-            aliases = session.rows(
-                "SELECT canonical_oem FROM oem_aliases WHERE alias_norm LIKE ? ESCAPE '\\' "
-                "ORDER BY confidence DESC, alias_norm LIMIT 1",
-                [f"%{escape_like(key)}%"],
-            )
-        return aliases[0]["canonical_oem"] if aliases else name
+            if len(makers) != 1:
+                makers = session.rows(
+                    "SELECT canonical_oem FROM oem_aliases WHERE alias_norm = ? LIMIT 1", [key]
+                )
+        return (makers[0]["canonical_oem"], True) if makers else (name, False)
 
     def resolve_entity(
         self,
@@ -618,12 +617,11 @@ class Repository(ABC):
         """Resolve a K-number, product code, or brand/OEM string into one device profile."""
         given = [clean(k_number), clean(product_code), clean(brand_or_oem)]
         k_number, product_code, brand_or_oem = given[0].upper(), given[1].upper(), given[2]
-        name_key = _alias_key(brand_or_oem)
-        name_filter = self.name_scope(brand_or_oem) if name_key and not k_number else ""
-        if not any(given) or (brand_or_oem and not k_number and not product_code and not name_key):
+        if not any(given) or (brand_or_oem and not _alias_key(brand_or_oem)):
             return None
 
-        oem = ""
+        name, is_maker = self.name_scope(brand_or_oem)
+        oem = name if is_maker and not k_number else ""
         names: dict[str, list[str]] = defaultdict(list)
         provenance: list[dict[str, str]] = []
 
@@ -634,6 +632,7 @@ class Repository(ABC):
             k_number=k_number or None,
             product_code=product_code or None,  # type: ignore[arg-type]
             as_of_date=as_of_date,
+            brand_or_oem=name or None,
         )
         with self._session() as session:
             if k_number:
@@ -658,8 +657,6 @@ class Repository(ABC):
                     for field in ("brand_names", "model_numbers", "catalog_numbers", "oem_aliases"):
                         names[field] += row[field]
                     provenance += row["provenance"]
-            elif name_key:
-                oem = self._oem_by_name(session, scope, brand_or_oem, name_key, names, note)
 
             if product_code:
                 names["product_codes"].append(product_code)
@@ -670,11 +667,12 @@ class Repository(ABC):
                         "SELECT raw_name FROM oem_aliases WHERE canonical_oem = ? LIMIT 50", [oem]
                     )
                 )
-            scope.brand_or_oem = name_filter or None
 
             where, params = self._matching(session, scope)
-            [total] = session.rows(
-                f"SELECT COUNT(*) AS n FROM maude_events e WHERE {where}", params
+            makers = session.rows(
+                "SELECT e.canonical_oem AS name, COUNT(*) AS n FROM maude_events e "
+                f"WHERE {where} GROUP BY e.canonical_oem ORDER BY n DESC, name",
+                params,
             )
             sample = session.rows(
                 f"""
@@ -694,15 +692,20 @@ class Repository(ABC):
             names["brand_names"].append(row["brand_name"])
             names["model_numbers"].append(row["model_number"])
             names["catalog_numbers"].append(row["catalog_number"])
-            if k_number or brand_or_oem:
-                oem = oem or row["canonical_oem"]
+        if not oem and (k_number or name):
+            # A model number can belong to several makers, so name each one the reports name.
+            oem = " / ".join(row["name"] for row in makers if row["name"])
+        total = sum(row["n"] for row in makers)
+        holders = [row["name"] for row in makers if row["name"]]
+        if is_maker and not k_number and holders and oem not in holders:
+            note("maude_events", oem, f"Filed these reports; cleared by {', '.join(holders)}")
 
-        known = provenance if k_number else names["k_numbers"] or oem
-        if not (total["n"] or known):
+        known = provenance if k_number else oem or (product_code and not name)
+        if not (total or known):
             return None
-        if total["n"]:
+        if total:
             latest = as_of_date.isoformat() if as_of_date else "latest"
-            note("maude_events", latest, f"{total['n']} clean MDR events matched")
+            note("maude_events", latest, f"{total} clean MDR events matched")
         return ResolvedEntityProfile(
             query_input=" | ".join(part for part in given if part),
             canonical_oem=oem,
@@ -713,66 +716,13 @@ class Repository(ABC):
             model_numbers=unique(names["model_numbers"])[:30],
             catalog_numbers=unique(names["catalog_numbers"])[:30],
             provenance=provenance[:20],
-            total_mdrs_as_of=total["n"],
+            total_mdrs_as_of=total,
         )
 
     @staticmethod
     def _decided_before(as_of_date: date | None) -> tuple[str, list[Any]]:
         """Return SQL that hides clearances FDA had not decided by the cutoff."""
         return (" AND decision_date < ?", [as_of_date]) if as_of_date else ("", [])
-
-    def _oem_by_name(
-        self,
-        session: Session,
-        scope: SearchFilters,
-        name: str,
-        name_key: str,
-        names: dict[str, list[str]],
-        note: Any,
-    ) -> str:
-        """Find a manufacturer in the visible reports, else in the aliases, else in clearances."""
-        where, params = self._matching(session, scope)
-        prefix = escape_like(name) + "%"
-        matches = session.rows(
-            f"""
-            SELECT e.canonical_oem, e.brand_name, COUNT(*) AS cnt
-            FROM maude_events e
-            WHERE {where} AND (LOWER(e.canonical_oem) LIKE ? ESCAPE '\\'
-                OR LOWER(e.brand_name) LIKE ? ESCAPE '\\')
-            GROUP BY e.canonical_oem, e.brand_name
-            """,
-            [*params, prefix, prefix],
-        )
-        if oem := preferred_oem(matches, name.lower()):
-            return oem
-        for row in session.rows(
-            "SELECT canonical_oem, raw_name FROM oem_aliases "
-            "WHERE alias_norm LIKE ? ESCAPE '\\' "
-            # "ge healthcare" is also part of "change healthcare", so an exact alias goes first.
-            "ORDER BY alias_norm = ? DESC, confidence DESC, alias_norm LIMIT 1",
-            [f"%{escape_like(name_key)}%", name_key],
-        ):
-            names["oem_aliases"].append(row["raw_name"])
-            note("oem_aliases", name_key, f"Resolved to {row['canonical_oem']}")
-            return row["canonical_oem"]
-        decided, decided_params = self._decided_before(scope.as_of_date)
-        clearances = session.rows(
-            f"""
-            SELECT k_number, canonical_oem, product_code, applicant
-            FROM fda_510k_clearances
-            WHERE (LOWER(canonical_oem) LIKE ? ESCAPE '\\'
-               OR LOWER(applicant) LIKE ? ESCAPE '\\'
-               OR LOWER(device_name) LIKE ? ESCAPE '\\'){decided}
-            ORDER BY k_number
-            LIMIT 25
-            """,
-            [*[f"%{escape_like(name)}%"] * 3, *decided_params],
-        )
-        for row in clearances:
-            names["k_numbers"].append(row["k_number"])
-            names["product_codes"].append(row["product_code"])
-            names["oem_aliases"].append(row["applicant"])
-        return next((row["canonical_oem"] for row in clearances if row["canonical_oem"]), "")
 
     def list_top_entities(
         self, limit: int = 50, product_code: str | None = None

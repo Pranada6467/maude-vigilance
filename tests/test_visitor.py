@@ -11,7 +11,6 @@ from revamp.api.routes import narrative_groups
 from revamp.config import Settings
 from revamp.db import create_repository
 from revamp.db.repository import Repository
-from revamp.dossier.renderer import _md_code
 from revamp.evidence import load_device_evidence
 from revamp.models import (
     EvalReport,
@@ -25,6 +24,7 @@ from revamp.models import (
     SearchResponse,
 )
 from revamp.retrieval.labels import failure_themes, label_cluster
+from test_rules import _watermark
 
 
 def _reports(*texts: str, problems: tuple[str, ...] = ()) -> list[MaudeEventRecord]:
@@ -182,6 +182,38 @@ def test_every_view_of_a_name_covers_the_same_reports(store, name: str, reports:
     assert sum(cluster.event_count for cluster in evidence.clusters) == len(reports)
 
 
+def test_a_model_is_credited_to_the_makers_its_reports_name(store) -> None:
+    store.upsert_510k_records(
+        [
+            Fda510kRecord(
+                k_number="K000001", applicant="UNRELATED", canonical_oem="UNRELATED",
+                product_code="ZZZ", device_name="ALLURA 100 MONITOR",
+                decision_date=date(2001, 1, 1),
+            )
+        ]
+    )
+    profile = _load(store, brand_or_oem="allura").entity
+    assert (profile.canonical_oem, profile.k_numbers) == ("PHILIPS", ["K100002"])
+    other = _device("9", "K100009", "OWB", "ALLURA")
+    other.event.canonical_oem = "SECOND MAKER"
+    store.upsert_maude_batch([other])
+    assert _load(store, brand_or_oem="allura").entity.canonical_oem == "PHILIPS / SECOND MAKER"
+
+
+def test_a_model_without_clearances_borrows_no_recalls(store) -> None:
+    store.upsert_maude_batch([_device("8", "", "CBK", "NOVA")])
+    store.upsert_recall_events(
+        [
+            RecallEventRecord(
+                recall_number="Z-2", res_event_number="2", product_code="CBK",
+                canonical_oem="PHILIPS", k_numbers=["K100001"],
+                recall_initiation_date=date(2023, 1, 1),
+            )
+        ]
+    )
+    assert _load(store, brand_or_oem="nova").linked_recalls == []
+
+
 def test_a_product_code_lists_recalls_of_devices_outside_the_sample(store) -> None:
     store.upsert_recall_events(
         [
@@ -230,6 +262,53 @@ def test_oversized_and_misdated_searches_are_refused(client) -> None:
     assert client.post("/api/search", json=body).status_code == 200
 
 
+def test_every_endpoint_reads_combined_filters_the_same_way(client) -> None:
+    def totals(**scope: str) -> set[int]:
+        body = {**scope, "query_text": "stopped"}
+        found = client.post("/api/search", json=body).json()["total_candidates"]
+        compared = client.post("/api/search/compare", json=body).json()["results"].values()
+        entity = client.get("/api/entities/resolve", params=scope).json()["entity"]
+        dossier = client.get("/api/dossier", params=scope).json()["entity"]
+        return {
+            found,
+            entity["total_mdrs_as_of"],
+            dossier["total_mdrs_as_of"],
+            *(result["total_candidates"] for result in compared),
+        }
+
+    assert totals(k_number="K100001", brand_or_oem="Philips") == {1}
+    assert totals(k_number="K100001", brand_or_oem="Allura") == {0}
+    assert totals(product_code="OWB", brand_or_oem="PHG") == {1}
+    for scope in ({"brand_or_oem": "?", "product_code": "CBK"}, {"brand_or_oem": "?"}):
+        assert client.get("/api/entities/resolve", params=scope).status_code == 422
+        assert client.get("/api/dossier", params=scope).status_code == 422
+        assert client.post("/api/search", json=scope).status_code == 422
+        assert client.post("/api/search/compare", json=scope).status_code == 422
+
+
+def test_a_name_inside_a_raw_query_means_the_same_as_one_on_its_own(client) -> None:
+    raw = client.post("/api/search", json={"raw_query": "brand: PHG"}).json()
+    assert raw["filters"]["brand_or_oem"] == "PHILIPS"
+
+
+def test_a_date_typed_into_a_plain_search_is_pointed_out(client) -> None:
+    def notices(text: str) -> list[str]:
+        return client.post("/api/search", json={"query_text": text}).json()["notices"]
+
+    assert any("As of date" in note for note in notices("boot as of 2024"))
+    assert not any("As of date" in note for note in notices("boot failure"))
+
+
+def test_reports_without_text_overlap_by_report(client, store) -> None:
+    blank = [_device("6", "K100006", "OWB", "BLANK"), _device("7", "K100006", "OWB", "BLANK")]
+    for bundle in blank:
+        bundle.event.earliest_description = ""
+    store.upsert_maude_batch(blank)
+    body = {"k_number": "K100006", "modes": ["bm25", "exact_code"]}
+    overlap = client.post("/api/search/compare", json=body).json()["overlap_summary"]
+    assert (overlap["unique_narratives"], overlap["in_all_modes"]) == (2, 2)
+
+
 def test_nothing_is_stored_without_an_invite_code(client) -> None:
     click = {"event_type": "click", "query_text": "alarm", "clicked_id": "1"}
     assert client.post("/api/usage", json=click).json()["status"] == "not_recorded"
@@ -248,8 +327,39 @@ def test_an_evaluation_disappears_once_the_data_changes(client, store) -> None:
     assert client.get("/api/eval/latest").json() == {"status": "no_eval_runs"}
 
 
-def test_visitor_text_cannot_add_markdown_structure() -> None:
-    assert _md_code("alarm`\n## Extra heading") == "`alarm' ## Extra heading`"
+def test_visitor_text_cannot_add_markdown_structure(client) -> None:
+    text = "alarm`\n## Extra heading\nmore"
+    scope = {"k_number": "K100001", "query_text": text, "format": "markdown"}
+    page = client.get("/api/dossier", params=scope).text
+    assert "Extra heading" in page
+    assert not any(line.startswith("## Extra") for line in page.splitlines())
+
+
+@pytest.mark.parametrize(
+    "ingest",
+    [
+        lambda repo: repo.upsert_510k_records(
+            [
+                Fda510kRecord(
+                    k_number="K100001", applicant="X", canonical_oem="X",
+                    product_code="CBK", decision_date=date(2018, 8, 15),
+                )
+            ]
+        ),
+        lambda repo: repo.upsert_watermarks([_watermark(date(2023, 1, 1), 5, 9)]),
+        lambda repo: repo.upsert_oem_aliases(
+            [OemAliasRecord(alias_norm="phg", raw_name="PHG", canonical_oem="X")]
+        ),
+        lambda repo: repo.upsert_recall_events(
+            [RecallEventRecord(recall_number="Z-3", res_event_number="3", product_code="CBK")]
+        ),
+    ],
+)
+def test_every_kind_of_ingestion_changes_the_data_version(store, ingest) -> None:
+    before = store.data_version(), store.data_sha256()
+    ingest(store)
+    assert store.data_sha256() != before[1]
+    assert store.data_version() != before[0]
 
 
 def test_the_stories_show_what_the_workbench_shows() -> None:

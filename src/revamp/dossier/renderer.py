@@ -346,7 +346,7 @@ def render_markdown(payload: DossierPayload) -> str:
 
     # 5. Scoped Evidence Excerpts
     heading = (
-        f"## 5. Scoped Evidence Excerpts (Query: `{payload.search_query}`)"
+        f"## 5. Scoped Evidence Excerpts (Query: {_md_code(payload.search_query)})"
         if payload.search_query
         else "## 5. Most Recent Reports Before The Cutoff"
     )

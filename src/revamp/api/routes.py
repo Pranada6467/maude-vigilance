@@ -107,6 +107,12 @@ def _normalize_product_code(raw: str | None) -> ProductCode | None:
     return cast(ProductCode, upper)
 
 
+def _usable_name(name: str | None) -> str | None:
+    if name and not any(char.isalnum() for char in name):
+        raise HTTPException(status_code=422, detail="A device name needs a letter or a digit.")
+    return name
+
+
 def _device_scope(
     k_number: str | None, product_code: str | None, brand_or_oem: str | None, query: str | None
 ) -> tuple[str | None, ProductCode | None, str | None]:
@@ -122,7 +128,7 @@ def _device_scope(
             status_code=400,
             detail="Provide at least one of k_number, product_code, brand_or_oem, or query.",
         )
-    return norm_k, norm_pc, norm_oem
+    return norm_k, norm_pc, _usable_name(norm_oem)
 
 
 def _dossier_filename(
@@ -218,9 +224,7 @@ def _build_search_filters(
     base_filters = SearchFilters(
         k_number=payload.k_number.strip().upper() if payload.k_number else None,
         product_code=payload.product_code,
-        brand_or_oem=(
-            repo.name_scope(payload.brand_or_oem) or None if payload.brand_or_oem else None
-        ),
+        brand_or_oem=(payload.brand_or_oem or "").strip() or None,
         as_of_date=payload.as_of_date,
         query_text=payload.query_text.strip(),
         exact_codes=[c.strip() for c in payload.exact_codes if c.strip()],
@@ -230,10 +234,12 @@ def _build_search_filters(
     )
     if payload.raw_query.strip():
         try:
-            return parse_query_deterministic(payload.raw_query, defaults=base_filters)
+            base_filters = parse_query_deterministic(payload.raw_query, defaults=base_filters)
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
-    return base_filters
+    # Last, so a name inside `raw_query` means the same as one given on its own.
+    name, _ = repo.name_scope(_usable_name(base_filters.brand_or_oem) or "")
+    return base_filters.model_copy(update={"brand_or_oem": name or None})
 
 
 def _log_search(
@@ -256,12 +262,18 @@ def _log_search(
         )
 
 
-def narrative_groups(descriptions: list[str]) -> list[list[int]]:
-    """Keep every word, including negations. Never group missing narratives."""
-    groups: dict[tuple[str, ...] | int, list[int]] = {}
+def narrative_groups(
+    descriptions: list[str], report_keys: list[str] | None = None
+) -> list[list[int]]:
+    """Keep every word, including negations. Never group missing narratives.
+
+    With `report_keys`, a report without a narrative still matches itself in another list.
+    """
+    groups: dict[tuple[str, ...] | int | str, list[int]] = {}
     for index, description in enumerate(descriptions):
         words = tuple(re.findall(r"[^\W\d_]+", description.casefold()))
-        groups.setdefault(words or index, []).append(index)
+        alone = report_keys[index] if report_keys else index
+        groups.setdefault(words or alone, []).append(index)
     return list(groups.values())
 
 
@@ -328,7 +340,9 @@ def compare_search_modes(request: Request, payload: SearchCompareRequest) -> Sea
         key: {mode_name: ranks.get(key) for mode_name, ranks in rank_maps.items()}
         for key in all_keys
     }
-    narratives = narrative_groups([hit.earliest_description for _, hit in shown])
+    narratives = narrative_groups(
+        [hit.earliest_description for _, hit in shown], [hit.mdr_report_key for _, hit in shown]
+    )
     in_all_modes = sum(
         len({shown[i][0] for i in group}) == len(ordered_modes) for group in narratives
     )

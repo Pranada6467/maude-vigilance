@@ -15,6 +15,7 @@ from revamp.models import MaudeEventRecord, SearchFilters, SearchHit, SearchResp
 from revamp.retrieval.embeddings import EmbedderUnavailable, EmbeddingService, get_embedder
 from revamp.retrieval.fusion import combine, failure_wording, share_with_neighbors
 from revamp.retrieval.negation import negation_penalty
+from revamp.retrieval.query_parser import names_a_cutoff
 
 SUPPORTED_MODES = ("hybrid", "bm25", "exact_code", "dense")
 # Hybrid search weighs up at least this many reports, however few it returns.
@@ -24,6 +25,9 @@ HYBRID_CANDIDATES = 500
 # One stray "could not" in a long narrative stays below this.
 NEGATION_THRESHOLD = 0.35
 
+DATE_WORDS_NOTICE = (
+    "Dates typed in this search are matched as words and hide nothing. Use the As of date instead."
+)
 NO_MODEL_NOTICE = (
     "The embedding model could not be loaded, so meaning-based search is off. "
     "Results use keywords and exact codes only."
@@ -115,6 +119,8 @@ class HybridRetriever:
             ),
         )
         query = filters.query_text.strip()
+        if names_a_cutoff(query):
+            response.notices.append(DATE_WORDS_NOTICE)
         given = [code.strip().upper() for code in filters.exact_codes if code.strip()]
         codes = list(dict.fromkeys([*given, *query_codes(query)]))
         if query or codes:

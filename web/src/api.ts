@@ -40,8 +40,13 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   if (!resp.ok) {
     let detail = `HTTP ${resp.status}`;
     try {
-      const body = (await resp.json()) as { detail?: string };
-      if (body.detail) detail = body.detail;
+      const body = (await resp.json()) as {
+        detail?: string | { loc?: (string | number)[]; msg: string }[];
+      };
+      if (typeof body.detail === "string") detail = body.detail;
+      else if (Array.isArray(body.detail)) {
+        detail = body.detail.map(({ loc, msg }) => `${loc?.at(-1) ?? "input"}: ${msg}`).join("; ");
+      }
     } catch {
       // keep status text
     }

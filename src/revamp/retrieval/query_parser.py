@@ -74,6 +74,8 @@ _AS_OF_YEAR_RE = re.compile(
     re.IGNORECASE,
 )
 
+_BAD_DATE = "'{}' is not a valid date from 1980 to 2035."
+
 # Non-cutoff date mentions ("in 2024", "after Q3 2023", "between 2021 and 2024"). These never set a
 # filter; they are only compared against an explicit caller cutoff to report a conflict.
 _DATE_TOKEN = (
@@ -184,6 +186,14 @@ def _parse_iso_date(raw: str) -> date | None:
         return None
 
 
+def names_a_cutoff(text: str) -> bool:
+    """Whether `text` has a phrase such as "before 2024" that `raw_query` would read as a date."""
+    try:
+        return _extract_temporal_cutoff(text)[0] is not None
+    except ValueError:
+        return True
+
+
 def _extract_temporal_cutoff(text: str) -> tuple[date | None, str]:
     """Extract a temporal cutoff date and return `(as_of_date, text_without_date_clause)`.
 
@@ -195,7 +205,7 @@ def _extract_temporal_cutoff(text: str) -> tuple[date | None, str]:
         parsed_dt = _parse_iso_date(m.group(2))
         if parsed_dt is not None:
             return (parsed_dt, _AS_OF_ISO_DATE_RE.sub(" ", text, count=1))
-        raise ValueError(f"'{m.group(0).strip()}' is not a valid date from 1980 to 2035.")
+        raise ValueError(_BAD_DATE.format(m.group(0).strip()))
 
     # 2. Quarter + year ("as of Q2 2023", "before Q1 2024", "prior to 2023-Q3")
     m = _AS_OF_QUARTER_RE.search(text)
@@ -214,6 +224,7 @@ def _extract_temporal_cutoff(text: str) -> tuple[date | None, str]:
                 end_day = calendar.monthrange(year, end_month)[1]
                 parsed_dt = date(year, end_month, end_day) + timedelta(days=1)
             return (parsed_dt, _AS_OF_QUARTER_RE.sub(" ", text, count=1))
+        raise ValueError(_BAD_DATE.format(m.group(0).strip()))
 
     # 3. Year-month or Month-name Year ("before 2023-08", "as of Aug 2023")
     m = _AS_OF_YEAR_MONTH_RE.search(text)
@@ -231,6 +242,7 @@ def _extract_temporal_cutoff(text: str) -> tuple[date | None, str]:
                 last = date(year, month, calendar.monthrange(year, month)[1])
                 parsed_dt = last + timedelta(days=1)
             return (parsed_dt, _AS_OF_YEAR_MONTH_RE.sub(" ", text, count=1))
+        raise ValueError(_BAD_DATE.format(m.group(0).strip()))
 
     # 4. Year-only ("before 2024", "prior to 2024", "as of 2023")
     m = _AS_OF_YEAR_RE.search(text)

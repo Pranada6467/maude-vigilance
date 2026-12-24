@@ -58,19 +58,20 @@ def load_device_evidence(
         raise LookupError(f"No matching device entity found{when}.")
 
     # One scope for the count, chart, groups, search and exports, so they describe the same reports.
-    name = repo.name_scope(brand_or_oem) if brand_or_oem and not k_number else None
+    name, is_maker = repo.name_scope(brand_or_oem or "")
     scope = SearchFilters(
         k_number=k_number,
         product_code=product_code,
-        brand_or_oem=name,
+        brand_or_oem=name or None,
         as_of_date=as_of_date,
     )
     oem = entity.canonical_oem or None
-    whole_manufacturer = bool(name and oem and name.lower() == oem.lower())
     if k_number:
         recall_ks = [k_number]
-    elif name and not whole_manufacturer:
-        recall_ks = list(entity.k_numbers)
+    elif name and not is_maker:
+        # A brand or model has only its own devices' recalls. "-" matches none when no report
+        # names a clearance.
+        recall_ks = list(entity.k_numbers) or ["-"]
     else:  # A product code or a manufacturer: its recalls may name devices outside the sample.
         recall_ks = []
     only_code = entity.product_codes[0] if len(entity.product_codes) == 1 else None
