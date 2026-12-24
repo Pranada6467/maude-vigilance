@@ -11,6 +11,7 @@ from revamp.api.routes import narrative_groups
 from revamp.config import Settings
 from revamp.db import create_repository
 from revamp.db.repository import Repository
+from revamp.db.shared import _device_named, _words
 from revamp.evidence import load_device_evidence
 from revamp.models import (
     EvalReport,
@@ -25,6 +26,7 @@ from revamp.models import (
     UsageEventCreate,
 )
 from revamp.retrieval.labels import failure_themes, label_cluster
+from revamp.retrieval.query_parser import parse_query_deterministic
 from test_rules import _watermark
 
 
@@ -243,34 +245,94 @@ def test_a_recall_is_linked_only_if_it_concerns_the_device(store) -> None:
     )
     own = {
         "Z-OWN": "Names clearance K100001",
-        "Z-NAMED": "Names TRILOGY 100, with no clearance listed",
+        "Z-NAMED": "Names Trilogy-100, with no clearance listed",
     }
     assert _linked(store, k_number="K100001") == own
     assert _linked(store, k_number="K100001", brand_or_oem="Philips") == own
-    # The visitor's own word comes first, and it also covers other models of that name.
-    assert set(_linked(store, brand_or_oem="Trilogy 100")) == set(own)
+    assert _linked(store, brand_or_oem="Trilogy 100") == own
     assert set(_linked(store, brand_or_oem="Trilogy")) == {*own, "Z-LONGER"}
     assert _linked(store, brand_or_oem="VT-9") == {}
+    store.upsert_maude_batch([_device("7", "K100007", "CBK", "TRILOGY EVO")])
+    store.upsert_recall_events([_recall("Z-EVO", "PHILIPS", about="Aeris EVO ventilator")])
+    assert _linked(store, brand_or_oem="Evo") == {}  # Part of a brand is no device name.
+    # The clearance has no report with this name, so nothing is known about the two together.
+    assert _linked(store, k_number="K100001", brand_or_oem="Allura") == {}
     assert _linked(store, brand_or_oem="Philips") == {
         "Z-OWN": "Names clearance K100001",
-        **dict.fromkeys(["Z-OTHER", "Z-NAMED", "Z-LONGER"], "Recalled by PHILIPS"),
+        **dict.fromkeys(["Z-OTHER", "Z-NAMED", "Z-LONGER", "Z-EVO"], "Recalled by PHILIPS"),
     }
 
 
-def test_a_filing_firm_sees_the_recalls_of_devices_another_firm_cleared(store) -> None:
-    filed = _device("8", "K100008", "CBK", "EMV+")
-    filed.event.raw_manufacturer = "ZOLL MEDICAL CORPORATION"
-    filed.event.canonical_oem = "IMPACT"
-    own = _device("9", "K100009", "CBK", "Z VENT")
-    own.event.raw_manufacturer = "ZOLL MEDICAL CORPORATION"
-    own.event.canonical_oem = "ZOLL MEDICAL"
-    store.upsert_maude_batch([filed, own])
+@pytest.mark.parametrize(
+    ("brand", "about", "words"),
+    [
+        ("PLUM 360\u00bf INFUSER COMPATIBLE WITH MEDNET", 'used with Plum 360" System', "plum 360"),
+        ("HOSPIRA PLUM A+ PUMP, MODEL 1", "Plum Infusion Systems: Plum A+", "plum a"),
+        ("PLUM DUO", "Plum Infusion Systems: Plum 360", ""),
+        ("MEDFUSION 4000 PUMP", "Medfusion PLUNGER PLATE, used on infusion pump", "medfusion"),
+        ("EVITA V300", "Critical Care Ventilator: Evita V600", ""),
+        ("CRITICAL CARE VENTILATOR", "Critical Care Ventilator: Evita V600", ""),
+        ("ACME-T1", "Acme-T1 board", "acme t1"),
+        ("ACME PRO", "Acme infusion pump", ""),
+        ("", "Plum 360", ""),
+    ],
+)
+def test_a_recall_without_a_clearance_must_name_the_family(brand, about, words) -> None:
+    assert _device_named(_words(brand), _words(about), ["acme"], typed=False) == words
+
+
+def test_an_accented_name_finds_its_manufacturer(store) -> None:
+    unit = _device("8", "", "CBK", "EVITA")
+    unit.event.raw_manufacturer = "DRÄGERWERK AG & CO. KGAA"
+    unit.event.canonical_oem = "DRAEGERWERK"
+    store.upsert_maude_batch([unit])
+    for name in ("DRÄGERWERK AG & CO. KGAA", "Drägerwerk"):
+        assert _load(store, brand_or_oem=name).entity.canonical_oem == "DRAEGERWERK"
+
+
+def test_a_recall_of_several_models_names_each(store) -> None:
+    unit = _device("8", "", "CBK", "HAMILTON-T1")
+    unit.event.canonical_oem = "HAMILTON MEDICAL"
+    store.upsert_maude_batch([unit])
+    recall = _recall("Z-LIST", "HAMILTON MEDICAL", about="Hamilton C1/T1/MR1, spare part")
+    store.upsert_recall_events([recall])
+    reason = "Names Hamilton T1, with no clearance listed"
+    assert _linked(store, brand_or_oem="Hamilton-T1") == {"Z-LIST": reason}
+
+
+def test_a_filing_firm_covers_devices_another_firm_cleared(store) -> None:
+    store.upsert_oem_aliases(
+        [
+            OemAliasRecord(alias_norm=key, raw_name=key, canonical_oem="ZOLL MEDICAL")
+            for key in ("zoll medical corporation", "zoll medical corporation inc", "old name")
+        ]
+    )
+    reports = [
+        _device("7", "K100008", "CBK", "EMV+"),
+        _device("8", "K100008", "CBK", "EMV+"),
+        _device("9", "K100009", "CBK", "Z VENT"),
+    ]
+    for report, raw, maker in zip(
+        reports,
+        ["OLD NAME", "ZOLL MEDICAL CORPORATION, INC.", "ZOLL MEDICAL CORPORATION"],
+        ["IMPACT", "IMPACT", "ZOLL MEDICAL"],
+        strict=True,
+    ):
+        report.event.raw_manufacturer, report.event.canonical_oem = raw, maker
+    store.upsert_maude_batch(reports)
     store.upsert_recall_events([_recall("Z-EMV", "IMPACT", "K100008")])
-    note = "1 of the 2 reports were filed by ZOLL MEDICAL on devices credited to IMPACT"
-    evidence = _load(store, brand_or_oem="ZOLL")
-    assert evidence.entity.total_mdrs_as_of == 2
-    assert note in [row["detail"] for row in evidence.entity.provenance]
-    assert _linked(store, brand_or_oem="ZOLL") == {"Z-EMV": "Names clearance K100008"}
+    note = (
+        "2 of the 3 reports were filed by OLD NAME, ZOLL MEDICAL CORPORATION, INC. "
+        "on devices credited to IMPACT"
+    )
+    for name in ("ZOLL", "Old Name"):
+        evidence = _load(store, brand_or_oem=name)
+        assert evidence.entity.total_mdrs_as_of == len(evidence.recent_events) == 3
+        assert note in [row["detail"] for row in evidence.entity.provenance]
+        assert _linked(store, brand_or_oem=name) == {"Z-EMV": "Names clearance K100008"}
+    # "Medical" is part of the filing name, but nobody files as "Medical".
+    details = [row["detail"] for row in _load(store, brand_or_oem="Medical").entity.provenance]
+    assert not any("were filed by" in detail for detail in details)
 
 
 def test_a_product_code_lists_recalls_of_devices_outside_the_sample(store) -> None:
@@ -357,22 +419,39 @@ def test_a_name_inside_a_raw_query_means_the_same_as_one_on_its_own(client) -> N
         ('brand: "PHG"', {"brand_or_oem": "PHG"}),
         ("before 2024", {"as_of_date": "2024-01-01"}),
         ("k100001", {"k_number": "K100001"}),
+        ("brand: Philips K100001", {"brand_or_oem": "Philips", "k_number": "K100001"}),
     ],
 )
 def test_a_raw_query_of_filters_equals_the_filters(client, raw: str, filters: dict) -> None:
     def results(body: dict) -> list:
         reply = client.post(
             "/api/search/compare", json={**body, "modes": ["bm25", "exact_code"]}
-        ).json()["results"].values()
-        return [([hit["mdr_report_key"] for hit in r["hits"]], r["notices"]) for r in reply]
+        ).json()
+        assert reply["extracted_query_codes"] == []
+        shown = reply["results"].values()
+        return [([hit["mdr_report_key"] for hit in r["hits"]], r["notices"]) for r in shown]
 
     assert results({"raw_query": raw}) == results(filters)
     assert all(keys and not notices for keys, notices in results(filters))
 
 
-@pytest.mark.parametrize("raw", ["brand: ?", "boot failure, oem="])
+@pytest.mark.parametrize("raw", ["brand: ?", "boot failure, oem=", "brand: GE, brand: ?"])
 def test_a_brand_filter_without_a_name_is_refused(client, raw: str) -> None:
     assert client.post("/api/search", json={"raw_query": raw}).status_code == 422
+
+
+@pytest.mark.parametrize(
+    ("raw", "name", "words"),
+    [
+        ("brand: Plum A+", "Plum A+", ""),
+        ("oem: B. Braun before 2024", "B. Braun", ""),
+        ("mfr: Acme Inc. alarm failure", "Acme Inc", "alarm failure"),
+        ("alarm, brand: \"Plum 360\", boot", "Plum 360", "alarm, , boot"),
+    ],
+)
+def test_a_brand_filter_keeps_its_punctuation(raw: str, name: str, words: str) -> None:
+    parsed = parse_query_deterministic(raw)
+    assert (parsed.brand_or_oem, parsed.query_text) == (name, words)
 
 
 def test_a_date_typed_into_a_plain_search_is_pointed_out(client) -> None:

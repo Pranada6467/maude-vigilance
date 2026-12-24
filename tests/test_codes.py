@@ -224,7 +224,12 @@ def test_reindexing_updates_visible_reports_and_changes_nothing_but_codes(tmp_pa
             index = "SELECT mdr_report_key, extracted_codes_text FROM maude_events_fts"
             return events, [tuple(row) for row in conn.execute(index)]
 
+    def version() -> int:
+        with closing(SQLiteRepository(path)) as repo:
+            return repo.data_version()
+
     before, _ = read()
+    marked = version()
     assert reindex(path)["reports_changed"] == 2
     after, indexed = read()
     for old, new in zip(before, after, strict=True):
@@ -232,7 +237,9 @@ def test_reindexing_updates_visible_reports_and_changes_nothing_but_codes(tmp_pa
         changed = {column for column in old if old[column] != new[column]}
         assert changed == {"extracted_codes_json", "extracted_codes_text"}
     assert indexed == [("visible", "240.4150")]
+    assert version() == marked + 1  # A running app checks its published evaluation again.
     assert reindex(path)["reports_changed"] == 0
+    assert version() == marked + 1
     with pytest.raises(sqlite3.OperationalError):
         reindex(tmp_path / "typo.db")
     assert not (tmp_path / "typo.db").exists()

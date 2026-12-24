@@ -127,7 +127,7 @@ MUTANTS = [
         "scope: a product widens to its manufacturer",
         STORE,
         "            brand_or_oem=name or None,\n",
-        "            brand_or_oem=self.name_scope(name.split()[0])[0] if is_maker else None,\n",
+        "            brand_or_oem=self.name_scope(name.split()[0]).text if is_maker else None,\n",
     ),
     Mutant(
         "scope: only one of several makers is named",
@@ -138,8 +138,8 @@ MUTANTS = [
     Mutant(
         "scope: a model borrows its maker's recalls",
         EVIDENCE,
-        'name if is_maker and not k_number else ""',
-        'entity.canonical_oem',
+        'named.text if named.is_manufacturer and not k_number else',
+        'entity.canonical_oem if not k_number else',
     ),
     Mutant(
         "recalls: a firm loses those of clearances it filed under",
@@ -150,20 +150,74 @@ MUTANTS = [
     Mutant(
         "recalls: a generic brand links one",
         SHARED,
-        "if set(words.split()) - GENERIC_WORDS and",
-        "if",
+        ' or family in GENERIC_WORDS:',
+        ':',
+    ),
+    Mutant(
+        "recalls: a family links those of another model",
+        SHARED,
+        'and after and after <= GENERIC_WORDS',
+        'and after and after & GENERIC_WORDS',
+    ),
+    Mutant(
+        "recalls: the maker's name counts as a family",
+        SHARED,
+        '        if family not in maker and after and',
+        '        if after and',
+    ),
+    Mutant(
+        "recalls: a list of models counts as its first",
+        SHARED,
+        '[first, *more[1:].split("/")]',
+        '[first]',
+    ),
+    Mutant(
+        "recalls: a fragment of a brand links one",
+        STORE,
+        '            if key and not manufacturer and (\n',
+        '            if key or (\n',
+    ),
+    Mutant(
+        "recalls: a clearance and an unrelated name share them",
+        STORE,
+        'if k_number and typed and not rows:',
+        'if False:',
+    ),
+    Mutant(
+        "scope: reports under another firm's clearance are lost",
+        STORE,
+        '            if filters.filed_as:\n',
+        '            if False:\n',
+    ),
+    Mutant(
+        "scope: the title's firm files everything it matches",
+        STORE,
+        '            and (owner == name or',
+        '            and (True or',
+    ),
+    Mutant(
+        "search: a second brand filter is ignored",
+        PARSER,
+        '    if _OEM_CLAUSE_RE.search(cleaned):',
+        '    if not oem_m and _OEM_CLAUSE_RE.search(cleaned):',
+    ),
+    Mutant(
+        "search: a K-number filter is also searched",
+        PARSER,
+        '    if k_match:  # It',
+        '    if False:  # It',
     ),
     Mutant(
         "recalls: part of a longer name links one",
         SHARED,
-        'f" {words} " in text',
-        'words in text',
+        'tuple(name) in _pairs(text, len(name))',
+        '" ".join(name) in " ".join(text)',
     ),
     Mutant(
         "recalls: another maker with the same brand links one",
         SHARED,
-        "if not listed and maker in",
-        "if not listed or maker in",
+        ' if owner.strip().lower() == maker]',
+        ']',
     ),
     Mutant(
         "search: a filter is also searched as words",
@@ -174,8 +228,8 @@ MUTANTS = [
     Mutant(
         "search: a brand filter without a name is ignored",
         PARSER,
-        "elif _OEM_CLAUSE_RE.search(cleaned):",
-        "elif False:",
+        '    if _OEM_CLAUSE_RE.search(cleaned):',
+        '    if False:',
     ),
     Mutant(
         "report: an ingestion run goes unnoticed",
@@ -186,8 +240,8 @@ MUTANTS = [
     Mutant(
         "scope: a name in raw text is not resolved",
         ROUTES,
-        'update={"brand_or_oem": name or None}',
-        'update={}',
+        '"brand_or_oem": named.text or None, ',
+        '',
     ),
     Mutant(
         "scope: a name of symbols is accepted",
@@ -210,8 +264,8 @@ MUTANTS = [
     Mutant(
         "scope: product recalls stop at the sample",
         EVIDENCE,
-        "if k_number or name\n",
-        "if True\n",
+        'if k_number or named.text\n',
+        'if True\n',
     ),
     Mutant(
         "names: a rare problem code names a group",
@@ -301,9 +355,9 @@ MUTANTS = [
     Mutant(
         "cutoff: dossier evidence ignores it",
         EVIDENCE,
-        """        brand_or_oem=name or None,
+        """        filed_as=named.filed_as,
         as_of_date=as_of_date,""",
-        """        brand_or_oem=name or None,
+        """        filed_as=named.filed_as,
         as_of_date=None,""",
     ),
     Mutant(
@@ -388,8 +442,8 @@ MUTANTS = [
     Mutant(
         "recalls: a recall of another clearance is linked by name",
         SHARED,
-        "if not listed and maker in",
-        "if maker in",
+        '    if not listed:\n',
+        '    if True:\n',
     ),
     Mutant(
         "recalls: K-numbers read from the product-code-wide list",

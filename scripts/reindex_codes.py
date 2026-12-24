@@ -45,6 +45,15 @@ def reindex(path: Path) -> dict[str, int]:
             "UPDATE maude_events_fts SET extracted_codes_text = ? WHERE mdr_report_key = ?",
             [(text, key) for _, text, key in changes],
         )
+        if changes:  # Tells a running app that its published evaluation may no longer apply.
+            conn.execute(
+                "CREATE TABLE IF NOT EXISTS data_revision "
+                "(id INTEGER PRIMARY KEY, revision INTEGER NOT NULL)"
+            )
+            conn.execute(
+                "INSERT INTO data_revision (id, revision) VALUES (1, 1) "
+                "ON CONFLICT (id) DO UPDATE SET revision = data_revision.revision + 1"
+            )
     return {
         "reports": len(rows),
         "reports_changed": len(changes),

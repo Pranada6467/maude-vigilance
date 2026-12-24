@@ -9,13 +9,16 @@ from typing import Any
 
 from revamp.models import LinkedRecallSummary, TimelineBucket
 
-# A brand made only of these, such as "INFUSION PUMP", does not say which device is meant.
+# Words that say what a product is or does, not which one it is.
 GENERIC_WORDS = frozenset({
-    "a", "an", "and", "for", "of", "the", "with", "system", "systems", "device", "devices",
-    "medical", "infusion", "pump", "pumps", "syringe", "ventilator", "ventilators", "set",
-    "sets", "battery", "batteries", "module", "unit", "fluoroscopic", "imaging", "x", "ray",
-    "unknown", "na", "n",
+    "an", "and", "assembly", "batteries", "battery", "care", "compatible", "critical", "device",
+    "devices", "filter", "fluoroscopic", "for", "home", "imaging", "infuser", "infusion",
+    "invasive", "kit", "med", "medical", "mednet", "microbore", "micron", "model", "module",
+    "non", "of", "plunger", "pump", "pumps", "ray", "replacement", "safety", "set", "sets",
+    "software", "syringe", "system", "systems", "the", "unit", "unknown", "used", "ventilation",
+    "ventilator", "ventilators", "with",
 })
+_MODEL_LIST_RE = re.compile(r"([A-Za-z]{4,})[ -](\w*\d\w*)((?:/\w*\d\w*)+)")
 
 
 def build_timeline(rows: Iterable[Mapping[str, Any]]) -> list[TimelineBucket]:
@@ -49,10 +52,10 @@ class RecallScope:
 
     k_numbers: Sequence[str] = ()
     manufacturer: str = ""
-    # Names of the device and the makers that reports credit it to. They only count together, and
-    # only for a recall that lists no clearance.
-    device_names: Sequence[str] = ()
-    makers: Sequence[str] = ()
+    # Each device name with the maker its reports are credited to, and the name searched for. They
+    # only count for a recall that lists no clearance.
+    devices: Sequence[tuple[str, str]] = ()
+    typed: str = ""
 
 
 def match_linked_recalls(
@@ -91,17 +94,50 @@ def _link_reason(row: Mapping[str, Any], scope: RecallScope) -> str:
     maker = row["canonical_oem"].strip().lower()
     if maker and maker == scope.manufacturer.strip().lower():
         return f"Recalled by {row['canonical_oem']}"
-    if not listed and maker in {name.strip().lower() for name in scope.makers}:
-        text = f" {_words(row['product_description'])} "
-        for name in scope.device_names:
-            words = _words(name)
-            if set(words.split()) - GENERIC_WORDS and f" {words} " in text:
-                return f"Names {name.strip()}, with no clearance listed"
+    if not listed:
+        names = [name for name, owner in scope.devices if owner.strip().lower() == maker]
+        about = row["product_description"]
+        for family, first, more in _MODEL_LIST_RE.findall(about):  # "Hamilton C1/T1/MR1"
+            about += "".join(f"; {family} {model}" for model in [first, *more[1:].split("/")])
+        text = _words(about)
+        # The searched name first, so the reason repeats the visitor's own word.
+        for name in sorted(names, key=lambda name: name != scope.typed):
+            if found := _device_named(_words(name), text, _words(maker), name == scope.typed):
+                shown = re.search("[^a-z0-9]+".join(found.split()) + r"\+?", about, re.I)
+                return f"Names {shown[0] if shown else found}, with no clearance listed"
     return ""
 
 
-def _words(text: str) -> str:
-    return " ".join(re.findall(r"[a-z0-9]+", text.lower()))
+def _device_named(name: list[str], text: list[str], maker: list[str], typed: bool) -> str:
+    """Return the words by which `text` names the device `name`, or "".
+
+    FDA's brand names carry extra words, such as "PLUM 360 INFUSER COMPATIBLE WITH ...", so a
+    family and its model are enough: "plum 360". A family alone counts when the text gives no
+    other model after it: "Medfusion plunger", but not "Evita V600" for an Evita V300.
+    """
+    distinct = any(len(word) > 2 for word in set(name) - GENERIC_WORDS)
+    if typed and distinct and tuple(name) in _pairs(text, len(name)):
+        return " ".join(name)
+    in_text = _pairs(text, 2)
+    for family, model in zip(name, [*name[1:], ""], strict=False):
+        if len(family) < 4 or not family.isalpha() or family in GENERIC_WORDS:
+            continue
+        if (family, model) in in_text and model not in GENERIC_WORDS and (
+            family not in maker or any(char.isdigit() for char in model)
+        ):
+            return f"{family} {model}"
+        after = {word for before, word in in_text if before == family}
+        if family not in maker and after and after <= GENERIC_WORDS:
+            return family
+    return ""
+
+
+def _pairs(words: list[str], size: int) -> set[tuple[str, ...]]:
+    return set(zip(*(words[start:] for start in range(size)), strict=False))
+
+
+def _words(text: str) -> list[str]:
+    return re.findall(r"[a-z0-9]+", text.lower())
 
 
 def rank_scores(scores: Iterable[tuple[str, float]], limit: int) -> list[tuple[str, float]]:

@@ -159,6 +159,10 @@ class SearchFilters(BaseModel):
     k_number: str | None = None
     product_code: ProductCode | None = None
     brand_or_oem: str | None = None
+    filed_as: list[str] = Field(
+        default_factory=list,
+        description="Names `brand_or_oem` files under, for its reports on others' clearances.",
+    )
     as_of_date: date | None = None
     query_text: str = ""
     exact_codes: list[str] = Field(default_factory=list)

@@ -805,7 +805,7 @@ def test_deterministic_query_parser() -> None:
     assert parsed.product_code == "FRN"
     assert parsed.brand_or_oem == "BECTON DICKINSON"
     assert parsed.as_of_date == date(2022, 6, 1)
-    assert parsed.exact_codes == ["240.4150", "K182041"]
+    assert parsed.exact_codes == ["240.4150"]
     assert any("battery" in t for t in parsed.exclude_terms)
 
 

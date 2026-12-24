@@ -90,8 +90,8 @@ _DATE_MENTION_RE = re.compile(
 
 _QUOTED_PHRASE_RE = re.compile(r"""["']([^"']{2,64})["']""")
 _OEM_PREFIX_RE = re.compile(
-    r"\b(?:oem|brand|manufacturer|mfr)\s*[:=]\s*[\"']?([A-Za-z0-9][A-Za-z0-9 .\-&]{1,40}?)[\"']?"
-    r"(?=[,.;]|\s*$|\b(?:as\s+of|before|prior\s+to|until|cutoff|without|not|excluding|exclude|"
+    r"\b(?:oem|brand|manufacturer|mfr)\s*[:=]\s*[\"']?([^\W_][^,;:\"]{0,60}?)[\"']?"
+    r"(?=[,;]|(?<!\b\w)\.(?:\s|$)|\s*$|\b(?:as\s+of|before|prior\s+to|until|cutoff|without|not|excluding|exclude|"
     r"except|product\s+code)\b)",
     re.IGNORECASE,
 )
@@ -449,6 +449,8 @@ def parse_query_deterministic(
     # 1. K-number
     k_match = _K_NUMBER_RE.search(text)
     k_number = k_match.group(1).upper() if k_match else base.k_number
+    if k_match:  # It is a filter now, not a word to search for or part of a brand.
+        cleaned = re.sub(rf"\b{k_number}\b", " ", cleaned, flags=re.IGNORECASE)
 
     # 2. Product code (FRN / CBK / OWB)
     product_code: ProductCode | None = base.product_code
@@ -485,10 +487,10 @@ def parse_query_deterministic(
     oem_m = _OEM_PREFIX_RE.search(cleaned)
     if oem_m:
         brand_or_oem = oem_m.group(1).strip()
-        cleaned = _OEM_PREFIX_RE.sub(" ", cleaned)
-    elif _OEM_CLAUSE_RE.search(cleaned):
-        raise ValueError("A device name needs a letter or a digit.")
-    elif not brand_or_oem:
+        cleaned = _OEM_PREFIX_RE.sub(" ", cleaned, count=1)
+    if _OEM_CLAUSE_RE.search(cleaned):
+        raise ValueError("Give one brand or manufacturer, with a letter or a digit in it.")
+    if not oem_m and not brand_or_oem:
         brand_or_oem = find_known_oem(text) or None
 
     # 6. Exclusion terms ("excluding battery", "not software", "without X", "-Z")
@@ -496,16 +498,12 @@ def parse_query_deterministic(
     new_excludes, cleaned = _extract_query_exclusions(cleaned)
     exclude_terms = _dedupe([*base.exclude_terms, *new_excludes])
 
-    # A query that only sets filters, such as "brand: GE" or "K181407", searches for no words.
-    if k_match and cleaned.strip(" ,;:").upper() == k_number:
-        cleaned = ""
-
     # 7. Quoted exact codes & device codes from remaining positive query text
     quoted = [m.group(1).strip() for m in _QUOTED_PHRASE_RE.finditer(cleaned)]
     exact_codes = _dedupe([*base.exact_codes, *quoted, *query_codes(cleaned)])
 
     # Tidy residual query text while keeping core failure/code terms intact
-    cleaned = re.sub(r"\s+", " ", cleaned).strip(" ,;:")
+    cleaned = re.sub(r"\s+", " ", cleaned).strip(" ,;:").removeprefix(". ")
 
     parsed = SearchFilters(
         k_number=k_number,

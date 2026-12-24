@@ -754,7 +754,7 @@ def test_category_and_brand_timelines_include_unassigned_mdrs(seeded_env) -> Non
 
 def test_recall_publication_and_explicit_k_precedence(seeded_env) -> None:
     _, repo, *_ = seeded_env
-    other = RecallScope(k_numbers=["K999999"], device_names=["Alaris"], makers=["CareFusion"])
+    other = RecallScope(k_numbers=["K999999"], devices=[("Alaris", "CareFusion")])
     own = RecallScope(k_numbers=["K162877"])
     assert not repo.get_linked_recalls(other, "FRN")
     assert not repo.get_linked_recalls(own, as_of_date=date(2024, 4, 1))

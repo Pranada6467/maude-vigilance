@@ -238,8 +238,10 @@ def _build_search_filters(
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
     # Last, so a name inside `raw_query` means the same as one given on its own.
-    name, _ = repo.name_scope(_usable_name(base_filters.brand_or_oem) or "")
-    return base_filters.model_copy(update={"brand_or_oem": name or None})
+    named = repo.name_scope(_usable_name(base_filters.brand_or_oem) or "")
+    return base_filters.model_copy(
+        update={"brand_or_oem": named.text or None, "filed_as": named.filed_as}
+    )
 
 
 def _log_search(
@@ -330,7 +332,7 @@ def compare_search_modes(request: Request, payload: SearchCompareRequest) -> Sea
 
     total_latency_ms = round((perf_counter() - started) * 1000.0, 2)
 
-    typed_codes = query_codes(payload.raw_query.strip() or filters.query_text)
+    typed_codes = query_codes(filters.query_text)
     codes = list(dict.fromkeys([*(c.strip().upper() for c in filters.exact_codes), *typed_codes]))
 
     # 1-based rank of each shown report in every mode, or None where that mode did not return it

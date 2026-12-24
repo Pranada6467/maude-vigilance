@@ -58,11 +58,12 @@ def load_device_evidence(
         raise LookupError(f"No matching device entity found{when}.")
 
     # One scope for the count, chart, groups, search and exports, so they describe the same reports.
-    name, is_maker = repo.name_scope(brand_or_oem or "")
+    named = repo.name_scope(brand_or_oem or "")
     scope = SearchFilters(
         k_number=k_number,
         product_code=product_code,
-        brand_or_oem=name or None,
+        brand_or_oem=named.text or None,
+        filed_as=named.filed_as,
         as_of_date=as_of_date,
     )
     recent_events = repo.get_asof_events(scope, limit=CLUSTERED_REPORT_LIMIT)
@@ -71,8 +72,10 @@ def load_device_evidence(
         timeline=repo.get_timeline(scope),
         linked_recalls=repo.get_linked_recalls(
             # A product code alone has every recall of that code, sampled device or not.
-            repo.recall_scope(scope, name if is_maker and not k_number else "")
-            if k_number or name
+            repo.recall_scope(
+                scope, named.text if named.is_manufacturer and not k_number else ""
+            )
+            if k_number or named.text
             else None,
             product_code=product_code,
             as_of_date=as_of_date,

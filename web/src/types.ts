@@ -99,6 +99,7 @@ export interface SearchFilters {
   k_number: string | null;
   product_code: ProductCode | null;
   brand_or_oem: string | null;
+  filed_as: string[];
   as_of_date: string | null;
   query_text: string;
   exact_codes: string[];

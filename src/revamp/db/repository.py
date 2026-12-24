@@ -13,11 +13,12 @@ from collections import defaultdict
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from contextlib import AbstractContextManager
 from datetime import UTC, date, datetime, timedelta
-from typing import Any, Protocol
+from typing import Any, NamedTuple, Protocol
 
 import numpy as np
 
 from revamp.db.shared import RecallScope, build_timeline, match_linked_recalls
+from revamp.ingest.entity_resolution import canonicalize_oem_name
 from revamp.models import (
     DeviceEntityRecord,
     EvalReport,
@@ -90,6 +91,14 @@ def one_of(column: str, values: Sequence[Any]) -> str:
 def chunks(values: Sequence[str], size: int = 500) -> Iterator[Sequence[str]]:
     for start in range(0, len(values), size):
         yield values[start : start + size]
+
+
+class NameScope(NamedTuple):
+    """What a typed device or company name stands for in every view."""
+
+    text: str
+    is_manufacturer: bool = False
+    filed_as: list[str] = []
 
 
 class Repository(ABC):
@@ -452,10 +461,12 @@ class Repository(ABC):
             columns = (
                 "canonical_oem", "brand_name", "raw_manufacturer", "model_number", "catalog_number"
             )
-            clauses.append(
-                "(" + " OR ".join(f"LOWER(e.{c}) LIKE ? ESCAPE '\\'" for c in columns) + ")"
-            )
+            matches = [f"LOWER(e.{c}) LIKE ? ESCAPE '\\'" for c in columns]
+            if filters.filed_as:
+                matches.append(one_of("e.raw_manufacturer", filters.filed_as))
+            clauses.append(f"({' OR '.join(matches)})")
             params += [f"%{escape_like(filters.brand_or_oem)}%"] * len(columns)
+            params += filters.filed_as
         if event_types := unique(map(clean, filters.event_types)):
             clauses.append(one_of("e.event_type", event_types))
             params += event_types
@@ -582,16 +593,19 @@ class Repository(ABC):
 
     # --- Devices, timelines and recalls ---
 
-    def name_scope(self, name: str) -> tuple[str, bool]:
-        """Return the text every view filters by for `name`, and whether it is a manufacturer.
+    def name_scope(self, name: str) -> NameScope:
+        """Return what every view filters by for `name`.
 
         "Philips" means the whole manufacturer, but "Trilogy" and "1054260" stay as typed, so a
         product never widens to everything its maker sells. A known alias such as "BD" becomes its
-        manufacturer.
+        manufacturer, whose reports include those it filed on a device another firm cleared.
         """
-        name = clean(name)
+        typed = name = clean(name)
         if not (key := _alias_key(name)):
-            return name, False
+            return NameScope(name)
+        if not name.isascii():  # "Dräger": SQL compares accented capitals differently.
+            name = canonicalize_oem_name(name) or name
+            key = _alias_key(name)
         with self._session() as session:
             makers = session.rows(
                 "SELECT DISTINCT canonical_oem FROM maude_events "
@@ -602,7 +616,29 @@ class Repository(ABC):
                 makers = session.rows(
                     "SELECT canonical_oem FROM oem_aliases WHERE alias_norm = ? LIMIT 1", [key]
                 )
-        return (makers[0]["canonical_oem"], True) if makers else (name, False)
+            if not makers:
+                return NameScope(typed)
+            maker = makers[0]["canonical_oem"]
+            rows = session.rows(
+                "SELECT DISTINCT raw_manufacturer AS name FROM maude_events "
+                "WHERE canonical_oem != ? AND raw_manufacturer != '' ORDER BY name",
+                [maker],
+            )
+            known = self._known_makers(session, [row["name"] for row in rows])
+        return NameScope(maker, True, [raw for raw, owner in known.items() if owner == maker])
+
+    @staticmethod
+    def _known_makers(session: Session, raw_names: Sequence[str]) -> dict[str, str]:
+        """Return the manufacturer behind each filing name that the alias list has."""
+        makers: dict[str, str] = {}
+        for keys in chunks(unique(map(_alias_key, raw_names))):
+            for row in session.rows(
+                f"SELECT alias_norm, canonical_oem FROM oem_aliases "
+                f"WHERE {one_of('alias_norm', keys)}",
+                keys,
+            ):
+                makers[row["alias_norm"]] = row["canonical_oem"]
+        return {raw: makers[key] for raw in raw_names if (key := _alias_key(raw)) in makers}
 
     def resolve_entity(
         self,
@@ -617,7 +653,7 @@ class Repository(ABC):
         if not any(given) or (brand_or_oem and not _alias_key(brand_or_oem)):
             return None
 
-        name, is_maker = self.name_scope(brand_or_oem)
+        name, is_maker, filed_as = self.name_scope(brand_or_oem)
         oem = name if is_maker and not k_number else ""
         names: dict[str, list[str]] = defaultdict(list)
         provenance: list[dict[str, str]] = []
@@ -630,6 +666,7 @@ class Repository(ABC):
             product_code=product_code or None,  # type: ignore[arg-type]
             as_of_date=as_of_date,
             brand_or_oem=name or None,
+            filed_as=filed_as,
         )
         with self._session() as session:
             if k_number:
@@ -672,13 +709,14 @@ class Repository(ABC):
                 params,
             )
             # A firm can file reports on a device whose clearance another firm holds.
-            filed = session.rows(
-                "SELECT e.canonical_oem AS name, COUNT(*) AS n FROM maude_events e "
-                f"WHERE {where} AND LOWER(e.raw_manufacturer) LIKE ? ESCAPE '\\' "
-                "AND e.canonical_oem != '' AND LOWER(e.canonical_oem) NOT LIKE ? ESCAPE '\\' "
-                "GROUP BY e.canonical_oem ORDER BY n DESC, name",
-                [*params, *[f"%{escape_like(name)}%"] * 2],
-            ) if name else []
+            filings = session.rows(
+                "SELECT e.raw_manufacturer AS raw, e.canonical_oem AS holder, COUNT(*) AS n "
+                f"FROM maude_events e WHERE {where} AND e.raw_manufacturer != '' "
+                "AND e.canonical_oem != '' GROUP BY e.raw_manufacturer, e.canonical_oem "
+                "ORDER BY n DESC, raw, holder",
+                params,
+            ) if name and not k_number else []
+            owners = self._known_makers(session, [row["raw"] for row in filings])
             sample = session.rows(
                 f"""
                 SELECT DISTINCT
@@ -701,13 +739,23 @@ class Repository(ABC):
             # A model number can belong to several makers, so name each one the reports name.
             oem = " / ".join(row["name"] for row in makers if row["name"])
         total = sum(row["n"] for row in makers)
-        if filed and not k_number:
-            firms = ", ".join(row["name"] for row in filed)
+        filed = [
+            row
+            for row in filings
+            if (owner := owners.get(row["raw"])) and owner != row["holder"]
+            and (owner == name or f"{_alias_key(row['raw'])} ".startswith(f"{_alias_key(name)} "))
+        ]
+        if filed:
+            firms: list[str] = []
+            for row in filed:  # One spelling is enough: "VYAIRE MEDICAL" covers "... INC."
+                if not any(_alias_key(row["raw"]).startswith(_alias_key(firm)) for firm in firms):
+                    firms.append(row["raw"])
             count = sum(row["n"] for row in filed)
-            some = "All" if count == total else f"{count} of the"
             note(
                 "maude_events", name,
-                f"{some} {total} reports were filed by {name} on devices credited to {firms}",
+                f"{'All' if count == total else f'{count} of the'} {total} reports were filed by "
+                f"{', '.join(firms)} on devices credited to "
+                f"{', '.join(unique(row['holder'] for row in filed))}",
             )
 
         known = provenance if k_number else oem or (product_code and not name)
@@ -805,29 +853,39 @@ class Repository(ABC):
         `manufacturer` is set when the visitor searched one: all of its recalls count, and so do
         those of clearances another firm holds but its reports name.
         """
+        k_number, typed = clean(filters.k_number).upper(), clean(filters.brand_or_oem)
         with self._session() as session:
             where, params = self._matching(session, filters)
             rows = session.rows(
                 "SELECT DISTINCT e.pma_pmn_number AS k, e.brand_name AS brand, "
-                f"e.canonical_oem AS maker FROM maude_events e WHERE {where} "
-                "ORDER BY brand, k, maker",
+                "e.model_number AS model, e.catalog_number AS catalog, e.canonical_oem AS maker "
+                f"FROM maude_events e WHERE {where} ORDER BY brand, k, maker, model, catalog",
                 params,
             )
-            if filters.k_number:
-                decided, decided_params = self._decided_before(filters.as_of_date)
-                rows = [
-                    *rows,
-                    *session.rows(
-                        "SELECT k_number AS k, device_name AS brand, canonical_oem AS maker "
-                        f"FROM fda_510k_clearances WHERE k_number = ?{decided}",
-                        [clean(filters.k_number).upper(), *decided_params],
-                    ),
-                ]
+            decided, decided_params = self._decided_before(filters.as_of_date)
+            cleared = session.rows(
+                "SELECT k_number AS k, device_name AS brand, canonical_oem AS maker "
+                f"FROM fda_510k_clearances WHERE k_number = ?{decided}",
+                [k_number, *decided_params],
+            )
+        if k_number and typed and not rows:
+            return RecallScope()  # A clearance and a name that no report has together.
+        names = {(row["brand"], row["maker"]) for row in [*rows, *cleared]}
+        # "Plum" covers every Plum, but only a word that starts a brand is a device name.
+        key = _alias_key(typed)
+        names |= {
+            (typed, row["maker"])
+            for row in rows
+            if key and not manufacturer and (
+                f"{_alias_key(row['brand'])} ".startswith(f"{key} ")
+                or key in (_alias_key(row["model"]), _alias_key(row["catalog"]))
+            )
+        }
         return RecallScope(
-            k_numbers=[filters.k_number] if filters.k_number else unique(r["k"] for r in rows),
+            k_numbers=[k_number] if k_number else unique(row["k"] for row in rows),
             manufacturer=manufacturer,
-            device_names=unique([filters.brand_or_oem or "", *(r["brand"] for r in rows)]),
-            makers=unique(r["maker"] for r in rows),
+            devices=sorted(names),
+            typed=typed,
         )
 
     def get_linked_recalls(
