@@ -17,7 +17,7 @@ from typing import Any, Protocol
 
 import numpy as np
 
-from revamp.db.shared import build_timeline, match_linked_recalls
+from revamp.db.shared import RecallScope, build_timeline, match_linked_recalls
 from revamp.models import (
     DeviceEntityRecord,
     EvalReport,
@@ -34,8 +34,8 @@ from revamp.models import (
     WatermarkRecord,
 )
 
-# Written by evaluations and pilot usage rather than by ingestion.
-FINGERPRINT_EXCLUDED_TABLES: tuple[str, ...] = ("eval_runs", "usage_events")
+# Written by evaluations and pilot usage rather than by ingestion, or only counts the writes.
+FINGERPRINT_EXCLUDED_TABLES: tuple[str, ...] = ("eval_runs", "usage_events", "data_revision")
 # A Box H9 field that names only a firm and a date is linked to that firm's recalls this close by.
 H9_WINDOW = timedelta(days=45)
 
@@ -172,26 +172,11 @@ class Repository(ABC):
         the same data hashes differently on SQLite and PostgreSQL.
         """
 
-    def data_version(self) -> str:
-        """Return a cheap mark that changes whenever something is ingested.
-
-        Every other fingerprinted table is written together with one of the reports read here.
-        """
+    def data_version(self) -> int:
+        """Return how often fingerprinted data was written, a cheap sign that it may differ."""
         with self._session() as session:
-            [row] = session.rows(
-                "SELECT (SELECT COUNT(*) FROM maude_events) AS events, "
-                "(SELECT MAX(ingested_at) FROM maude_events) AS events_at, "
-                "(SELECT MAX(ingested_at) FROM recall_events) AS recalls_at, "
-                "(SELECT MAX(ingested_at) FROM fda_510k_clearances) AS clearances_at, "
-                "(SELECT MAX(updated_at) FROM device_entities) AS entities_at, "
-                "(SELECT MAX(updated_at) FROM oem_aliases) AS aliases_at, "
-                "(SELECT MAX(started_at) FROM ingest_runs) AS runs_at, "
-                "(SELECT MAX(finished_at) FROM ingest_runs) AS runs_done_at, "
-                "(SELECT COUNT(*) FROM text_embeddings) AS embeddings, "
-                "(SELECT SUM(min_mdr_text_key + median_min_key * 3 + max_mdr_text_key * 7 "
-                "+ sample_count) FROM mdr_text_key_watermarks) AS day_keys"
-            )
-        return str(tuple(row.values()))
+            rows = session.rows("SELECT revision FROM data_revision")
+        return rows[0]["revision"] if rows else 0
 
     @abstractmethod
     def get_first_maude_filings(self) -> list[tuple[str, dict[str, Any]]]:
@@ -228,7 +213,18 @@ class Repository(ABC):
             + (f"DO UPDATE SET {updates}" if replace else "DO NOTHING"),
             [tuple(row.values()) for row in rows],
         )
+        if table not in FINGERPRINT_EXCLUDED_TABLES:
+            self.mark_changed(session)
         return len(rows)
+
+    @staticmethod
+    def mark_changed(session: Session) -> None:
+        """Count one more write to the fingerprinted data, in the same transaction."""
+        session.write(
+            "INSERT INTO data_revision (id, revision) VALUES (?, 1) "
+            "ON CONFLICT (id) DO UPDATE SET revision = data_revision.revision + 1",
+            [(1,)],
+        )
 
     def record_ingest_run(
         self,
@@ -265,6 +261,7 @@ class Repository(ABC):
                     )
                 ],
             )
+            self.mark_changed(session)
 
     def upsert_510k_records(self, records: Sequence[Fda510kRecord]) -> int:
         now = datetime.now(UTC)
@@ -674,6 +671,14 @@ class Repository(ABC):
                 f"WHERE {where} GROUP BY e.canonical_oem ORDER BY n DESC, name",
                 params,
             )
+            # A firm can file reports on a device whose clearance another firm holds.
+            filed = session.rows(
+                "SELECT e.canonical_oem AS name, COUNT(*) AS n FROM maude_events e "
+                f"WHERE {where} AND LOWER(e.raw_manufacturer) LIKE ? ESCAPE '\\' "
+                "AND e.canonical_oem != '' AND LOWER(e.canonical_oem) NOT LIKE ? ESCAPE '\\' "
+                "GROUP BY e.canonical_oem ORDER BY n DESC, name",
+                [*params, *[f"%{escape_like(name)}%"] * 2],
+            ) if name else []
             sample = session.rows(
                 f"""
                 SELECT DISTINCT
@@ -696,9 +701,14 @@ class Repository(ABC):
             # A model number can belong to several makers, so name each one the reports name.
             oem = " / ".join(row["name"] for row in makers if row["name"])
         total = sum(row["n"] for row in makers)
-        holders = [row["name"] for row in makers if row["name"]]
-        if is_maker and not k_number and holders and oem not in holders:
-            note("maude_events", oem, f"Filed these reports; cleared by {', '.join(holders)}")
+        if filed and not k_number:
+            firms = ", ".join(row["name"] for row in filed)
+            count = sum(row["n"] for row in filed)
+            some = "All" if count == total else f"{count} of the"
+            note(
+                "maude_events", name,
+                f"{some} {total} reports were filed by {name} on devices credited to {firms}",
+            )
 
         known = provenance if k_number else oem or (product_code and not name)
         if not (total or known):
@@ -789,14 +799,44 @@ class Repository(ABC):
                 )
             )
 
+    def recall_scope(self, filters: SearchFilters, manufacturer: str = "") -> RecallScope:
+        """Return what links recalls to the reports and clearance that `filters` select.
+
+        `manufacturer` is set when the visitor searched one: all of its recalls count, and so do
+        those of clearances another firm holds but its reports name.
+        """
+        with self._session() as session:
+            where, params = self._matching(session, filters)
+            rows = session.rows(
+                "SELECT DISTINCT e.pma_pmn_number AS k, e.brand_name AS brand, "
+                f"e.canonical_oem AS maker FROM maude_events e WHERE {where} "
+                "ORDER BY brand, k, maker",
+                params,
+            )
+            if filters.k_number:
+                decided, decided_params = self._decided_before(filters.as_of_date)
+                rows = [
+                    *rows,
+                    *session.rows(
+                        "SELECT k_number AS k, device_name AS brand, canonical_oem AS maker "
+                        f"FROM fda_510k_clearances WHERE k_number = ?{decided}",
+                        [clean(filters.k_number).upper(), *decided_params],
+                    ),
+                ]
+        return RecallScope(
+            k_numbers=[filters.k_number] if filters.k_number else unique(r["k"] for r in rows),
+            manufacturer=manufacturer,
+            device_names=unique([filters.brand_or_oem or "", *(r["brand"] for r in rows)]),
+            makers=unique(r["maker"] for r in rows),
+        )
+
     def get_linked_recalls(
         self,
-        entity_k_numbers: Sequence[str] = (),
+        scope: RecallScope | None = None,
         product_code: str | None = None,
-        canonical_oem: str | None = None,
         as_of_date: date | None = None,
     ) -> list[LinkedRecallSummary]:
-        """Return the recalls of a device, newest first, that were public on `as_of_date`.
+        """Return the recalls in `scope`, newest first, that were public on `as_of_date`.
 
         Unlike a report, a recall counts on the cutoff day itself. Only its publication date is
         known to be public, so the earlier dates are used only when that one is missing.
@@ -821,7 +861,7 @@ class Repository(ABC):
                 """,
                 params,
             )
-        return match_linked_recalls(rows, entity_k_numbers, canonical_oem)
+        return match_linked_recalls(rows, scope)
 
     # --- Evaluation ---
 

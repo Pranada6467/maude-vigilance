@@ -566,6 +566,11 @@
         <div style="font-size: 8.5pt; margin-bottom: 4px;">
           <strong>Reason for Recall:</strong> {{ rec.reason_for_recall or "Not provided." }}
         </div>
+        {% if rec.link_reason %}
+        <div style="font-size: 8.2pt; color: var(--ink-secondary);">
+          <strong>Why it is linked:</strong> {{ rec.link_reason }}
+        </div>
+        {% endif %}
         {% if rec.root_cause_description %}
         <div style="font-size: 8.2pt; color: var(--ink-secondary);">
           <strong>FDA Root Cause:</strong> {{ rec.root_cause_description }}

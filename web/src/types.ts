@@ -84,6 +84,7 @@ export interface LinkedRecallSummary {
   reason_for_recall: string;
   root_cause_description: string;
   k_numbers: string[];
+  link_reason: string;
 }
 
 export interface EntityResolveResponse {

@@ -7,6 +7,7 @@ from datetime import date, timedelta
 import pytest
 
 from revamp.db.repository import Repository
+from revamp.db.shared import RecallScope
 from revamp.db.sqlite_store import SQLiteRepository
 from revamp.eval.dataset import build_dual_track_dataset, case_search_scope
 from revamp.eval.gates import evaluate_g0_zero_leakage
@@ -144,8 +145,8 @@ def test_a_recall_is_visible_from_its_publication_day(repo: Repository) -> None:
             )
         ]
     )
-    assert repo.get_linked_recalls([VENT_K], as_of_date=CUTOFF - DAY) == []
-    assert len(repo.get_linked_recalls([VENT_K], as_of_date=CUTOFF)) == 1
+    assert repo.get_linked_recalls(RecallScope(k_numbers=[VENT_K]), as_of_date=CUTOFF - DAY) == []
+    assert len(repo.get_linked_recalls(RecallScope(k_numbers=[VENT_K]), as_of_date=CUTOFF)) == 1
 
 
 def test_box_h9_links_match_on_id_or_on_firm_within_45_days(repo: Repository) -> None:

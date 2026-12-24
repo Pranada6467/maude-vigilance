@@ -251,6 +251,7 @@ class LinkedRecallSummary(BaseModel):
     reason_for_recall: str = ""
     root_cause_description: str = ""
     k_numbers: list[str] = Field(default_factory=list)
+    link_reason: str = ""
 
 
 class ResolvedEntityProfile(BaseModel):

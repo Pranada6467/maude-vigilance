@@ -259,8 +259,9 @@ def render_markdown(payload: DossierPayload) -> str:
     if payload.linked_recalls:
         lines.extend(
             [
-                "| Class | Recall Z-Number | RES Event | Initiation Date | Root Cause |",
-                "| --- | --- | --- | --- | --- |",
+                "| Class | Recall Z-Number | RES Event | Initiation Date | Root Cause "
+                "| Why it is linked |",
+                "| --- | --- | --- | --- | --- | --- |",
             ]
         )
         for rec in payload.linked_recalls:
@@ -268,7 +269,8 @@ def render_markdown(payload: DossierPayload) -> str:
             lines.append(
                 f"| {_md_escape(rec.classification or '—')} | `{rec.recall_number}` | "
                 f"`{rec.res_event_number}` | {init_str} | "
-                f"{_md_escape(rec.root_cause_description or '—')} |"
+                f"{_md_escape(rec.root_cause_description or '—')} | "
+                f"{_md_escape(rec.link_reason or '—')} |"
             )
         lines.append("")
         for rec in payload.linked_recalls:

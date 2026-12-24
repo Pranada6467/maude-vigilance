@@ -80,7 +80,7 @@ def _get_eval_report(request: Request) -> EvalReport | None:
     candidates = [run for run in (state.published_eval, repo.get_latest_eval_run()) if run]
     if not candidates:
         return None
-    # Hashing the data takes about a second, so do it again only after something was ingested.
+    # Hashing the data takes about a second, so do it again only after something was written.
     version = repo.data_version()
     if getattr(state, "data_mark", ("", ""))[0] != version:
         state.data_mark = (version, repo.data_sha256())

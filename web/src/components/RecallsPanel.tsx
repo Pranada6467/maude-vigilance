@@ -82,6 +82,7 @@ export function RecallsPanel({
                     </span>
                   </div>
 
+                  {rec.link_reason && <p className="muted-note">{rec.link_reason}</p>}
                   <p className="recall-text">
                     <strong>Reason:</strong> {rec.reason_for_recall || "Not provided."}
                   </p>

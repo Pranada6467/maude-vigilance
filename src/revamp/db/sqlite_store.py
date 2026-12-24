@@ -259,6 +259,11 @@ CREATE TABLE IF NOT EXISTS text_embeddings (
     created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS data_revision (
+    id INTEGER PRIMARY KEY,
+    revision INTEGER NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS usage_events (
     event_id TEXT PRIMARY KEY,
     created_at TEXT NOT NULL,

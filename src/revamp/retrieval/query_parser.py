@@ -90,11 +90,12 @@ _DATE_MENTION_RE = re.compile(
 
 _QUOTED_PHRASE_RE = re.compile(r"""["']([^"']{2,64})["']""")
 _OEM_PREFIX_RE = re.compile(
-    r"\b(?:oem|brand|manufacturer|mfr)\s*[:=]\s*([A-Za-z0-9][A-Za-z0-9 .\-&]{1,40}?)"
-    r"(?=[,.;]|$|\b(?:as\s+of|before|prior\s+to|until|cutoff|without|not|excluding|exclude|"
+    r"\b(?:oem|brand|manufacturer|mfr)\s*[:=]\s*[\"']?([A-Za-z0-9][A-Za-z0-9 .\-&]{1,40}?)[\"']?"
+    r"(?=[,.;]|\s*$|\b(?:as\s+of|before|prior\s+to|until|cutoff|without|not|excluding|exclude|"
     r"except|product\s+code)\b)",
     re.IGNORECASE,
 )
+_OEM_CLAUSE_RE = re.compile(r"\b(?:oem|brand|manufacturer|mfr)\s*[:=]", re.IGNORECASE)
 _EVENT_TYPE_RE = re.compile(
     r"\b(?:event\s+type\s*[:=]?\s*|only\s+)(deaths?|injur(?:y|ies)|malfunctions?)\b",
     re.IGNORECASE,
@@ -485,6 +486,8 @@ def parse_query_deterministic(
     if oem_m:
         brand_or_oem = oem_m.group(1).strip()
         cleaned = _OEM_PREFIX_RE.sub(" ", cleaned)
+    elif _OEM_CLAUSE_RE.search(cleaned):
+        raise ValueError("A device name needs a letter or a digit.")
     elif not brand_or_oem:
         brand_or_oem = find_known_oem(text) or None
 
@@ -493,20 +496,23 @@ def parse_query_deterministic(
     new_excludes, cleaned = _extract_query_exclusions(cleaned)
     exclude_terms = _dedupe([*base.exclude_terms, *new_excludes])
 
+    # A query that only sets filters, such as "brand: GE" or "K181407", searches for no words.
+    if k_match and cleaned.strip(" ,;:").upper() == k_number:
+        cleaned = ""
+
     # 7. Quoted exact codes & device codes from remaining positive query text
     quoted = [m.group(1).strip() for m in _QUOTED_PHRASE_RE.finditer(cleaned)]
     exact_codes = _dedupe([*base.exact_codes, *quoted, *query_codes(cleaned)])
 
     # Tidy residual query text while keeping core failure/code terms intact
     cleaned = re.sub(r"\s+", " ", cleaned).strip(" ,;:")
-    final_query_text = cleaned if cleaned else text
 
     parsed = SearchFilters(
         k_number=k_number,
         product_code=product_code,
         brand_or_oem=brand_or_oem,
         as_of_date=as_of_date,
-        query_text=final_query_text,
+        query_text=cleaned,
         exact_codes=exact_codes,
         exclude_terms=exclude_terms,
         event_types=_dedupe(event_types),

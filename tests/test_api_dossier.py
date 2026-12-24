@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 
 from revamp.api.app import create_app
 from revamp.config import Settings, detect_chrome_binary
+from revamp.db.shared import RecallScope
 from revamp.db.sqlite_store import SQLiteRepository
 from revamp.dossier.pdf import render_pdf_from_html
 from revamp.dossier.renderer import build_dossier_payload, render_html, render_markdown
@@ -753,8 +754,13 @@ def test_category_and_brand_timelines_include_unassigned_mdrs(seeded_env) -> Non
 
 def test_recall_publication_and_explicit_k_precedence(seeded_env) -> None:
     _, repo, *_ = seeded_env
-    assert not repo.get_linked_recalls(["K999999"], "FRN", "CareFusion")
-    assert not repo.get_linked_recalls(["K162877"], as_of_date=date(2024, 4, 1))
-    assert len(repo.get_linked_recalls(["K162877"], as_of_date=date(2024, 4, 2))) == 1
+    other = RecallScope(k_numbers=["K999999"], device_names=["Alaris"], makers=["CareFusion"])
+    own = RecallScope(k_numbers=["K162877"])
+    assert not repo.get_linked_recalls(other, "FRN")
+    assert not repo.get_linked_recalls(own, as_of_date=date(2024, 4, 1))
+    assert len(repo.get_linked_recalls(own, as_of_date=date(2024, 4, 2))) == 1
     repo._conn.execute("UPDATE recall_events SET k_numbers_json='[]', report_date=NULL")
-    assert len(repo.get_linked_recalls(["K999999"], "FRN", "CareFusion", date(2024, 3, 15))) == 1
+    repo._conn.execute("UPDATE recall_events SET product_description='Infusion pump'")
+    assert not repo.get_linked_recalls(other, "FRN", date(2024, 3, 15))
+    repo._conn.execute("UPDATE recall_events SET product_description='Alaris pump, model 8100'")
+    assert len(repo.get_linked_recalls(other, "FRN", date(2024, 3, 15))) == 1

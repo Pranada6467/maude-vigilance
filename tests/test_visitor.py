@@ -22,6 +22,7 @@ from revamp.models import (
     SearchFilters,
     SearchHit,
     SearchResponse,
+    UsageEventCreate,
 )
 from revamp.retrieval.labels import failure_themes, label_cluster
 from test_rules import _watermark
@@ -214,6 +215,64 @@ def test_a_model_without_clearances_borrows_no_recalls(store) -> None:
     assert _load(store, brand_or_oem="nova").linked_recalls == []
 
 
+def _recall(number: str, maker: str, *k_numbers: str, about: str = "") -> RecallEventRecord:
+    return RecallEventRecord(
+        recall_number=number, res_event_number=number, product_code="CBK", canonical_oem=maker,
+        k_numbers=list(k_numbers), product_description=about,
+        recall_initiation_date=date(2023, 1, 1),
+    )
+
+
+def _linked(store, **scope) -> dict[str, str]:
+    recalls = _load(store, **scope).linked_recalls
+    return {recall.recall_number: recall.link_reason for recall in recalls}
+
+
+def test_a_recall_is_linked_only_if_it_concerns_the_device(store) -> None:
+    unnamed = _device("8", "", "CBK", "INFUSION PUMP")
+    unnamed.event.model_number = "VT-9"
+    store.upsert_maude_batch([unnamed])
+    store.upsert_recall_events(
+        [
+            _recall("Z-OWN", "PHILIPS", "K100001"),
+            _recall("Z-OTHER", "PHILIPS", "K999999", about="Trilogy 100"),
+            _recall("Z-NAMED", "PHILIPS", about="Battery for the Trilogy-100 ventilator"),
+            _recall("Z-LONGER", "PHILIPS", about="Trilogy 1000 infusion pump"),
+            _recall("Z-RIVAL", "RIVAL", about="Trilogy 100"),
+        ]
+    )
+    own = {
+        "Z-OWN": "Names clearance K100001",
+        "Z-NAMED": "Names TRILOGY 100, with no clearance listed",
+    }
+    assert _linked(store, k_number="K100001") == own
+    assert _linked(store, k_number="K100001", brand_or_oem="Philips") == own
+    # The visitor's own word comes first, and it also covers other models of that name.
+    assert set(_linked(store, brand_or_oem="Trilogy 100")) == set(own)
+    assert set(_linked(store, brand_or_oem="Trilogy")) == {*own, "Z-LONGER"}
+    assert _linked(store, brand_or_oem="VT-9") == {}
+    assert _linked(store, brand_or_oem="Philips") == {
+        "Z-OWN": "Names clearance K100001",
+        **dict.fromkeys(["Z-OTHER", "Z-NAMED", "Z-LONGER"], "Recalled by PHILIPS"),
+    }
+
+
+def test_a_filing_firm_sees_the_recalls_of_devices_another_firm_cleared(store) -> None:
+    filed = _device("8", "K100008", "CBK", "EMV+")
+    filed.event.raw_manufacturer = "ZOLL MEDICAL CORPORATION"
+    filed.event.canonical_oem = "IMPACT"
+    own = _device("9", "K100009", "CBK", "Z VENT")
+    own.event.raw_manufacturer = "ZOLL MEDICAL CORPORATION"
+    own.event.canonical_oem = "ZOLL MEDICAL"
+    store.upsert_maude_batch([filed, own])
+    store.upsert_recall_events([_recall("Z-EMV", "IMPACT", "K100008")])
+    note = "1 of the 2 reports were filed by ZOLL MEDICAL on devices credited to IMPACT"
+    evidence = _load(store, brand_or_oem="ZOLL")
+    assert evidence.entity.total_mdrs_as_of == 2
+    assert note in [row["detail"] for row in evidence.entity.provenance]
+    assert _linked(store, brand_or_oem="ZOLL") == {"Z-EMV": "Names clearance K100008"}
+
+
 def test_a_product_code_lists_recalls_of_devices_outside_the_sample(store) -> None:
     store.upsert_recall_events(
         [
@@ -291,6 +350,31 @@ def test_a_name_inside_a_raw_query_means_the_same_as_one_on_its_own(client) -> N
     assert raw["filters"]["brand_or_oem"] == "PHILIPS"
 
 
+@pytest.mark.parametrize(
+    ("raw", "filters"),
+    [
+        ("brand: PHG", {"brand_or_oem": "PHG"}),
+        ('brand: "PHG"', {"brand_or_oem": "PHG"}),
+        ("before 2024", {"as_of_date": "2024-01-01"}),
+        ("k100001", {"k_number": "K100001"}),
+    ],
+)
+def test_a_raw_query_of_filters_equals_the_filters(client, raw: str, filters: dict) -> None:
+    def results(body: dict) -> list:
+        reply = client.post(
+            "/api/search/compare", json={**body, "modes": ["bm25", "exact_code"]}
+        ).json()["results"].values()
+        return [([hit["mdr_report_key"] for hit in r["hits"]], r["notices"]) for r in reply]
+
+    assert results({"raw_query": raw}) == results(filters)
+    assert all(keys and not notices for keys, notices in results(filters))
+
+
+@pytest.mark.parametrize("raw", ["brand: ?", "boot failure, oem="])
+def test_a_brand_filter_without_a_name_is_refused(client, raw: str) -> None:
+    assert client.post("/api/search", json={"raw_query": raw}).status_code == 422
+
+
 def test_a_date_typed_into_a_plain_search_is_pointed_out(client) -> None:
     def notices(text: str) -> list[str]:
         return client.post("/api/search", json={"query_text": text}).json()["notices"]
@@ -353,13 +437,22 @@ def test_visitor_text_cannot_add_markdown_structure(client) -> None:
         lambda repo: repo.upsert_recall_events(
             [RecallEventRecord(recall_number="Z-3", res_event_number="3", product_code="CBK")]
         ),
+        lambda repo: repo.upsert_embeddings({"known": [0.0, 1.0]}),
+        lambda repo: repo.record_ingest_run("run", "maude", "completed"),
     ],
 )
 def test_every_kind_of_ingestion_changes_the_data_version(store, ingest) -> None:
+    store.upsert_embeddings({"known": [1.0, 0.0]})
     before = store.data_version(), store.data_sha256()
     ingest(store)
     assert store.data_sha256() != before[1]
     assert store.data_version() != before[0]
+
+
+def test_logging_usage_leaves_the_data_version(store) -> None:
+    before = store.data_version()
+    store.log_usage_event(UsageEventCreate(event_type="search", invite_code="x"))
+    assert store.data_version() == before
 
 
 def test_the_stories_show_what_the_workbench_shows() -> None:

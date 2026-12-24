@@ -241,6 +241,11 @@ CREATE INDEX IF NOT EXISTS idx_text_embeddings_hnsw
     ON text_embeddings USING hnsw (embedding vector_cosine_ops);
 
 -- 13. Application usage telemetry & user relevance feedback
+CREATE TABLE IF NOT EXISTS data_revision (
+    id INTEGER PRIMARY KEY,
+    revision BIGINT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS usage_events (
     event_id TEXT PRIMARY KEY,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),

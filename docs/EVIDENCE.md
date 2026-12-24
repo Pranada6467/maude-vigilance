@@ -135,7 +135,7 @@ The last row is mostly ages, dates, ranges and quantities, so being harder to fi
 | | Caught |
 | --- | --- |
 | Audit's 23 breaks, before | 16 |
-| All 160 breaks now | 160 |
+| All 167 breaks now | 167 |
 
 The audit's breaks are all covered. Two were in precursor code that has been deleted. Several separate cutoff breaks are now one, because the rule is written once. Two breaks turned out to change nothing, so the redundant code behind them was deleted instead: a recall phrase already covered by `recall`, and a second merge of excluded words. The PostgreSQL connection code is not covered by this script, because it needs a server.
 
@@ -190,6 +190,14 @@ model number such as "8100" was then credited to an unrelated firm with a simila
 the manufacturer is now read from the matching reports, and several are named if there are several.
 Afterwards, every brand, model, filing name and manufacturer in the database was tried, with other
 names and combined filters: 3,304 cases, with the same total in all four endpoints each time.
+
+A third review found recalls linked by manufacturer alone. "1054260", a Trilogy 100, showed recalls
+of three other Philips ventilators, while "ZOLL" missed a Class I recall that names a clearance its
+reports carry. A recall is now linked if it names one of those clearances, if the visitor searched
+its manufacturer or product code, or, when it lists no clearance, if it names the device and has the
+same manufacturer. Each one says which. Of 25 recalls without a clearance up to 2025, eight are
+linked by a device name, and all eight were read and concern that device
+(`test_a_recall_is_linked_only_if_it_concerns_the_device`).
 
 The first review also found two story reports that the workbench's own cutoff hides, and an
 "Overheating" group whose reports described patient burns. Both are fixed.

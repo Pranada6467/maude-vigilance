@@ -23,6 +23,7 @@ from sqlglot import exp
 from revamp.db.lexical import query_terms
 from revamp.db.postgres import PostgresRepository, _format_pgvector
 from revamp.db.repository import _alias_key, escape_like
+from revamp.db.shared import RecallScope
 from revamp.db.sqlite_store import SQLiteRepository
 from revamp.ingest.codes import code_pattern
 from revamp.models import (
@@ -436,7 +437,7 @@ def test_paradedb_live_end_to_end_contract() -> None:
         }
         assert repo.get_510k_oem_references()["K182041"][1] == "BECTON DICKINSON"
         assert len(repo.get_timeline(SearchFilters(k_number="K182041", as_of_date=cutoff))) == 1
-        assert len(repo.get_linked_recalls(entity_k_numbers=["K182041"])) == 1
+        assert len(repo.get_linked_recalls(RecallScope(k_numbers=["K182041"]))) == 1
 
         report = EvalReport(
             run_id="pg-test-run",

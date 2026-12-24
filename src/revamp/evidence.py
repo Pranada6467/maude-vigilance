@@ -65,24 +65,16 @@ def load_device_evidence(
         brand_or_oem=name or None,
         as_of_date=as_of_date,
     )
-    oem = entity.canonical_oem or None
-    if k_number:
-        recall_ks = [k_number]
-    elif name and not is_maker:
-        # A brand or model has only its own devices' recalls. "-" matches none when no report
-        # names a clearance.
-        recall_ks = list(entity.k_numbers) or ["-"]
-    else:  # A product code or a manufacturer: its recalls may name devices outside the sample.
-        recall_ks = []
-    only_code = entity.product_codes[0] if len(entity.product_codes) == 1 else None
     recent_events = repo.get_asof_events(scope, limit=CLUSTERED_REPORT_LIMIT)
     return DeviceEvidence(
         entity=entity,
         timeline=repo.get_timeline(scope),
         linked_recalls=repo.get_linked_recalls(
-            entity_k_numbers=recall_ks,
-            product_code=product_code or only_code,
-            canonical_oem=oem if k_number or name else None,
+            # A product code alone has every recall of that code, sampled device or not.
+            repo.recall_scope(scope, name if is_maker and not k_number else "")
+            if k_number or name
+            else None,
+            product_code=product_code,
             as_of_date=as_of_date,
         ),
         recent_events=recent_events,
