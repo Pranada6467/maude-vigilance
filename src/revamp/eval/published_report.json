@@ -1,0 +1,1538 @@
+{
+ "run_id": "eval-20261224T181842Z-a6a008a0",
+ "created_at": "2026-12-24T18:18:42.872415Z",
+ "backend": "sqlite",
+ "git_sha": "47a7806f34fa9abb07375a1167a23a61b0f70b19",
+ "git_dirty": false,
+ "db_sha256": "dae8f60aa29bb64bdbb412157f2e87979a39743301e0c2e8e7d8fe08752b4111",
+ "embedder": {
+  "model_name": "BAAI/bge-small-en-v1.5",
+  "backend": "fastembed-onnx"
+ },
+ "passed_all_gates": false,
+ "gates": [
+  {
+   "gate_id": "G0",
+   "name": "No known recall phrase is searchable; cutoff canary",
+   "passed": true,
+   "outcome": "pass",
+   "metric_name": "leakage_violations",
+   "measured_value": 0.0,
+   "threshold": "== 0, all indexed texts scanned",
+   "details": {
+    "scanned_rows": 5308,
+    "total_rows": 5308,
+    "quarantined_rows": 105,
+    "full_scan_requested": true,
+    "indexed_leakage_hits": 0,
+    "sample_violations": [],
+    "canary_passed": true,
+    "canary_checks": {
+     "only_clean_in_asof": true,
+     "quarantined_stripped": true,
+     "bm25_post_cutoff_zero": true,
+     "bm25_watermark_breach_zero": true,
+     "bm25_leakage_flagged_zero": true,
+     "bm25_clean_found": true
+    }
+   }
+  },
+  {
+   "gate_id": "G1",
+   "name": "Evaluation pools are complete and separate",
+   "passed": true,
+   "outcome": "pass",
+   "metric_name": "valid_track2_pool_ratio",
+   "measured_value": 1.0,
+   "threshold": "== 1.0 (searchable prevalence in [0.05, 0.60], >= 1 pool), 0 invalid pools, 0 unembedded events, 0 cross-split shared positives",
+   "details": {
+    "corpus_scope": "full_corpus",
+    "recall_groups_scanned": 198,
+    "reserved_recall_groups": 17,
+    "track1_cases": 11,
+    "track2_cases": 16,
+    "track2_train": 9,
+    "track2_test": 7,
+    "min_positives_threshold": 5,
+    "min_prevalence": 0.1429,
+    "max_prevalence": 0.4146,
+    "mean_prevalence": 0.1833,
+    "out_of_band_pools": [],
+    "under_min_positive_pools": [],
+    "invalid_pools": [],
+    "unembedded_events": 0,
+    "sample_unembedded_events": [],
+    "cross_split_shared_candidates": 184,
+    "cross_split_shared_positives": 0,
+    "cross_split_shared_oems": [
+     "BECTON DICKINSON",
+     "PHILIPS",
+     "SMITHS MEDICAL"
+    ],
+    "cross_split_shared_k_numbers": [
+     "K133532",
+     "K200917"
+    ],
+    "sample_cross_split_shared_positives": [],
+    "track_diagnostics": {
+     "track1_pre_recall": {
+      "protocol": "prospective pre-recall retrieval (historical simulation, cutoff_date = initiation_date)",
+      "cross_split_shared_candidates": 30,
+      "cross_split_shared_positives": 0,
+      "cross_split_shared_oems": [
+       "PHILIPS"
+      ],
+      "cross_split_shared_k_numbers": [
+       "K200917"
+      ],
+      "positive_timing": {
+       "train": {
+        "positives_before_initiation": 59,
+        "positives_on_or_after_initiation": 0
+       },
+       "test": {
+        "positives_before_initiation": 30,
+        "positives_on_or_after_initiation": 0
+       }
+      }
+     },
+     "track2_h9_blinded": {
+      "protocol": "retrospective H9-blinded retrieval (cutoff_date = None)",
+      "cross_split_shared_candidates": 29,
+      "cross_split_shared_positives": 0,
+      "cross_split_shared_oems": [
+       "BECTON DICKINSON",
+       "PHILIPS"
+      ],
+      "cross_split_shared_k_numbers": [
+       "K133532"
+      ],
+      "positive_timing": {
+       "train": {
+        "positives_before_initiation": 90,
+        "positives_on_or_after_initiation": 138
+       },
+       "test": {
+        "positives_before_initiation": 27,
+        "positives_on_or_after_initiation": 37
+       }
+      }
+     }
+    },
+    "undated_recalls_excluded": 0,
+    "track1_pools": [
+     {
+      "case_id": "t1:87838",
+      "split": "train",
+      "searchable_events": 28,
+      "candidates": 28,
+      "positives": 19,
+      "prevalence": 0.6786,
+      "dropped_positives": 0
+     },
+     {
+      "case_id": "t1:88071",
+      "split": "train",
+      "searchable_events": 314,
+      "candidates": 260,
+      "positives": 18,
+      "prevalence": 0.0692,
+      "dropped_positives": 4
+     },
+     {
+      "case_id": "t1:89044",
+      "split": "train",
+      "searchable_events": 156,
+      "candidates": 38,
+      "positives": 21,
+      "prevalence": 0.5526,
+      "dropped_positives": 27
+     },
+     {
+      "case_id": "t1:90076",
+      "split": "train",
+      "searchable_events": 99,
+      "candidates": 99,
+      "positives": 1,
+      "prevalence": 0.0101,
+      "dropped_positives": 0
+     },
+     {
+      "case_id": "t1:93105",
+      "split": "test",
+      "searchable_events": 31,
+      "candidates": 31,
+      "positives": 8,
+      "prevalence": 0.2581,
+      "dropped_positives": 0
+     },
+     {
+      "case_id": "t1:93474",
+      "split": "test",
+      "searchable_events": 60,
+      "candidates": 60,
+      "positives": 2,
+      "prevalence": 0.0333,
+      "dropped_positives": 0
+     },
+     {
+      "case_id": "t1:93734",
+      "split": "test",
+      "searchable_events": 155,
+      "candidates": 155,
+      "positives": 1,
+      "prevalence": 0.0065,
+      "dropped_positives": 0
+     },
+     {
+      "case_id": "t1:94124",
+      "split": "test",
+      "searchable_events": 232,
+      "candidates": 182,
+      "positives": 8,
+      "prevalence": 0.044,
+      "dropped_positives": 0
+     },
+     {
+      "case_id": "t1:94228",
+      "split": "test",
+      "searchable_events": 142,
+      "candidates": 142,
+      "positives": 5,
+      "prevalence": 0.0352,
+      "dropped_positives": 0
+     },
+     {
+      "case_id": "t1:96620",
+      "split": "test",
+      "searchable_events": 233,
+      "candidates": 233,
+      "positives": 1,
+      "prevalence": 0.0043,
+      "dropped_positives": 0
+     },
+     {
+      "case_id": "t1:96774",
+      "split": "test",
+      "searchable_events": 29,
+      "candidates": 29,
+      "positives": 5,
+      "prevalence": 0.1724,
+      "dropped_positives": 0
+     }
+    ],
+    "track2_pools": [
+     {
+      "case_id": "t2:87387",
+      "split": "train",
+      "searchable_events": 103,
+      "candidates": 103,
+      "positives": 18,
+      "prevalence": 0.1748,
+      "dropped_positives": 0
+     },
+     {
+      "case_id": "t2:87838",
+      "split": "train",
+      "searchable_events": 128,
+      "candidates": 128,
+      "positives": 19,
+      "prevalence": 0.1484,
+      "dropped_positives": 0
+     },
+     {
+      "case_id": "t2:88071",
+      "split": "train",
+      "searchable_events": 591,
+      "candidates": 350,
+      "positives": 50,
+      "prevalence": 0.1429,
+      "dropped_positives": 0
+     },
+     {
+      "case_id": "t2:89044",
+      "split": "train",
+      "searchable_events": 1178,
+      "candidates": 394,
+      "positives": 63,
+      "prevalence": 0.1599,
+      "dropped_positives": 0
+     },
+     {
+      "case_id": "t2:89437",
+      "split": "train",
+      "searchable_events": 1178,
+      "candidates": 70,
+      "positives": 10,
+      "prevalence": 0.1429,
+      "dropped_positives": 0
+     },
+     {
+      "case_id": "t2:89820",
+      "split": "train",
+      "searchable_events": 84,
+      "candidates": 35,
+      "positives": 5,
+      "prevalence": 0.1429,
+      "dropped_positives": 2
+     },
+     {
+      "case_id": "t2:89913",
+      "split": "train",
+      "searchable_events": 613,
+      "candidates": 196,
+      "positives": 28,
+      "prevalence": 0.1429,
+      "dropped_positives": 0
+     },
+     {
+      "case_id": "t2:90076",
+      "split": "train",
+      "searchable_events": 125,
+      "candidates": 125,
+      "positives": 27,
+      "prevalence": 0.216,
+      "dropped_positives": 0
+     },
+     {
+      "case_id": "t2:91293",
+      "split": "train",
+      "searchable_events": 591,
+      "candidates": 56,
+      "positives": 8,
+      "prevalence": 0.1429,
+      "dropped_positives": 0
+     },
+     {
+      "case_id": "t2:91874",
+      "split": "test",
+      "searchable_events": 31,
+      "candidates": 29,
+      "positives": 8,
+      "prevalence": 0.2759,
+      "dropped_positives": 0
+     },
+     {
+      "case_id": "t2:92048",
+      "split": "test",
+      "searchable_events": 591,
+      "candidates": 70,
+      "positives": 10,
+      "prevalence": 0.1429,
+      "dropped_positives": 0
+     },
+     {
+      "case_id": "t2:93105",
+      "split": "test",
+      "searchable_events": 31,
+      "candidates": 31,
+      "positives": 8,
+      "prevalence": 0.2581,
+      "dropped_positives": 0
+     },
+     {
+      "case_id": "t2:93106",
+      "split": "test",
+      "searchable_events": 148,
+      "candidates": 35,
+      "positives": 5,
+      "prevalence": 0.1429,
+      "dropped_positives": 0
+     },
+     {
+      "case_id": "t2:94124",
+      "split": "test",
+      "searchable_events": 287,
+      "candidates": 77,
+      "positives": 11,
+      "prevalence": 0.1429,
+      "dropped_positives": 0
+     },
+     {
+      "case_id": "t2:94228",
+      "split": "test",
+      "searchable_events": 142,
+      "candidates": 35,
+      "positives": 5,
+      "prevalence": 0.1429,
+      "dropped_positives": 0
+     },
+     {
+      "case_id": "t2:96774",
+      "split": "test",
+      "searchable_events": 41,
+      "candidates": 41,
+      "positives": 17,
+      "prevalence": 0.4146,
+      "dropped_positives": 0
+     }
+    ],
+    "excluded_recalls": [
+     {
+      "case_id": "t1:89820",
+      "track": "track1_pre_recall",
+      "split": "train",
+      "reason": "too_few_searchable_positives",
+      "searchable_positives": 0,
+      "unsearchable_positives": 2
+     },
+     {
+      "case_id": "t1:97502",
+      "track": "track1_pre_recall",
+      "split": "test",
+      "reason": "too_few_positives_under_recall_k_numbers",
+      "searchable_positives": 1,
+      "unsearchable_positives": 0
+     },
+     {
+      "case_id": "t2:84579",
+      "track": "track2_h9_blinded",
+      "split": "train",
+      "reason": "too_few_searchable_positives",
+      "searchable_positives": 4,
+      "unsearchable_positives": 23
+     },
+     {
+      "case_id": "t2:94589",
+      "track": "track2_h9_blinded",
+      "split": "test",
+      "reason": "too_few_searchable_positives",
+      "searchable_positives": 1,
+      "unsearchable_positives": 4
+     }
+    ]
+   }
+  },
+  {
+   "gate_id": "G2",
+   "name": "Manufacturer resolved from the filed name alone",
+   "passed": false,
+   "outcome": "fail",
+   "metric_name": "masked_oem_accuracy",
+   "measured_value": 0.841,
+   "threshold": "accuracy >= 0.9408 (98% of the attainable 0.9600, itself >= 0.95), coverage >= 0.95, referential consistency == 1.0",
+   "details": {
+    "masked_accuracy": 0.841,
+    "masked_coverage": 0.9941,
+    "event_rows": 5413,
+    "resolved_rows": 5381,
+    "eligible_rows": 5410,
+    "missing_reference_rows": 0,
+    "scored_rows": 5378,
+    "correct_rows": 4523,
+    "mismatched_rows": 855,
+    "sample_mismatches": [
+     {
+      "raw_manufacturer": "ZOLL MEDICAL CORPORATION",
+      "predicted_oem": "ZOLL MEDICAL",
+      "reference_oem": "IMPACT INSTRUMENTATION",
+      "fda_applicant": "Impact Instrumentation, Inc.",
+      "example_mdr_report_key": "10001667",
+      "example_filed_k_number": "K111473",
+      "rows": 151
+     },
+     {
+      "raw_manufacturer": "ST PAUL",
+      "predicted_oem": "ST PAUL",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Smiths Medical MD, Inc.",
+      "example_mdr_report_key": "10006406",
+      "example_filed_k_number": "K111386",
+      "rows": 121
+     },
+     {
+      "raw_manufacturer": "ST PAUL",
+      "predicted_oem": "ST PAUL",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Medex, Inc.",
+      "example_mdr_report_key": "10007387",
+      "example_filed_k_number": "K040899",
+      "rows": 111
+     },
+     {
+      "raw_manufacturer": "INFUTRONIX, LLC.",
+      "predicted_oem": "INFUTRONIX",
+      "reference_oem": "ZYNO MEDICAL",
+      "fda_applicant": "Zyno Medical, LLC",
+      "example_mdr_report_key": "12824067",
+      "example_filed_k_number": "K153193",
+      "rows": 105
+     },
+     {
+      "raw_manufacturer": "INFUTRONIX, LLC",
+      "predicted_oem": "INFUTRONIX",
+      "reference_oem": "ZYNO MEDICAL",
+      "fda_applicant": "Zyno Medical, LLC",
+      "example_mdr_report_key": "10247429",
+      "example_filed_k_number": "K153193",
+      "rows": 80
+     },
+     {
+      "raw_manufacturer": "BAXTER HEALTHCARE CORPORATION",
+      "predicted_oem": "BAXTER",
+      "reference_oem": "SIGMA",
+      "fda_applicant": "Sigma Intl.",
+      "example_mdr_report_key": "10000443",
+      "example_filed_k_number": "K042121",
+      "rows": 73
+     },
+     {
+      "raw_manufacturer": "WELCH ALLYN INC",
+      "predicted_oem": "WELCH ALLYN",
+      "reference_oem": "BREATHE TECHNOLOGIES",
+      "fda_applicant": "Breathe Technologies",
+      "example_mdr_report_key": "15709077",
+      "example_filed_k_number": "K170037",
+      "rows": 47
+     },
+     {
+      "raw_manufacturer": "VYAIRE MEDICAL",
+      "predicted_oem": "VYAIRE MEDICAL",
+      "reference_oem": "IMTMEDICAL",
+      "fda_applicant": "Imtmedical AG",
+      "example_mdr_report_key": "19372500",
+      "example_filed_k_number": "K183364",
+      "rows": 39
+     },
+     {
+      "raw_manufacturer": "ST PAUL",
+      "predicted_oem": "ST PAUL",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Smiths Medical Asd, Inc.",
+      "example_mdr_report_key": "10003087",
+      "example_filed_k_number": "K111275",
+      "rows": 32
+     },
+     {
+      "raw_manufacturer": "CAREFUSION SD",
+      "predicted_oem": "BECTON DICKINSON",
+      "reference_oem": "CARDINAL HEALTH 303",
+      "fda_applicant": "Cardinal Health 303,Inc.",
+      "example_mdr_report_key": "10552942",
+      "example_filed_k_number": "K091308",
+      "rows": 24
+     }
+    ],
+    "mismatches": [
+     {
+      "raw_manufacturer": "ZOLL MEDICAL CORPORATION",
+      "predicted_oem": "ZOLL MEDICAL",
+      "reference_oem": "IMPACT INSTRUMENTATION",
+      "fda_applicant": "Impact Instrumentation, Inc.",
+      "example_mdr_report_key": "10001667",
+      "example_filed_k_number": "K111473",
+      "rows": 151
+     },
+     {
+      "raw_manufacturer": "ST PAUL",
+      "predicted_oem": "ST PAUL",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Smiths Medical MD, Inc.",
+      "example_mdr_report_key": "10006406",
+      "example_filed_k_number": "K111386",
+      "rows": 121
+     },
+     {
+      "raw_manufacturer": "ST PAUL",
+      "predicted_oem": "ST PAUL",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Medex, Inc.",
+      "example_mdr_report_key": "10007387",
+      "example_filed_k_number": "K040899",
+      "rows": 111
+     },
+     {
+      "raw_manufacturer": "INFUTRONIX, LLC.",
+      "predicted_oem": "INFUTRONIX",
+      "reference_oem": "ZYNO MEDICAL",
+      "fda_applicant": "Zyno Medical, LLC",
+      "example_mdr_report_key": "12824067",
+      "example_filed_k_number": "K153193",
+      "rows": 105
+     },
+     {
+      "raw_manufacturer": "INFUTRONIX, LLC",
+      "predicted_oem": "INFUTRONIX",
+      "reference_oem": "ZYNO MEDICAL",
+      "fda_applicant": "Zyno Medical, LLC",
+      "example_mdr_report_key": "10247429",
+      "example_filed_k_number": "K153193",
+      "rows": 80
+     },
+     {
+      "raw_manufacturer": "BAXTER HEALTHCARE CORPORATION",
+      "predicted_oem": "BAXTER",
+      "reference_oem": "SIGMA",
+      "fda_applicant": "Sigma Intl.",
+      "example_mdr_report_key": "10000443",
+      "example_filed_k_number": "K042121",
+      "rows": 73
+     },
+     {
+      "raw_manufacturer": "WELCH ALLYN INC",
+      "predicted_oem": "WELCH ALLYN",
+      "reference_oem": "BREATHE TECHNOLOGIES",
+      "fda_applicant": "Breathe Technologies",
+      "example_mdr_report_key": "15709077",
+      "example_filed_k_number": "K170037",
+      "rows": 47
+     },
+     {
+      "raw_manufacturer": "VYAIRE MEDICAL",
+      "predicted_oem": "VYAIRE MEDICAL",
+      "reference_oem": "IMTMEDICAL",
+      "fda_applicant": "Imtmedical AG",
+      "example_mdr_report_key": "19372500",
+      "example_filed_k_number": "K183364",
+      "rows": 39
+     },
+     {
+      "raw_manufacturer": "ST PAUL",
+      "predicted_oem": "ST PAUL",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Smiths Medical Asd, Inc.",
+      "example_mdr_report_key": "10003087",
+      "example_filed_k_number": "K111275",
+      "rows": 32
+     },
+     {
+      "raw_manufacturer": "CAREFUSION SD",
+      "predicted_oem": "BECTON DICKINSON",
+      "reference_oem": "CARDINAL HEALTH 303",
+      "fda_applicant": "Cardinal Health 303,Inc.",
+      "example_mdr_report_key": "10552942",
+      "example_filed_k_number": "K091308",
+      "rows": 24
+     },
+     {
+      "raw_manufacturer": "VYAIRE MEDICAL INC.",
+      "predicted_oem": "VYAIRE MEDICAL",
+      "reference_oem": "IMTMEDICAL",
+      "fda_applicant": "Imtmedical AG",
+      "example_mdr_report_key": "19588769",
+      "example_filed_k_number": "K183364",
+      "rows": 11
+     },
+     {
+      "raw_manufacturer": "VYAIRE MEDICAL INC",
+      "predicted_oem": "VYAIRE MEDICAL",
+      "reference_oem": "IMTMEDICAL",
+      "fda_applicant": "Imtmedical AG",
+      "example_mdr_report_key": "19932606",
+      "example_filed_k_number": "K183364",
+      "rows": 10
+     },
+     {
+      "raw_manufacturer": "COVIDIEN",
+      "predicted_oem": "MEDTRONIC",
+      "reference_oem": "NEWPORT MEDICAL INSTRUMENTS",
+      "fda_applicant": "Newport Medical Instruments, Inc.",
+      "example_mdr_report_key": "19397528",
+      "example_filed_k_number": "K111146",
+      "rows": 7
+     },
+     {
+      "raw_manufacturer": "BAXTER HEALTHCARE - CORPORATION",
+      "predicted_oem": "BAXTER",
+      "reference_oem": "SIGMA",
+      "fda_applicant": "Sigma Intl.",
+      "example_mdr_report_key": "10024232",
+      "example_filed_k_number": "K042121",
+      "rows": 6
+     },
+     {
+      "raw_manufacturer": "CME AMERICA LLC",
+      "predicted_oem": "CME",
+      "reference_oem": "CAESAREA MEDICAL ELECTRONICS",
+      "fda_applicant": "Caesarea Medical Electronics , Ltd.",
+      "example_mdr_report_key": "10098136",
+      "example_filed_k_number": "K042696",
+      "rows": 6
+     },
+     {
+      "raw_manufacturer": "WELCH ALLYN INC.",
+      "predicted_oem": "WELCH ALLYN",
+      "reference_oem": "BREATHE TECHNOLOGIES",
+      "fda_applicant": "Breathe Technologies",
+      "example_mdr_report_key": "15532472",
+      "example_filed_k_number": "K170037",
+      "rows": 6
+     },
+     {
+      "raw_manufacturer": "ICU Medical, Inc.",
+      "predicted_oem": "ICU MEDICAL",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Smiths Medical Asd, Inc.",
+      "example_mdr_report_key": "50256957",
+      "example_filed_k_number": "K111275",
+      "rows": 5
+     },
+     {
+      "raw_manufacturer": "SANMINA -SCI SYSTEMS",
+      "predicted_oem": "SANMINA SCI SYSTEMS",
+      "reference_oem": "MEDTRONIC",
+      "fda_applicant": "Medtronic, Inc.",
+      "example_mdr_report_key": "8084149",
+      "example_filed_k_number": "K151000",
+      "rows": 3
+     },
+     {
+      "raw_manufacturer": "CME AMERICA, LLC",
+      "predicted_oem": "CME",
+      "reference_oem": "CAESAREA MEDICAL ELECTRONICS",
+      "fda_applicant": "Caesarea Medical Electronics , Ltd.",
+      "example_mdr_report_key": "8399629",
+      "example_filed_k_number": "K042696",
+      "rows": 3
+     },
+     {
+      "raw_manufacturer": "WELCH ALLYN, INC.",
+      "predicted_oem": "WELCH ALLYN",
+      "reference_oem": "BREATHE TECHNOLOGIES",
+      "fda_applicant": "Breathe Technologies",
+      "example_mdr_report_key": "15372336",
+      "example_filed_k_number": "K170037",
+      "rows": 2
+     },
+     {
+      "raw_manufacturer": "INFUTRONIX,  LLC",
+      "predicted_oem": "INFUTRONIX",
+      "reference_oem": "ZYNO MEDICAL",
+      "fda_applicant": "Zyno Medical, LLC",
+      "example_mdr_report_key": "18891539",
+      "example_filed_k_number": "K153193",
+      "rows": 2
+     },
+     {
+      "raw_manufacturer": "COSTA MESA MFG DC",
+      "predicted_oem": "COSTA MESA MFG DC",
+      "reference_oem": "NEWPORT MEDICAL INSTRUMENTS",
+      "fda_applicant": "Newport Medical Instruments, Inc.",
+      "example_mdr_report_key": "20109364",
+      "example_filed_k_number": "K111146",
+      "rows": 2
+     },
+     {
+      "raw_manufacturer": "BAXTER HEALTHCARECORPORATION",
+      "predicted_oem": "BAXTER",
+      "reference_oem": "SIGMA",
+      "fda_applicant": "Sigma Intl.",
+      "example_mdr_report_key": "10004415",
+      "example_filed_k_number": "K042121",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "SMITH'S MEDICAL ASD, INC.",
+      "predicted_oem": "SMITH S MEDICAL ASD",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Medex, Inc.",
+      "example_mdr_report_key": "11995996",
+      "example_filed_k_number": "K040899",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "RESPORINOC INC",
+      "predicted_oem": "RESPORINOC",
+      "reference_oem": "PHILIPS",
+      "fda_applicant": "Respironics Inc., Sleep & Home Respiratory Group",
+      "example_mdr_report_key": "13042984",
+      "example_filed_k_number": "K083526",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "D3 MANUFACTURER DETAILS",
+      "predicted_oem": "D3 MANUFACTURER DETAILS",
+      "reference_oem": "GE HEALTHCARE",
+      "fda_applicant": "Datex-Ohmeda, Inc.",
+      "example_mdr_report_key": "15263441",
+      "example_filed_k_number": "K140575",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "980 VENTILATOR",
+      "predicted_oem": "980 VENTILATOR",
+      "reference_oem": "MEDTRONIC",
+      "fda_applicant": "Covidien, LLC",
+      "example_mdr_report_key": "17716008",
+      "example_filed_k_number": "K193056",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "VYAIRE MEDICAL, INC",
+      "predicted_oem": "VYAIRE MEDICAL",
+      "reference_oem": "IMTMEDICAL",
+      "fda_applicant": "Imtmedical AG",
+      "example_mdr_report_key": "19558685",
+      "example_filed_k_number": "K183364",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "26125 N. RIVERWOODS BLVD.",
+      "predicted_oem": "26125 N RIVERWOODS BLVD",
+      "reference_oem": "IMTMEDICAL",
+      "fda_applicant": "Imtmedical AG",
+      "example_mdr_report_key": "20231669",
+      "example_filed_k_number": "K183364",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "SMITH¿S MEDICAL ASD, INC.",
+      "predicted_oem": "SMITH S MEDICAL ASD",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Smiths Medical Asd, Inc.",
+      "example_mdr_report_key": "21496939",
+      "example_filed_k_number": "K111275",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "ICU Medical, Inc",
+      "predicted_oem": "ICU MEDICAL",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Smiths Medical Asd, Inc.",
+      "example_mdr_report_key": "51413569",
+      "example_filed_k_number": "K111275",
+      "rows": 1
+     }
+    ],
+    "stale_reference_k_numbers": 0,
+    "sample_stale_references": [],
+    "recomputed_reference_accuracy": 0.841,
+    "unique_raw_names": 97,
+    "name_only_ceiling": 0.96,
+    "attainable_accuracy": 0.96,
+    "macro_name_accuracy": 0.7451,
+    "accuracy_ci_by_name": [
+     0.6981,
+     0.9473
+    ],
+    "required_accuracy": 0.9408,
+    "referential_consistency": {
+     "description": "Invariant, not accuracy: ingestion copies the event OEM from the K-number-matched clearance, so this is 1.0 by construction unless stored rows drift.",
+     "passed": true,
+     "pair_count": 5410,
+     "exact_matches": 5410,
+     "match_rate": 1.0,
+     "sample_mismatches": []
+    }
+   }
+  },
+  {
+   "gate_id": "G3",
+   "name": "Hybrid search beats the best single channel",
+   "passed": false,
+   "outcome": "inconclusive",
+   "metric_name": "ndcg_at_10_gain",
+   "measured_value": -0.0463,
+   "threshold": ">= 0.05 with a 95% interval above 0, complete pools",
+   "details": {
+    "invalid_pools": [],
+    "retrieval_gaps": [],
+    "unembedded_events": 0,
+    "min_attainable_recall": 1.0,
+    "split": "test",
+    "cases": 7,
+    "best_channel": "dense",
+    "delta": -0.04629117661662426,
+    "ci_low": -0.25258129919795663,
+    "ci_high": 0.09939939343054682
+   }
+  },
+  {
+   "gate_id": "G4",
+   "name": "Every cluster quote is an exact quote",
+   "passed": true,
+   "outcome": "pass",
+   "metric_name": "quote_span_verification_rate",
+   "measured_value": 1.0,
+   "threshold": "== 1.0 (0 inexact quotes)",
+   "details": {
+    "entities_checked": 5,
+    "clusters_evaluated": 19,
+    "quotes_verified": 54,
+    "total_quotes": 54,
+    "unverified_quotes": 0
+   }
+  }
+ ],
+ "comparisons": [
+  {
+   "track": "track2_h9_blinded",
+   "pool": "original",
+   "split": "test",
+   "cases": 7,
+   "modes": {
+    "random": {
+     "ndcg_at_10": 0.2506075918339024,
+     "recall_at_20": 0.5015618612995489,
+     "mrr": 0.4178887421015119
+    },
+    "newest_first": {
+     "ndcg_at_10": 0.8270335928697952,
+     "recall_at_20": 0.9546218487394958,
+     "mrr": 0.9047619047619048
+    },
+    "bm25": {
+     "ndcg_at_10": 0.5921269563362369,
+     "recall_at_20": 0.712929717341482,
+     "mrr": 0.875
+    },
+    "exact_code": {
+     "ndcg_at_10": 0.0,
+     "recall_at_20": 0.0,
+     "mrr": 0.0
+    },
+    "dense": {
+     "ndcg_at_10": 0.6412481219345242,
+     "recall_at_20": 0.7756684491978609,
+     "mrr": 0.7619047619047619
+    },
+    "hybrid": {
+     "ndcg_at_10": 0.5949569453179,
+     "recall_at_20": 0.7552902979373568,
+     "mrr": 0.8015873015873015
+    }
+   },
+   "best_channel": "dense",
+   "hybrid_gain": {
+    "random": {
+     "delta": 0.3443493534839975,
+     "ci_low": 0.1380004725191358,
+     "ci_high": 0.5614888060570425
+    },
+    "newest_first": {
+     "delta": -0.23207664755189517,
+     "ci_low": -0.49406681312054995,
+     "ci_high": 0.06502539510333613
+    },
+    "dense": {
+     "delta": -0.04629117661662426,
+     "ci_low": -0.25258129919795663,
+     "ci_high": 0.09939939343054682
+    }
+   }
+  },
+  {
+   "track": "track2_h9_blinded",
+   "pool": "original",
+   "split": "train",
+   "cases": 9,
+   "modes": {
+    "random": {
+     "ndcg_at_10": 0.16799853187167463,
+     "recall_at_20": 0.21496172959516138,
+     "mrr": 0.34692232470544426
+    },
+    "newest_first": {
+     "ndcg_at_10": 0.5472772378955671,
+     "recall_at_20": 0.526114050558495,
+     "mrr": 0.5207891386622939
+    },
+    "bm25": {
+     "ndcg_at_10": 0.48272185565027187,
+     "recall_at_20": 0.4646709366007611,
+     "mrr": 0.5131497043261749
+    },
+    "exact_code": {
+     "ndcg_at_10": 0.0,
+     "recall_at_20": 0.0,
+     "mrr": 0.0
+    },
+    "dense": {
+     "ndcg_at_10": 0.5317843647020433,
+     "recall_at_20": 0.39549939663974754,
+     "mrr": 0.7334401709401709
+    },
+    "hybrid": {
+     "ndcg_at_10": 0.4828079577755244,
+     "recall_at_20": 0.3320161514898357,
+     "mrr": 0.5612282242717025
+    }
+   },
+   "best_channel": "dense",
+   "hybrid_gain": {
+    "random": {
+     "delta": 0.3148094259038498,
+     "ci_low": 0.07100190941404581,
+     "ci_high": 0.5723220682919341
+    },
+    "newest_first": {
+     "delta": -0.06446928012004277,
+     "ci_low": -0.4242387510040951,
+     "ci_high": 0.3003160942175914
+    },
+    "dense": {
+     "delta": -0.04897640692651877,
+     "ci_low": -0.12570568803626092,
+     "ci_high": 0.017690685480185153
+    }
+   }
+  },
+  {
+   "track": "track2_h9_blinded",
+   "pool": "original",
+   "split": "all",
+   "cases": 16,
+   "modes": {
+    "random": {
+     "ndcg_at_10": 0.20413999560514928,
+     "recall_at_20": 0.3403492872158309,
+     "mrr": 0.37797013231622384
+    },
+    "newest_first": {
+     "ndcg_at_10": 0.6696706431967919,
+     "recall_at_20": 0.7135862122626828,
+     "mrr": 0.6887772238308737
+    },
+    "bm25": {
+     "ndcg_at_10": 0.5305865872003815,
+     "recall_at_20": 0.5732841531748265,
+     "mrr": 0.6714592086834734
+    },
+    "exact_code": {
+     "ndcg_at_10": 0.0,
+     "recall_at_20": 0.0,
+     "mrr": 0.0
+    },
+    "dense": {
+     "ndcg_at_10": 0.5796747584912536,
+     "recall_at_20": 0.5618233571339222,
+     "mrr": 0.7458934294871795
+    },
+    "hybrid": {
+     "ndcg_at_10": 0.5318731398253137,
+     "recall_at_20": 0.5171985905606261,
+     "mrr": 0.6663853205972771
+    }
+   },
+   "best_channel": "dense",
+   "hybrid_gain": {
+    "random": {
+     "delta": 0.3277331442201644,
+     "ci_low": 0.15320636002808571,
+     "ci_high": 0.49303929883789727
+    },
+    "newest_first": {
+     "delta": -0.13779750337147817,
+     "ci_low": -0.36712187796792567,
+     "ci_high": 0.09343158420794644
+    },
+    "dense": {
+     "delta": -0.047801618665939925,
+     "ci_low": -0.1381936209685196,
+     "ci_high": 0.030142318858158944
+    }
+   }
+  },
+  {
+   "track": "track2_h9_blinded",
+   "pool": "date_matched",
+   "split": "test",
+   "cases": 3,
+   "modes": {
+    "random": {
+     "ndcg_at_10": 0.6803315059262997,
+     "recall_at_20": 0.9696969696969697,
+     "mrr": 0.7025831492066011
+    },
+    "newest_first": {
+     "ndcg_at_10": 0.7004316858720182,
+     "recall_at_20": 0.9696969696969697,
+     "mrr": 0.8333333333333334
+    },
+    "bm25": {
+     "ndcg_at_10": 0.6926096410557198,
+     "recall_at_20": 0.9333333333333332,
+     "mrr": 0.8333333333333334
+    },
+    "exact_code": {
+     "ndcg_at_10": 0.0,
+     "recall_at_20": 0.0,
+     "mrr": 0.0
+    },
+    "dense": {
+     "ndcg_at_10": 0.6636590097825825,
+     "recall_at_20": 1.0,
+     "mrr": 0.4166666666666667
+    },
+    "hybrid": {
+     "ndcg_at_10": 0.6635399778627344,
+     "recall_at_20": 1.0,
+     "mrr": 0.611111111111111
+    }
+   },
+   "best_channel": "bm25",
+   "hybrid_gain": {
+    "random": {
+     "delta": -0.01679152806356517,
+     "ci_low": -0.1620200335966543,
+     "ci_high": 0.14771899308840242
+    },
+    "newest_first": {
+     "delta": -0.03689170800928373,
+     "ci_low": -0.2705129656134635,
+     "ci_high": 0.09065750252070193
+    },
+    "bm25": {
+     "delta": -0.029069663192985356,
+     "ci_low": -0.2651820209911868,
+     "ci_high": 0.18097131664969335
+    }
+   }
+  },
+  {
+   "track": "track2_h9_blinded",
+   "pool": "date_matched",
+   "split": "train",
+   "cases": 5,
+   "modes": {
+    "random": {
+     "ndcg_at_10": 0.5067943400918291,
+     "recall_at_20": 0.672562358276644,
+     "mrr": 0.6971305563179147
+    },
+    "newest_first": {
+     "ndcg_at_10": 0.3555397053300063,
+     "recall_at_20": 0.672562358276644,
+     "mrr": 0.6533333333333333
+    },
+    "bm25": {
+     "ndcg_at_10": 0.7604028165759662,
+     "recall_at_20": 0.653469387755102,
+     "mrr": 0.85
+    },
+    "exact_code": {
+     "ndcg_at_10": 0.0,
+     "recall_at_20": 0.0,
+     "mrr": 0.0
+    },
+    "dense": {
+     "ndcg_at_10": 0.7264554994132733,
+     "recall_at_20": 0.7052154195011338,
+     "mrr": 0.8
+    },
+    "hybrid": {
+     "ndcg_at_10": 0.7308305477894985,
+     "recall_at_20": 0.7020408163265306,
+     "mrr": 0.85
+    }
+   },
+   "best_channel": "bm25",
+   "hybrid_gain": {
+    "random": {
+     "delta": 0.22403620769766946,
+     "ci_low": -0.031468902886091145,
+     "ci_high": 0.42946725231319133
+    },
+    "newest_first": {
+     "delta": 0.37529084245949224,
+     "ci_low": 0.06462514282144619,
+     "ci_high": 0.6523238307509084
+    },
+    "bm25": {
+     "delta": -0.029572268786467674,
+     "ci_low": -0.08600980936523524,
+     "ci_high": 0.0023214476852519315
+    }
+   }
+  },
+  {
+   "track": "track2_h9_blinded",
+   "pool": "date_matched",
+   "split": "all",
+   "cases": 8,
+   "modes": {
+    "random": {
+     "ndcg_at_10": 0.5718707772797555,
+     "recall_at_20": 0.7839878375592662,
+     "mrr": 0.699175278651172
+    },
+    "newest_first": {
+     "ndcg_at_10": 0.48487419803326076,
+     "recall_at_20": 0.7839878375592662,
+     "mrr": 0.7208333333333333
+    },
+    "bm25": {
+     "ndcg_at_10": 0.7349803757558738,
+     "recall_at_20": 0.7584183673469388,
+     "mrr": 0.84375
+    },
+    "exact_code": {
+     "ndcg_at_10": 0.0,
+     "recall_at_20": 0.0,
+     "mrr": 0.0
+    },
+    "dense": {
+     "ndcg_at_10": 0.7029068158017642,
+     "recall_at_20": 0.8157596371882087,
+     "mrr": 0.65625
+    },
+    "hybrid": {
+     "ndcg_at_10": 0.705596584066962,
+     "recall_at_20": 0.8137755102040817,
+     "mrr": 0.7604166666666666
+    }
+   },
+   "best_channel": "bm25",
+   "hybrid_gain": {
+    "random": {
+     "delta": 0.13372580678720647,
+     "ci_low": -0.039421069841507096,
+     "ci_high": 0.29745118417036864
+    },
+    "newest_first": {
+     "delta": 0.22072238603370126,
+     "ci_low": 0.001857319306686274,
+     "ci_high": 0.4599571514589561
+    },
+    "bm25": {
+     "delta": -0.029383791688911805,
+     "ci_low": -0.1142998604304091,
+     "ci_high": 0.04686817746313064
+    }
+   }
+  },
+  {
+   "track": "track1_pre_recall",
+   "pool": "original",
+   "split": "test",
+   "cases": 7,
+   "modes": {
+    "random": {
+     "ndcg_at_10": 0.1155321684474958,
+     "recall_at_20": 0.3048220206168733,
+     "mrr": 0.18738507856071412
+    },
+    "newest_first": {
+     "ndcg_at_10": 0.643826013936749,
+     "recall_at_20": 0.7428571428571429,
+     "mrr": 0.6394110275689223
+    },
+    "bm25": {
+     "ndcg_at_10": 0.33077775179209284,
+     "recall_at_20": 0.5714285714285714,
+     "mrr": 0.4657897249809015
+    },
+    "exact_code": {
+     "ndcg_at_10": 0.0,
+     "recall_at_20": 0.0,
+     "mrr": 0.0
+    },
+    "dense": {
+     "ndcg_at_10": 0.3609002700293121,
+     "recall_at_20": 0.5535714285714286,
+     "mrr": 0.3384920634920635
+    },
+    "hybrid": {
+     "ndcg_at_10": 0.23976005864960465,
+     "recall_at_20": 0.2571428571428572,
+     "mrr": 0.3544451871657754
+    }
+   },
+   "best_channel": "dense",
+   "hybrid_gain": {
+    "random": {
+     "delta": 0.12422789020210885,
+     "ci_low": -0.0656358777485475,
+     "ci_high": 0.3692483221018078
+    },
+    "newest_first": {
+     "delta": -0.40406595528714434,
+     "ci_low": -0.7764346820510777,
+     "ci_high": -0.032186607721853465
+    },
+    "dense": {
+     "delta": -0.12114021137970744,
+     "ci_low": -0.40556658392936346,
+     "ci_high": 0.08986731913092452
+    }
+   }
+  },
+  {
+   "track": "track1_pre_recall",
+   "pool": "original",
+   "split": "train",
+   "cases": 4,
+   "modes": {
+    "random": {
+     "ndcg_at_10": 0.33658207887953384,
+     "recall_at_20": 0.37988619567566934,
+     "mrr": 0.4521063832543138
+    },
+    "newest_first": {
+     "ndcg_at_10": 0.5739641500053296,
+     "recall_at_20": 0.6008771929824561,
+     "mrr": 0.7555555555555555
+    },
+    "bm25": {
+     "ndcg_at_10": 0.4338449443181404,
+     "recall_at_20": 0.6800334168755221,
+     "mrr": 0.5772058823529411
+    },
+    "exact_code": {
+     "ndcg_at_10": 0.0,
+     "recall_at_20": 0.0,
+     "mrr": 0.0
+    },
+    "dense": {
+     "ndcg_at_10": 0.40985306604802885,
+     "recall_at_20": 0.34617794486215536,
+     "mrr": 0.7586206896551724
+    },
+    "hybrid": {
+     "ndcg_at_10": 0.436845698893875,
+     "recall_at_20": 0.6544486215538847,
+     "mrr": 0.6428571428571429
+    }
+   },
+   "best_channel": "bm25",
+   "hybrid_gain": {
+    "random": {
+     "delta": 0.10026362001434112,
+     "ci_low": -0.026398990585454276,
+     "ci_high": 0.30360000326046366
+    },
+    "newest_first": {
+     "delta": -0.1371184511114546,
+     "ci_low": -0.747679900813524,
+     "ci_high": 0.34506149636240674
+    },
+    "bm25": {
+     "delta": 0.0030007545757345794,
+     "ci_low": -0.1501675107524823,
+     "ci_high": 0.12445416351129737
+    }
+   }
+  },
+  {
+   "track": "track1_pre_recall",
+   "pool": "original",
+   "split": "all",
+   "cases": 11,
+   "modes": {
+    "random": {
+     "ndcg_at_10": 0.195913954059146,
+     "recall_at_20": 0.3321180842746173,
+     "mrr": 0.2836473711765686
+    },
+    "newest_first": {
+     "ndcg_at_10": 0.6184216997798692,
+     "recall_at_20": 0.6912280701754386,
+     "mrr": 0.6816454013822435
+    },
+    "bm25": {
+     "ndcg_at_10": 0.36825673089247374,
+     "recall_at_20": 0.6109212425001899,
+     "mrr": 0.5063046912980068
+    },
+    "exact_code": {
+     "ndcg_at_10": 0.0,
+     "recall_at_20": 0.0,
+     "mrr": 0.0
+    },
+    "dense": {
+     "ndcg_at_10": 0.3787012867633909,
+     "recall_at_20": 0.47815561631351106,
+     "mrr": 0.4912661093695576
+    },
+    "hybrid": {
+     "ndcg_at_10": 0.3114275641929756,
+     "recall_at_20": 0.401617680565049,
+     "mrr": 0.4593222619626363
+    }
+   },
+   "best_channel": "dense",
+   "hybrid_gain": {
+    "random": {
+     "delta": 0.1155136101338297,
+     "ci_low": -0.026194499807664105,
+     "ci_high": 0.285155961644791
+    },
+    "newest_first": {
+     "delta": -0.3069941355868936,
+     "ci_low": -0.6171102953568444,
+     "ci_high": 0.007799409791390741
+    },
+    "dense": {
+     "delta": -0.06727372257041524,
+     "ci_low": -0.2607184468620044,
+     "ci_high": 0.07128798320695974
+    }
+   }
+  },
+  {
+   "track": "track1_pre_recall",
+   "pool": "date_matched",
+   "split": "test",
+   "cases": 3,
+   "modes": {
+    "random": {
+     "ndcg_at_10": 0.7052082024531819,
+     "recall_at_20": 1.0,
+     "mrr": 0.7032406893518003
+    },
+    "newest_first": {
+     "ndcg_at_10": 0.7089210975821475,
+     "recall_at_20": 1.0,
+     "mrr": 0.7777777777777778
+    },
+    "bm25": {
+     "ndcg_at_10": 0.8115521693731607,
+     "recall_at_20": 0.9333333333333332,
+     "mrr": 1.0
+    },
+    "exact_code": {
+     "ndcg_at_10": 0.0,
+     "recall_at_20": 0.0,
+     "mrr": 0.0
+    },
+    "dense": {
+     "ndcg_at_10": 0.7451177725506462,
+     "recall_at_20": 1.0,
+     "mrr": 0.5833333333333334
+    },
+    "hybrid": {
+     "ndcg_at_10": 0.7616716148656715,
+     "recall_at_20": 1.0,
+     "mrr": 0.7777777777777778
+    }
+   },
+   "best_channel": "bm25",
+   "hybrid_gain": {
+    "random": {
+     "delta": 0.05646341241248957,
+     "ci_low": -0.1579619243050997,
+     "ci_high": 0.179633168454166
+    },
+    "newest_first": {
+     "delta": 0.05275051728352396,
+     "ci_low": -0.2664548563219089,
+     "ci_high": 0.3555260691075704
+    },
+    "bm25": {
+     "delta": -0.04988055450748922,
+     "ci_low": -0.2611239116996322,
+     "ci_high": 0.18097131664969335
+    }
+   }
+  },
+  {
+   "track": "track1_pre_recall",
+   "pool": "date_matched",
+   "split": "train",
+   "cases": 3,
+   "modes": {
+    "random": {
+     "ndcg_at_10": 0.5113239001530485,
+     "recall_at_20": 0.6772486772486772,
+     "mrr": 0.6972381989568509
+    },
+    "newest_first": {
+     "ndcg_at_10": 0.4738320080282095,
+     "recall_at_20": 0.6931216931216931,
+     "mrr": 0.7222222222222222
+    },
+    "bm25": {
+     "ndcg_at_10": 0.4694271021027234,
+     "recall_at_20": 0.49206349206349204,
+     "mrr": 0.7083333333333334
+    },
+    "exact_code": {
+     "ndcg_at_10": 0.0,
+     "recall_at_20": 0.0,
+     "mrr": 0.0
+    },
+    "dense": {
+     "ndcg_at_10": 0.5559545435970874,
+     "recall_at_20": 0.6984126984126985,
+     "mrr": 0.8333333333333334
+    },
+    "hybrid": {
+     "ndcg_at_10": 0.5472274399153583,
+     "recall_at_20": 0.7142857142857143,
+     "mrr": 0.7333333333333334
+    }
+   },
+   "best_channel": "dense",
+   "hybrid_gain": {
+    "random": {
+     "delta": 0.03590353976230981,
+     "ci_low": -0.21161794860567826,
+     "ci_high": 0.24670459588946825
+    },
+    "newest_first": {
+     "delta": 0.07339543188714877,
+     "ci_low": -0.24862590721324188,
+     "ci_high": 0.3058230803522249
+    },
+    "dense": {
+     "delta": -0.008727103681729104,
+     "ci_low": -0.08091255419640375,
+     "ci_high": 0.05473124315121644
+    }
+   }
+  },
+  {
+   "track": "track1_pre_recall",
+   "pool": "date_matched",
+   "split": "all",
+   "cases": 6,
+   "modes": {
+    "random": {
+     "ndcg_at_10": 0.6082660513031152,
+     "recall_at_20": 0.8386243386243386,
+     "mrr": 0.7002394441543256
+    },
+    "newest_first": {
+     "ndcg_at_10": 0.5913765528051785,
+     "recall_at_20": 0.8465608465608465,
+     "mrr": 0.75
+    },
+    "bm25": {
+     "ndcg_at_10": 0.640489635737942,
+     "recall_at_20": 0.7126984126984127,
+     "mrr": 0.8541666666666666
+    },
+    "exact_code": {
+     "ndcg_at_10": 0.0,
+     "recall_at_20": 0.0,
+     "mrr": 0.0
+    },
+    "dense": {
+     "ndcg_at_10": 0.6505361580738668,
+     "recall_at_20": 0.8492063492063492,
+     "mrr": 0.7083333333333334
+    },
+    "hybrid": {
+     "ndcg_at_10": 0.6544495273905149,
+     "recall_at_20": 0.8571428571428571,
+     "mrr": 0.7555555555555555
+    }
+   },
+   "best_channel": "dense",
+   "hybrid_gain": {
+    "random": {
+     "delta": 0.04618347608739969,
+     "ci_low": -0.09009310494413818,
+     "ci_high": 0.1788364156298017
+    },
+    "newest_first": {
+     "delta": 0.06307297458533638,
+     "ci_low": -0.132998677580488,
+     "ci_high": 0.2519368688239429
+    },
+    "dense": {
+     "delta": 0.003913369316648055,
+     "ci_low": -0.06913003962625441,
+     "ci_high": 0.08607865211808659
+    }
+   }
+  }
+ ],
+ "notes": [
+  "17 recalls initiated from 2026 on are a reserved holdout. Their outcomes were not read.",
+  "Excluded recall t1:89820 (track1_pre_recall, train, too_few_searchable_positives): 0 searchable and 2 unsearchable positives",
+  "Excluded recall t1:97502 (track1_pre_recall, test, too_few_positives_under_recall_k_numbers): 1 searchable and 0 unsearchable positives",
+  "Excluded recall t2:84579 (track2_h9_blinded, train, too_few_searchable_positives): 4 searchable and 23 unsearchable positives",
+  "Excluded recall t2:94589 (track2_h9_blinded, test, too_few_searchable_positives): 1 searchable and 4 unsearchable positives"
+ ]
+}

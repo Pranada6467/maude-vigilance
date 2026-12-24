@@ -6,7 +6,7 @@ import re
 from dataclasses import dataclass
 
 # Pseudo-negations that look like negation triggers but do NOT negate a clinical/device problem.
-_PSEUDO_NEGATION_RE = re.compile(
+PSEUDO_NEGATION_RE = re.compile(
     r"\b(?:no\s+(?:increase|change|further|other|additional)|"
     r"not\s+(?:only|necessarily|certain|sure|clear|able\s+to\s+rule\s+out)|"
     r"without\s+difficulty|"
@@ -51,13 +51,13 @@ _QUERY_EXCLUDE_PHRASE_RE = re.compile(
 )
 # Preceding modal/auxiliary/causal phrasing indicating a failure description ("may not sound",
 # "will not alarm", "when not connected", "results in no KVO") rather than a user exclusion.
-_FAILURE_PROSE_NEG_PREFIX_RE = re.compile(
+FAILURE_PROSE_PREFIX_RE = re.compile(
     r"(?:\b(?:may|might|will|would|could|should|can|cannot|does|did|do|is|are|was|were|"
     r"when|if|while|where|results?\s+in|resulting\s+in|resulted\s+in|leads?\s+to|"
     r"leading\s+to|causes?|causing|caused|with|has|have|had)\s+)$",
     re.IGNORECASE,
 )
-_MINUS_TOKEN_RE = re.compile(r"(?:^|\s)-([A-Za-z0-9][A-Za-z0-9\-_.]{1,30})\b")
+MINUS_TOKEN_RE = re.compile(r"(?:^|\s)-([A-Za-z0-9][A-Za-z0-9\-_.]{1,30})\b")
 
 _TOKEN_RE = re.compile(r"[a-z0-9]+(?:[-_.][a-z0-9]+)*")
 
@@ -129,7 +129,6 @@ class NegatedSpan:
     """A single NegEx-tagged negated clause span inside a document or query."""
 
     trigger: str
-    scope_text: str
     start: int
     end: int
     terms: tuple[str, ...]
@@ -158,7 +157,7 @@ def tag_negations(text: str) -> list[NegatedSpan]:
     if not text or not text.strip():
         return []
 
-    pseudo_ranges = [(m.start(), m.end()) for m in _PSEUDO_NEGATION_RE.finditer(text)]
+    pseudo_ranges = [(m.start(), m.end()) for m in PSEUDO_NEGATION_RE.finditer(text)]
     valid_matches = [
         m
         for m in _PRE_NEGATION_RE.finditer(text)
@@ -193,7 +192,6 @@ def tag_negations(text: str) -> list[NegatedSpan]:
         spans.append(
             NegatedSpan(
                 trigger=match.group(0).lower(),
-                scope_text=scope_raw,
                 start=m_start,
                 end=scope_end,
                 terms=terms,
@@ -224,7 +222,7 @@ def extract_excluded_terms(query: str) -> list[str]:
             seen.add(cleaned)
             excluded.append(cleaned)
 
-    for m in _MINUS_TOKEN_RE.finditer(query):
+    for m in MINUS_TOKEN_RE.finditer(query):
         _add(m.group(1))
 
     for m in _QUERY_EXCLUDE_PHRASE_RE.finditer(query):
@@ -234,13 +232,13 @@ def extract_excluded_terms(query: str) -> list[str]:
             continue
         # Skip pseudo-negations such as "not only"
         full_match = query[m.start() : m.end()]
-        if _PSEUDO_NEGATION_RE.match(full_match):
+        if PSEUDO_NEGATION_RE.match(full_match):
             continue
         # Do not misclassify grammatical failure prose ("alarm may not sound", "when not
         # connected", "results in no low battery alarm") as explicit search exclusions.
         if trigger in ("not", "no"):
             prefix = query[: m.start()]
-            if _FAILURE_PROSE_NEG_PREFIX_RE.search(prefix):
+            if FAILURE_PROSE_PREFIX_RE.search(prefix):
                 continue
         content = _extract_content_terms(phrase)
         if not content:

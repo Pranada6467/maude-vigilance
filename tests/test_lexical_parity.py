@@ -116,7 +116,7 @@ def _single_field_corpus(token: str) -> list[MaudeIngestBundle]:
 
 def test_field_weights_match_both_index_definitions(sqlite_repo: SQLiteRepository) -> None:
     fts_columns = [
-        r["name"] for r in sqlite_repo._conn.execute("PRAGMA table_info(maude_events_fts)")
+        r[1] for r in sqlite_repo._conn.execute("PRAGMA table_info(maude_events_fts)")
     ]
     assert fts_columns == ["mdr_report_key", *_FIELDS]
 
@@ -199,6 +199,7 @@ def test_postgres_lexical_sql_boosts_every_shared_field() -> None:
     ]
     assert sql.count("|||") == len(matches)
     assert "pdb.score(e.mdr_report_key) AS score" in sql
+    assert "ORDER BY score DESC, e.mdr_report_key ASC" in sql
     # The field matches are one parenthesized group, so OR cannot bypass the leakage filter.
     assert re.search(r"WHERE \([^\n]*\)\n\s*AND e\.leakage_flagged = FALSE", sql)
     assert params == ["Medtronic bezel"] * 5 + ["FRN", 7]

@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 ProductCode = Literal["FRN", "CBK", "OWB"]
 
@@ -180,6 +180,10 @@ class SearchHit(BaseModel):
     product_code: str
     pma_pmn_number: str = ""
     canonical_oem: str = ""
+    manufacturer_note: str = Field(
+        default="",
+        description="Set when the reporting firm and clearance holder differ or are uncertain.",
+    )
     brand_name: str = ""
     model_number: str = ""
     catalog_number: str = ""
@@ -197,13 +201,16 @@ class SearchResponse(BaseModel):
     filters: SearchFilters
     total_candidates: int = 0
     hits: list[SearchHit] = Field(default_factory=list)
-    retrieval_mode: str = "hybrid_rrf"
+    retrieval_mode: str = "hybrid"
+    notices: list[str] = Field(
+        default_factory=list, description="Ways in which this search ran with less than usual."
+    )
     as_of_watermark_key: int | None = None
     latency_ms: float = 0.0
 
 
 class TimelineBucket(BaseModel):
-    """Monthly adverse event volume bucket with event-type breakdown."""
+    """Reports in this sample received in one month, by event type."""
 
     period: str = Field(..., description="YYYY-MM period label.")
     count: int
@@ -222,17 +229,8 @@ class EvidenceQuote(BaseModel):
     verified: bool = False
 
 
-class ClusterLabelAudit(BaseModel):
-    """How one cluster label was produced, including LLM output that was discarded."""
-
-    llm_model: str | None = None  # None when no LLM was called
-    llm_calls: int = 0
-    first_attempt_accepted: bool = False
-    quotes_rejected: int = 0
-
-
 class FailureCluster(BaseModel):
-    """Cluster of related device hardware failure narratives with verified evidence quotes."""
+    """Cluster of related device hardware failure narratives with exact evidence quotes."""
 
     cluster_id: str
     label: str
@@ -241,13 +239,10 @@ class FailureCluster(BaseModel):
     share_pct: float
     top_codes: list[str] = Field(default_factory=list)
     quotes: list[EvidenceQuote] = Field(default_factory=list)
-    labeled_by: Literal["llm", "deterministic"] = "deterministic"
-    # Read by Gate G4 in process; never serialized into API responses or dossiers.
-    label_audit: ClusterLabelAudit = Field(default_factory=ClusterLabelAudit, exclude=True)
 
 
 class LinkedRecallSummary(BaseModel):
-    """Summary of an FDA recall linked to an entity, with pre-recall precursor statistics."""
+    """Summary of an FDA recall linked to an entity."""
 
     res_event_number: str
     recall_number: str
@@ -256,9 +251,6 @@ class LinkedRecallSummary(BaseModel):
     reason_for_recall: str = ""
     root_cause_description: str = ""
     k_numbers: list[str] = Field(default_factory=list)
-    precursor_count: int = 0
-    first_precursor_date: date | None = None
-    lead_time_months: float | None = None
 
 
 class ResolvedEntityProfile(BaseModel):
@@ -277,10 +269,11 @@ class ResolvedEntityProfile(BaseModel):
 
 
 class DossierPayload(BaseModel):
-    """Complete pre-recall intelligence dossier rendered to UI and headless Chrome PDF."""
+    """Device report dossier rendered to UI and headless Chrome PDF."""
 
     generated_at: datetime
     as_of_date: date | None = None
+    as_of_watermark_key: int | None = None
     entity: ResolvedEntityProfile
     timeline: list[TimelineBucket] = Field(default_factory=list)
     clusters: list[FailureCluster] = Field(default_factory=list)
@@ -309,40 +302,43 @@ class GateResult(BaseModel):
     gate_id: str
     name: str
     passed: bool
+    outcome: Literal["pass", "fail", "inconclusive"] = "fail"
     metric_name: str
     measured_value: float
     threshold: str
     details: dict[str, Any] = Field(default_factory=dict)
 
-
-class EvalRecallScore(BaseModel):
-    """Per-recall ranking and lead-time evaluation score."""
-
-    res_event_number: str
-    recall_number: str
-    product_code: str
-    classification: str = ""
-    split: Literal["train", "test"]
-    initiation_date: date | None = None
-    pool_size: int = 0
-    positive_count: int = 0
-    recall_at_20: float = 0.0
-    ndcg_at_20: float = 0.0
-    mrr: float = 0.0
-    lead_time_months: float | None = None
+    @model_validator(mode="after")
+    def _agree(self) -> GateResult:
+        # Reports saved before `outcome` existed only carry `passed`.
+        if self.passed:
+            self.outcome = "pass"
+        elif self.outcome == "pass":
+            raise ValueError("a gate that did not pass cannot have the outcome 'pass'")
+        return self
 
 
-class EvalTrackResult(BaseModel):
-    """Aggregated evaluation metrics for a single track and retrieval mode."""
+class ScoreGain(BaseModel):
+    """Mean nDCG@10 gain over the same recalls, with a 95% paired bootstrap interval."""
 
-    track_name: str
-    retrieval_mode: str
-    recall_count: int = 0
-    mean_recall_at_20: float = 0.0
-    mean_ndcg_at_20: float = 0.0
-    mean_mrr: float = 0.0
-    median_lead_time_months: float | None = None
-    per_recall: list[EvalRecallScore] = Field(default_factory=list)
+    delta: float
+    ci_low: float
+    ci_high: float
+
+
+class EvalComparison(BaseModel):
+    """Every ranking method scored on the same recalls, for one track, candidate pool and split.
+
+    `hybrid_gain` compares the hybrid with each baseline and with `best_channel`.
+    """
+
+    track: str
+    pool: Literal["original", "date_matched"]
+    split: Literal["train", "test", "all"]
+    cases: int
+    modes: dict[str, dict[str, float]]
+    best_channel: str
+    hybrid_gain: dict[str, ScoreGain]
 
 
 class ModelProvenance(BaseModel):
@@ -350,7 +346,6 @@ class ModelProvenance(BaseModel):
 
     model_name: str
     backend: str
-    using_fallback: bool
 
 
 class EvalReport(BaseModel):
@@ -363,9 +358,7 @@ class EvalReport(BaseModel):
     git_dirty: bool | None = None  # None when unknown, never a claim that the tree was clean
     db_sha256: str = ""
     embedder: ModelProvenance | None = None
-    reranker: ModelProvenance | None = None
     passed_all_gates: bool
     gates: list[GateResult] = Field(default_factory=list)
-    tracks: list[EvalTrackResult] = Field(default_factory=list)
-    ablations: dict[str, dict[str, float]] = Field(default_factory=dict)
+    comparisons: list[EvalComparison] = Field(default_factory=list)
     notes: list[str] = Field(default_factory=list)

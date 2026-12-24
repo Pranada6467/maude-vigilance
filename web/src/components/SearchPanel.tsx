@@ -25,36 +25,47 @@ interface SearchPanelProps {
 }
 
 const MODES: { id: RetrievalMode; label: string }[] = [
-  { id: "hybrid", label: "Hybrid RRF" },
-  { id: "hybrid_rerank", label: "Hybrid + Rerank" },
+  { id: "hybrid", label: "Hybrid" },
   { id: "bm25", label: "BM25" },
   { id: "exact_code", label: "Exact Code" },
   { id: "dense", label: "Dense" },
 ];
 
 const COMPARE_MODES: RetrievalMode[] = ["hybrid", "dense", "bm25", "exact_code"];
-const COMPARE_MODES_WITH_RERANK: RetrievalMode[] = ["hybrid_rerank", ...COMPARE_MODES];
 
 const COMPARE_LABELS: Record<string, string> = {
-  hybrid: "Hybrid RRF",
-  hybrid_rerank: "Hybrid + Rerank",
+  hybrid: "Hybrid",
   dense: "Dense Semantic",
   bm25: "BM25 Lexical",
   exact_code: "Exact Code",
 };
 
+function SearchNotices({ notes }: { notes: string[] }) {
+  if (notes.length === 0) return null;
+  return (
+    <div className="search-notice" role="status">
+      {[...new Set(notes)].map((note) => (
+        <p key={note}>{note}</p>
+      ))}
+    </div>
+  );
+}
+
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+// The server's rule: a code counts only when it stands on its own.
 function hitMatchesQueryCodes(hit: SearchHit, queryCodes: string[]): boolean {
-  if (queryCodes.length === 0) return false;
-  const codeSet = new Set(hit.extracted_codes.map((c) => c.trim().toUpperCase()));
-  const haystack = `${hit.pma_pmn_number} ${hit.model_number} ${hit.catalog_number} ${hit.earliest_description}`.toUpperCase();
-  return queryCodes.some((code) => {
-    const up = code.trim().toUpperCase();
-    return up.length > 0 && (codeSet.has(up) || haystack.includes(up));
-  });
+  const text = [
+    hit.extracted_codes.join(" "),
+    hit.model_number,
+    hit.catalog_number,
+    hit.earliest_description,
+  ].join("\n");
+  return queryCodes.some((code) =>
+    new RegExp(`(?<![a-z0-9])${escapeRegExp(code)}(?![a-z0-9])`, "i").test(text)
+  );
 }
 
 function HighlightedNarrative({
@@ -136,7 +147,7 @@ function RankShiftBadge({
   const delta = hybridRank - rank;
   if (delta === 0) {
     return (
-      <span className="rank-shift rank-shift-neutral mono" title="Same rank as Hybrid RRF">
+      <span className="rank-shift rank-shift-neutral mono" title="Same rank as hybrid search">
         = Hybrid #{hybridRank}
       </span>
     );
@@ -174,9 +185,9 @@ export function SearchPanel({
   const [queryText, setQueryText] = useState("");
   const [mode, setMode] = useState<RetrievalMode>("hybrid");
   const [compareMode, setCompareMode] = useState(initialCompareMode);
-  const [includeRerank, setIncludeRerank] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [visible, setVisible] = useState(10);
   const [response, setResponse] = useState<SearchResponse | null>(null);
   const [compareResponse, setCompareResponse] = useState<SearchCompareResponse | null>(null);
   // Single and compare searches share one slot: only one result view is on screen at a time.
@@ -240,12 +251,14 @@ export function SearchPanel({
           as_of_date: targetAsOf || null,
           query_text: targetQuery.trim(),
           mode: targetMode,
-          limit: 30,
+          // Stay within the existing retrieval depths (500 hybrid, 120 single).
+          limit: targetMode === "hybrid" ? 166 : 40,
           invite_code: inviteCode,
         },
         ticket.signal
       );
       if (!ticket.isLatest()) return;
+      setVisible(10);
       setResponse(res);
     } catch (err) {
       if (!ticket.isLatest()) return;
@@ -257,8 +270,7 @@ export function SearchPanel({
 
   const executeCompareSearch = async (
     targetQuery: string,
-    targetAsOf: string = asOfDate,
-    withRerank: boolean = includeRerank
+    targetAsOf: string = asOfDate
   ) => {
     const ticket = beginSearch(targetQuery);
     if (!ticket) return;
@@ -270,7 +282,7 @@ export function SearchPanel({
           brand_or_oem: scope.brand_or_oem ?? null,
           as_of_date: targetAsOf || null,
           query_text: targetQuery.trim(),
-          modes: withRerank ? COMPARE_MODES_WITH_RERANK : COMPARE_MODES,
+          modes: COMPARE_MODES,
           limit: 5,
           invite_code: inviteCode,
         },
@@ -424,6 +436,7 @@ export function SearchPanel({
     });
   };
 
+  const groups = response?.narrative_groups ?? response?.hits.map((_, i) => [i]) ?? [];
   return (
     <section className="panel" aria-label="Scoped As-Of Hybrid Search">
       {selectedHit && (
@@ -468,22 +481,6 @@ export function SearchPanel({
           >
             {compareMode ? "Compare Modes: ON" : "Compare Modes"}
           </button>
-
-          {compareMode && (
-            <button
-              type="button"
-              className={`btn btn-sm ${includeRerank ? "btn-temporal" : "btn-secondary"}`}
-              onClick={() => {
-                const next = !includeRerank;
-                setIncludeRerank(next);
-                if (queryText.trim()) void executeCompareSearch(queryText, asOfDate, next);
-              }}
-              aria-pressed={includeRerank}
-              title="Include optional ONNX cross-encoder hybrid_rerank column"
-            >
-              {includeRerank ? "+ Rerank: ON" : "+ Include Rerank"}
-            </button>
-          )}
 
           {!compareMode && (
             <div className="segmented" role="group" aria-label="Retriever Mode">
@@ -575,6 +572,13 @@ export function SearchPanel({
                   : ""}
               </div>
             </div>
+
+            <SearchNotices
+              notes={[
+                ...Object.values(compareResponse.results).flatMap((result) => result.notices),
+                ...compareResponse.filters.scope_notes,
+              ]}
+            />
 
             <div
               className={`compare-grid ${
@@ -725,9 +729,11 @@ export function SearchPanel({
         {/* Single-Mode Search Results */}
         {!compareMode && response && (
           <>
+            <SearchNotices notes={[...response.notices, ...response.filters.scope_notes]} />
             <div className="search-meta-bar">
               <div>
-                Showing <strong className="mono">{response.hits.length}</strong> of{" "}
+                Showing {Math.min(visible, groups.length)} of {groups.length} narratives in the top{" "}
+                <strong className="mono">{response.hits.length}</strong> reports from{" "}
                 <strong className="mono">{response.total_candidates.toLocaleString()}</strong>{" "}
                 candidates · Mode: <strong className="mono">{response.retrieval_mode}</strong>
               </div>
@@ -746,7 +752,9 @@ export function SearchPanel({
               </div>
             ) : (
               <div className="hits-list">
-                {response.hits.map((hit, idx) => {
+                <small>Reports with the same words in order share a card. Numbers and punctuation may differ.</small>
+                {groups.slice(0, visible).map(([idx, ...others]) => {
+                  const hit = response.hits[idx];
                   const currentVote = votes[mode + hit.mdr_report_key];
                   return (
                     <article
@@ -788,6 +796,25 @@ export function SearchPanel({
                         query={executedQuery}
                       />
 
+                      <div>{hit.canonical_oem || "Manufacturer unknown"}</div>
+                      {others.length > 0 && (
+                        <details onClick={event => event.stopPropagation()}>
+                          <summary>{others.length + 1} reports · show other reports</summary>
+                          {others.map(rank => {
+                            const other = response.hits[rank];
+                            return <div key={other.mdr_report_key}>
+                              #{rank + 1} <button type="button" className="report-link"
+                                onClick={() => handleReportClick(other, mode)}>
+                                {other.report_number || other.mdr_report_key}
+                              </button> · {other.date_received} · {other.canonical_oem || "Manufacturer unknown"}
+                            </div>;
+                          })}
+                        </details>
+                      )}
+                      {hit.manufacturer_note && (
+                        <p className="muted-note">{hit.manufacturer_note}</p>
+                      )}
+
                       <div className="hit-footer">
                         <div className="pill-list">
                           {hit.extracted_codes.slice(0, 6).map((code) => (
@@ -828,6 +855,9 @@ export function SearchPanel({
                     </article>
                   );
                 })}
+                {groups.length > visible && <button type="button" onClick={() => setVisible(visible + 10)}>
+                  Show more narratives
+                </button>}
               </div>
             )}
           </>

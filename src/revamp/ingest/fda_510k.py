@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 import zipfile
 from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from datetime import date, datetime
@@ -11,8 +10,9 @@ from pathlib import Path
 import httpx
 
 from revamp.config import Settings
-from revamp.db.protocol import Repository
+from revamp.db.repository import Repository
 from revamp.ingest.entity_resolution import canonicalize_oem_name, normalize_alias_key
+from revamp.ingest.openfda import download_file, open_client
 from revamp.models import Fda510kRecord, OemAliasRecord
 
 FDA_510K_URLS: tuple[str, ...] = (
@@ -137,26 +137,6 @@ def parse_510k_zip(
                 )
 
 
-def _download_file_atomic(
-    url: str,
-    dest: Path,
-    client: httpx.Client,
-    force: bool = False,
-) -> Path:
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    if dest.exists() and dest.stat().st_size > 0 and not force:
-        return dest
-
-    tmp = dest.with_suffix(dest.suffix + ".part")
-    with client.stream("GET", url, follow_redirects=True) as resp:
-        resp.raise_for_status()
-        with tmp.open("wb") as out:
-            for chunk in resp.iter_bytes(chunk_size=65_536):
-                out.write(chunk)
-    os.replace(tmp, dest)
-    return dest
-
-
 def download_510k_archives(
     cache_dir: Path,
     urls: Sequence[str] = FDA_510K_URLS,
@@ -167,16 +147,11 @@ def download_510k_archives(
     """Download and cache the 5 official FDA 510(k) zip archives atomically."""
     cache_dir.mkdir(parents=True, exist_ok=True)
     owns_client = client is None
-    http = client or httpx.Client(
-        timeout=timeout,
-        headers={"User-Agent": "revamp-maude-vigilance/0.1"},
-    )
+    http = client or open_client(timeout)
     paths: list[Path] = []
     try:
         for url in urls:
-            filename = url.rsplit("/", 1)[-1]
-            dest = cache_dir / filename
-            paths.append(_download_file_atomic(url, dest, client=http, force=force))
+            paths.append(download_file(url, cache_dir / url.rsplit("/", 1)[-1], http, force=force))
     finally:
         if owns_client:
             http.close()
@@ -241,9 +216,6 @@ class KNumberSpine:
         )
         self._cache[k_clean] = rec
         return rec
-
-    def as_mapping(self) -> dict[str, Fda510kRecord]:
-        return {k: v for k, v in self._cache.items() if v is not None}
 
 
 def sync_510k(

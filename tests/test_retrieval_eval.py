@@ -1,4 +1,4 @@
-"""Comprehensive offline tests for retrieval, bounded LLM tasks, and G0–G4 evaluation."""
+"""Comprehensive offline tests for retrieval, labels, and G0–G4 evaluation."""
 
 from __future__ import annotations
 
@@ -13,25 +13,25 @@ import pytest
 from typer.testing import CliRunner
 
 from revamp.config import Settings
-from revamp.db.sqlite_store import SQLiteRepository, _build_fts5_query
-from revamp.eval.dataset import build_dual_track_dataset, tag_query_slices
+from revamp.db.lexical import query_terms
+from revamp.db.sqlite_store import SQLiteRepository
+from revamp.eval.ablation import evaluate_g3_retrieval
+from revamp.eval.dataset import build_dual_track_dataset
 from revamp.eval.gates import (
     evaluate_g0_zero_leakage,
     evaluate_g1_dataset_integrity,
     evaluate_g2_oem_resolution,
-    evaluate_g3_retrieval_ablation,
     evaluate_g4_span_grounding,
     run_g0_live_canary,
-    scan_text_for_leakage,
 )
 from revamp.eval.metrics import mrr, ndcg_at_k, paired_bootstrap_ci, recall_at_k
 from revamp.eval.runner import app as eval_cli_app
 from revamp.eval.runner import render_eval_markdown, run_evaluation
-from revamp.llm.cluster_labeler import ClusterLabeler
-from revamp.llm.query_parser import parse_query_to_filters
-from revamp.llm.span_verifier import verify_cluster_quotes, verify_quote_span
+from revamp.ingest.codes import index_codes
+from revamp.ingest.leakage import detect_leakage_tokens
 from revamp.models import (
     BoxH9LinkRecord,
+    EvalReport,
     EvidenceQuote,
     Fda510kRecord,
     MaudeEventRecord,
@@ -44,26 +44,19 @@ from revamp.models import (
 from revamp.retrieval.clusters import build_failure_clusters
 from revamp.retrieval.embeddings import (
     DeterministicHashEmbedder,
+    EmbedderUnavailable,
     FastEmbedService,
     backfill_embeddings,
     get_embedder,
 )
-from revamp.retrieval.hybrid import (
-    HybridRetriever,
-    extract_device_codes,
-    extract_strong_device_codes,
-    rrf_fuse,
-)
+from revamp.retrieval.hybrid import HybridRetriever
 from revamp.retrieval.negation import (
     extract_excluded_terms,
     negation_penalty,
     tag_negations,
 )
-from revamp.retrieval.reranker import (
-    FastEmbedCrossEncoderService,
-    LexicalFallbackReranker,
-    get_reranker,
-)
+from revamp.retrieval.query_parser import parse_query_deterministic
+from revamp.retrieval.quotes import verify_cluster_quotes, verify_quote_span
 
 
 def _sha(text: str) -> str:
@@ -89,7 +82,7 @@ def _make_event(
     quarantined: QuarantinedMaudeMetadata | None = None,
 ) -> MaudeEventRecord:
     codes = (
-        extracted_codes if extracted_codes is not None else extract_device_codes(description)
+        extracted_codes if extracted_codes is not None else index_codes(description)
     )
     return MaudeEventRecord(
         mdr_report_key=key,
@@ -506,75 +499,28 @@ def test_deterministic_hash_embedder_and_backfill_deduplication() -> None:
         repo.close()
 
 
-def test_fastembed_lazy_init_and_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
-    svc = get_embedder(
-        Settings(embedding_model="BAAI/bge-small-en-v1.5", embedding_dim=384),
-        allow_fallback=True,
-    )
+def test_a_model_that_cannot_load_raises_and_is_tried_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    svc = get_embedder(Settings(embedding_model="BAAI/bge-small-en-v1.5"))
     assert isinstance(svc, FastEmbedService)
-    # Must NOT have initialized model on construction (lazy init)
-    assert svc._model is None
-    assert not svc.using_fallback
-
-    import fastembed
+    attempts: list[Any] = []
 
     def _boom(*args: Any, **kwargs: Any) -> Any:
+        attempts.append(kwargs)
         raise OSError("Offline environment: cannot download model")
 
-    monkeypatch.setattr(fastembed, "TextEmbedding", _boom)
-
-    vec = svc.embed_query("Alaris 8100 error 240.4150")
-    assert len(vec) == 384
-    assert svc.using_fallback
-
-    # With allow_fallback=False, error must propagate
-    strict_svc = FastEmbedService(allow_fallback=False)
-    with pytest.raises(RuntimeError, match="Failed to initialize FastEmbed"):
-        strict_svc.embed_query("test")
+    monkeypatch.setattr("fastembed.TextEmbedding", _boom)
+    assert attempts == []
+    for _ in range(2):
+        with pytest.raises(EmbedderUnavailable, match="bge-small"):
+            svc.embed_query("Alaris 8100 error 240.4150")
+    assert len(attempts) == 1
 
 
 # =============================================================================
-# 2. Code Extraction, RRF Fusion, and Hybrid Retrieval Tests
+# 2. Code Extraction, Fusion, and Hybrid Retrieval Tests
 # =============================================================================
-
-
-def test_extract_device_codes_and_rrf_fusion() -> None:
-    text = (
-        "In 2023 CareFusion K182041 Alaris 8100 LVP module had IUI connector fault "
-        "error 240.4150 and 242.4030; part PRT-00490-001 and PCB Z-800WF / IFT cable "
-        "with dim LED and DIMM failure."
-    )
-    codes = extract_device_codes(text)
-    for expected in (
-        "K182041",
-        "240.4150",
-        "242.4030",
-        "PRT-00490-001",
-        "Z-800WF",
-        "Z800WF",
-        "8100",
-        "LVP",
-        "IUI",
-        "PCB",
-        "IFT",
-        "LED",
-        "DIMM",
-    ):
-        assert expected in codes, f"Missing expected code {expected} in {codes}"
-    assert "2023" not in codes  # Calendar years must NOT be misclassified as model codes
-
-    fused = rrf_fuse(
-        {
-            "bm25": [("docA", 10.0), ("docB", 8.0), ("docC", 5.0)],
-            "exact_code": [("docB", 4.0), ("docA", 2.0)],
-            "dense": [("docB", 0.92), ("docC", 0.85)],
-        },
-        k=60,
-        weights={"bm25": 1.0, "exact_code": 1.35, "dense": 1.0},
-    )
-    assert fused[0][0] == "docB"
-    assert fused[1][0] == "docA"
-    assert fused[2][0] == "docC"
 
 
 def test_hybrid_retriever_code_heavy_and_temporal_filtering() -> None:
@@ -660,7 +606,7 @@ def test_hybrid_retriever_code_heavy_and_temporal_filtering() -> None:
         assert "exact_code" in resp.hits[0].channel_scores
         assert "bm25" in resp.hits[0].channel_scores
         assert "dense" in resp.hits[0].channel_scores
-        assert "rrf" in resp.hits[0].channel_scores
+        assert "combined" in resp.hits[0].channel_scores
         assert resp.as_of_watermark_key == 10000
         assert resp.total_candidates == 3
         assert resp.latency_ms >= 0.0
@@ -673,7 +619,7 @@ def test_hybrid_retriever_code_heavy_and_temporal_filtering() -> None:
         assert ift_resp.hits[0].mdr_report_key == "M_IFT_CABLE"
 
         # All other modes work cleanly
-        for mode in ("bm25", "dense", "bm25_dense"):
+        for mode in ("bm25", "dense"):
             m_resp = retriever.search(SearchFilters(query_text="dim LED 8110", limit=5), mode=mode)
             assert m_resp.hits[0].mdr_report_key == "M_8110_DIM"
 
@@ -731,24 +677,30 @@ def test_negation_tagging_exclusions_and_penalty() -> None:
                 _make_bundle(
                     _make_event(
                         "DOC_NEG",
-                        description="Inspection confirmed no free flow and no over-infusion.",
+                        description="No free flow. No over-infusion.",
                     )
                 ),
                 _make_bundle(
                     _make_event(
                         "DOC_AFF",
-                        description="Pump experienced rapid free flow and severe over-infusion.",
+                        description=(
+                            "During transport the pump gave free flow, then over-infusion of "
+                            "heparin, and the nurse clamped the line."
+                        ),
                     )
                 ),
             ]
         )
         backfill_embeddings(repo, embedder)
-        retriever = HybridRetriever(repo, embedder=embedder, use_negation_rerank=True)
+        retriever = HybridRetriever(repo, embedder=embedder)
         resp = retriever.search(SearchFilters(query_text="free flow over-infusion"), mode="hybrid")
         assert len(resp.hits) == 2
         assert resp.hits[0].mdr_report_key == "DOC_AFF"
         assert resp.hits[1].mdr_report_key == "DOC_NEG"
         assert resp.hits[1].channel_scores.get("negation_penalty", 0.0) > 0.0
+        # Without the demotion, the short denial would come first.
+        denial, stated = resp.hits[1].channel_scores, resp.hits[0].channel_scores
+        assert denial["combined"] > stated["combined"]
     finally:
         repo.close()
 
@@ -765,7 +717,7 @@ def test_negation_tagging_exclusions_and_penalty() -> None:
 # =============================================================================
 
 
-def test_span_verifier_and_g4_llm_rejection() -> None:
+def test_span_verifier_rejects_any_change() -> None:
     source = "Alaris 8100 module exhibited IUI connector corrosion and error 240.4150 mid-infusion."
     ok, start, end = verify_quote_span("IUI connector corrosion and error 240.4150", source)
     assert ok is True
@@ -778,7 +730,6 @@ def test_span_verifier_and_g4_llm_rejection() -> None:
     assert (bad_ok, bad_start, bad_end) == (False, 0, 0)
 
     ev = _make_event("MDR1", description=source)
-    events_by_key = {"MDR1": ev}
     valid_q = EvidenceQuote(
         mdr_report_key="MDR1",
         date_received=ev.date_received,
@@ -796,45 +747,9 @@ def test_span_verifier_and_g4_llm_rejection() -> None:
         verified=False,
     )
 
-    all_ok, checked = verify_cluster_quotes([valid_q], events_by_key)
-    assert all_ok is True
-    assert checked[0].verified is True
+    checked = verify_cluster_quotes([valid_q, hallucinated_q], {"MDR1": ev})
+    assert [q.verified for q in checked] == [True, False]
     assert source[checked[0].char_start : checked[0].char_end] == valid_q.quote
-
-    all_bad, checked_bad = verify_cluster_quotes([valid_q, hallucinated_q], events_by_key)
-    assert all_bad is False
-    assert checked_bad[0].verified is True
-    assert checked_bad[1].verified is False
-
-    # ClusterLabeler MUST reject LLM output failing G4 and fall back deterministically
-    def _bad_llm(_sys: str, _usr: str) -> dict[str, Any]:
-        return {
-            "label": "Hallucinated LLM Label",
-            "summary": "Claims something not in source.",
-            "quotes": [{"mdr_report_key": "MDR1", "quote": "Alaris 8100 had corroded IUI pins"}],
-        }
-
-    labeler_bad = ClusterLabeler(llm_fn=_bad_llm)
-    lbl, summ, quotes, by = labeler_bad.label_cluster([ev], ["240.4150"], ["connector", "iui"])
-    assert by == "deterministic"
-    assert lbl != "Hallucinated LLM Label"
-    assert quotes and all(q.verified for q in quotes)
-
-    # ClusterLabeler ACCEPTS LLM output when all quotes verify verbatim
-    def _good_llm(_sys: str, _usr: str) -> dict[str, Any]:
-        return {
-            "label": "IUI Connector Corrosion (240.4150)",
-            "summary": "Reports show IUI connector corrosion triggering error 240.4150.",
-            "quotes": [
-                {"mdr_report_key": "MDR1", "quote": "IUI connector corrosion and error 240.4150"}
-            ],
-        }
-
-    labeler_good = ClusterLabeler(llm_fn=_good_llm)
-    lbl2, _, quotes2, by2 = labeler_good.label_cluster([ev], ["240.4150"], ["connector"])
-    assert by2 == "llm"
-    assert lbl2 == "IUI Connector Corrosion (240.4150)"
-    assert len(quotes2) == 1 and quotes2[0].verified is True
 
 
 def test_build_failure_clusters_separates_distinct_modes() -> None:
@@ -879,21 +794,18 @@ def test_build_failure_clusters_separates_distinct_modes() -> None:
     events_by_key = {e.mdr_report_key: e for e in events}
     for c in clusters:
         assert c.quotes, f"Cluster {c.label} emitted no quotes"
-        all_ok, _ = verify_cluster_quotes(c.quotes, events_by_key)
-        assert all_ok is True
+        assert all(q.verified for q in verify_cluster_quotes(c.quotes, events_by_key))
 
 
 def test_deterministic_query_parser() -> None:
-    parsed = parse_query_to_filters(
-        'Alaris K182041 product code FRN "240.4150" IUI connector as of 2022-06-01 without battery',
-        settings=Settings(llm_provider="none"),
+    parsed = parse_query_deterministic(
+        'Alaris K182041 product code FRN "240.4150" IUI connector as of 2022-06-01 without battery'
     )
     assert parsed.k_number == "K182041"
     assert parsed.product_code == "FRN"
-    assert parsed.brand_or_oem == "CareFusion"
+    assert parsed.brand_or_oem == "BECTON DICKINSON"
     assert parsed.as_of_date == date(2022, 6, 1)
-    assert "240.4150" in parsed.exact_codes
-    assert "IUI" in parsed.exact_codes
+    assert parsed.exact_codes == ["240.4150", "K182041"]
     assert any("battery" in t for t in parsed.exclude_terms)
 
 
@@ -947,10 +859,6 @@ def test_full_g0_to_g4_evaluation_and_persistence(tmp_path: Path) -> None:
         ds = build_dual_track_dataset(repo, min_positives=5, seed=42)
         assert len(ds.track1_cases) == 3
         assert len(ds.track2_cases) == 3
-        assert any("code_queries" in c.slices for c in ds.track2_cases)
-        assert any("negation_queries" in c.slices for c in ds.track2_cases)
-        assert "code_queries" in tag_query_slices("Alaris 8100 error 240.4150")
-        assert "negation_queries" in tag_query_slices("ventilation loss without power outage")
 
         # Individual gate checks
         g0 = evaluate_g0_zero_leakage(repo)
@@ -959,11 +867,8 @@ def test_full_g0_to_g4_evaluation_and_persistence(tmp_path: Path) -> None:
         retriever = HybridRetriever(
             repo,
             embedder=embedder,
-            reranker=LexicalFallbackReranker(),
         )
-        g3, tracks, ablations, rec_mode = evaluate_g3_retrieval_ablation(
-            ds, retriever, n_boot=500, seed=42
-        )
+        g3, comparisons = evaluate_g3_retrieval(ds, retriever, n_boot=500, seed=42)
         g4 = evaluate_g4_span_grounding(repo)
 
         assert g0.passed is True
@@ -973,26 +878,22 @@ def test_full_g0_to_g4_evaluation_and_persistence(tmp_path: Path) -> None:
         assert g2.measured_value == 1.0
         assert g4.passed is True
         assert g4.measured_value == 1.0
-        assert set(ablations.keys()) == {
-            "bm25",
-            "exact_code",
-            "dense",
-            "bm25_dense",
-            "hybrid",
-            "hybrid_rerank",
+        assert g3.details["split"] == "test"
+        counts = {
+            (c.track, c.split): c.cases for c in comparisons if c.pool == "original"
         }
-        assert ablations["hybrid"]["ndcg_at_10"] >= 0.90
-        assert ablations["hybrid_rerank"]["ndcg_at_10"] >= 0.90
-        assert "hybrid_rerank" in g3.details["latency_ms"]
-        assert rec_mode in ablations
-        assert len(tracks) == 12  # 6 modes x 2 tracks
+        assert counts["track2_h9_blinded", "train"] == 1
+        assert counts["track2_h9_blinded", "test"] == 2
+        assert counts["track2_h9_blinded", "all"] == counts["track1_pre_recall", "all"] == 3
+        judged = next(c for c in comparisons if c.split == "test")
+        assert judged.modes["hybrid"]["ndcg_at_10"] >= 0.90
+        assert judged.modes["hybrid"]["ndcg_at_10"] > judged.modes["random"]["ndcg_at_10"]
 
         # Full runner + persistence + Markdown rendering
         report = run_evaluation(
             repo,
             embedder=embedder,
-            reranker=LexicalFallbackReranker(),
-            settings=Settings(database_url=f"sqlite:///{db_file}", llm_provider="none"),
+            settings=Settings(database_url=f"sqlite:///{db_file}"),
             min_positives=5,
             n_boot=500,
             persist=True,
@@ -1003,19 +904,12 @@ def test_full_g0_to_g4_evaluation_and_persistence(tmp_path: Path) -> None:
         assert loaded.run_id == report.run_id
 
         md = render_eval_markdown(report)
-        assert "## Quality Gates (G0–G4)" in md
-        assert "## Retrieval Ablation" in md
-        assert "## Train (<=2022) vs Test (>=2023) Split Metrics" in md
-        assert "## Query Slice Ablation" in md
-        assert "## Track 1 (Pre-Recall) vs Track 2 (Box-H9 Blinded) Summary" in md
-        assert g3.details["g3_eval_split"] == "test"
-        assert g3.details["split_metrics"]["train"]["case_count"] == 1
-        assert g3.details["split_metrics"]["test"]["case_count"] == 2
-        assert "code_queries" in g3.details["query_slice_details"]
+        for heading in ("## Gates", "## Ranking quality", "## Leakage scan (G0)", "Random order"):
+            assert heading in md
     finally:
         repo.close()
 
-    # CLI test (`run` + `check-gates --latest`)
+    # The command prints the report, writes it, and only fails the process when asked to.
     cli = CliRunner()
     out_dir = tmp_path / "eval_out"
     res = cli.invoke(
@@ -1035,18 +929,10 @@ def test_full_g0_to_g4_evaluation_and_persistence(tmp_path: Path) -> None:
     assert (out_dir / "eval_report.json").is_file()
     assert (out_dir / "eval_report.md").is_file()
 
-    res_check = cli.invoke(
-        eval_cli_app,
-        [
-            "check-gates",
-            "--database-url",
-            f"sqlite:///{db_file}",
-            "--latest",
-            "--no-fail-exit",
-        ],
-    )
-    assert res_check.exit_code == 0
-    assert "G0" in res_check.output and "G4" in res_check.output
+    printed = EvalReport.model_validate_json((out_dir / "eval_report.json").read_text())
+    assert printed.passed_all_gates is False
+    strict = ["run", "--database-url", f"sqlite:///{db_file}", "--offline-embedder", "--fail-exit"]
+    assert cli.invoke(eval_cli_app, strict).exit_code == 1
 
 
 def test_g0_detects_indexed_leakage_and_g2_detects_oem_mismatch() -> None:
@@ -1064,7 +950,7 @@ def test_g0_detects_indexed_leakage_and_g2_detects_oem_mismatch() -> None:
             ]
         )
         leaked_text = "Pump returned under Class I recall Z-2718-2020 per 21 CFR 806."
-        assert scan_text_for_leakage(leaked_text)
+        assert detect_leakage_tokens(leaked_text)
         repo.upsert_maude_batch(
             [
                 _make_bundle(
@@ -1103,14 +989,12 @@ def test_bm25_pruning_conditional_exact_code_and_prose_negation_guard() -> None:
         "due to wireless foot switch connection/interruption issues on model 8100 "
         "with error 240.4150."
     )
-    fts_q = _build_fts5_query(long_recall_prose, max_terms=12)
-    for stop in ('"device"', '"may"', '"potential"', '"patient"', '"results"', '"issues"'):
-        assert stop not in fts_q.lower(), f"Stopword {stop} leaked into FTS query: {fts_q}"
-    for kept in ('"255"', '"8100"', '"240.4150"'):
-        assert kept in fts_q, f"Expected code token {kept} in FTS query: {fts_q}"
+    terms = query_terms(long_recall_prose, max_terms=12)
+    assert not {"device", "may", "potential", "patient", "results", "issues"} & set(terms)
+    assert {"255", "8100", "240.4150"} <= set(terms)
 
-    # Fallback on stopword-only short query still emits valid FTS5 query
-    assert _build_fts5_query("device patient issue") != ""
+    # A query made only of stopwords still searches for something.
+    assert query_terms("device patient issue") == ["device", "patient", "issue"]
 
     # 2. Failure-prose negations do not trigger false query exclusions
     assert extract_excluded_terms("The audible alarm may not sound during alarm states") == []
@@ -1121,14 +1005,7 @@ def test_bm25_pruning_conditional_exact_code_and_prose_negation_guard() -> None:
         "Ventilator alarm did not sound and no audio sound was generated.",
     ) == 0.0
 
-    # 3. Strong code extraction excludes substring-noisy LED / Port 1001 while keeping real codes
-    assert "LED" not in extract_strong_device_codes("omni-directional LED visual alarm")
-    assert "1001" not in extract_strong_device_codes("Domain Name Server (DNS) Port 1001")
-    strong = extract_strong_device_codes("Alaris 8100 IUI error 240.4150 K182041 PRT-00490-001")
-    for expected in ("K182041", "240.4150", "PRT-00490-001", "8100", "IUI"):
-        assert expected in strong
-
-    # 4. Conditional exact_code in HybridRetriever: zero weight on pure prose queries
+    # 3. A query without a code never uses the exact-code channel
     repo = SQLiteRepository(":memory:")
     embedder = DeterministicHashEmbedder(dim=384)
     try:
@@ -1159,130 +1036,5 @@ def test_bm25_pruning_conditional_exact_code_and_prose_negation_guard() -> None:
         assert prose_resp.hits
         assert prose_resp.hits[0].mdr_report_key == "P1"
         assert "exact_code" not in prose_resp.hits[0].channel_scores
-
-        # Slice tagging partitions queries into code_queries vs prose_queries
-        assert "prose_queries" in tag_query_slices("Wireless footswitch connection interruption")
-        assert "code_queries" not in tag_query_slices("Wireless footswitch connection interruption")
-        assert "code_queries" in tag_query_slices("Alaris 8100 error 240.4150")
-        assert "prose_queries" not in tag_query_slices("Alaris 8100 error 240.4150")
     finally:
         repo.close()
-
-
-def test_cross_encoder_reranker_lazy_fallback_and_hybrid_rerank_mode(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    svc = get_reranker(allow_fallback=True)
-    assert isinstance(svc, FastEmbedCrossEncoderService)
-    assert svc._model is None
-    assert not svc.using_fallback
-
-    import fastembed.rerank.cross_encoder as ce_mod
-
-    def _boom(*args: Any, **kwargs: Any) -> Any:
-        raise OSError("Offline environment: cannot download reranker")
-
-    monkeypatch.setattr(ce_mod, "TextCrossEncoder", _boom)
-
-    scores = svc.rerank(
-        "Alaris 8100 error 240.4150",
-        [
-            "Alaris 8100 IUI connector error 240.4150 failure.",
-            "X-ray tube fan emitted noise during warmup.",
-        ],
-    )
-    assert len(scores) == 2
-    assert scores[0] > scores[1]
-    assert svc.using_fallback
-
-    strict_svc = FastEmbedCrossEncoderService(allow_fallback=False)
-    with pytest.raises(RuntimeError, match="Failed to initialize FastEmbed TextCrossEncoder"):
-        strict_svc.rerank("query", ["doc"])
-
-    # Verify HybridRetriever mode="hybrid_rerank" applies reranker and respects as_of_date
-    class _StubReranker:
-        model_name = "stub-ce"
-
-        @property
-        def using_fallback(self) -> bool:
-            return False
-
-        def rerank(self, query: str, documents: list[str]) -> list[float]:
-            return [5.0 if "target-signal" in d else -2.0 for d in documents]
-
-    repo = SQLiteRepository(":memory:")
-    embedder = DeterministicHashEmbedder(dim=384)
-    try:
-        repo.init_schema()
-        repo.upsert_watermarks(
-            [
-                WatermarkRecord(
-                    date_received=date(2023, 1, 1),
-                    min_mdr_text_key=9000,
-                    median_min_key=10000,
-                    max_mdr_text_key=11000,
-                    sample_count=50,
-                )
-            ]
-        )
-        repo.upsert_maude_batch(
-            [
-                _make_bundle(
-                    _make_event(
-                        "D_LEX",
-                        dt=date(2022, 6, 1),
-                        text_key=5000,
-                        description="Ventilator battery backup power shutdown ventilator battery.",
-                    )
-                ),
-                _make_bundle(
-                    _make_event(
-                        "D_TARGET",
-                        dt=date(2022, 6, 2),
-                        text_key=5100,
-                        description="Unit lost backup power target-signal during transport.",
-                    )
-                ),
-                _make_bundle(
-                    _make_event(
-                        "D_FUTURE",
-                        dt=date(2023, 4, 1),
-                        text_key=15000,
-                        description="Post-cutoff target-signal battery power shutdown.",
-                    )
-                ),
-            ]
-        )
-        backfill_embeddings(repo, embedder)
-        retriever = HybridRetriever(
-            repo,
-            embedder=embedder,
-            reranker=_StubReranker(),
-            rerank_top_k=10,
-            rerank_ce_weight=2.5,
-        )
-        resp = retriever.search(
-            SearchFilters(
-                query_text="ventilator battery backup power shutdown",
-                as_of_date=date(2023, 1, 1),
-                limit=5,
-            ),
-            mode="hybrid_rerank",
-        )
-        keys = [h.mdr_report_key for h in resp.hits]
-        assert "D_FUTURE" not in keys
-        assert keys[0] == "D_TARGET"
-        assert "cross_encoder" in resp.hits[0].channel_scores
-        assert "rerank_rrf" in resp.hits[0].channel_scores
-        assert resp.retrieval_mode == "hybrid_rerank"
-    finally:
-        repo.close()
-
-
-def test_g0_matches_ingestion_leakage():
-    from revamp.ingest.leakage import detect_leakage_tokens
-
-    for text in ("FSN", "FSCA", "recalled", "field safety notice", "RES 88071", "21 CFR 806"):
-        assert scan_text_for_leakage(text)
-        assert detect_leakage_tokens(text)
-    assert not scan_text_for_leakage("FSN123")

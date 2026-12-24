@@ -15,7 +15,7 @@ export function ClustersPanel({ clusters, onSelectCode }: ClustersPanelProps) {
             <span className="badge mono">{clusters.length}</span>
           </h2>
           <div className="panel-subtitle">
-            Select a code to search reports. Quotes come from the earliest event descriptions.
+            Percentages are shares of the reports grouped here, not failure rates. Select a code to search for it.
           </div>
         </div>
       </div>
@@ -33,9 +33,8 @@ export function ClustersPanel({ clusters, onSelectCode }: ClustersPanelProps) {
                   <h3 className="cluster-title">{cluster.label}</h3>
                   <div className="pill-list">
                     <span className="badge mono">
-                      {cluster.event_count.toLocaleString()} ({cluster.share_pct.toFixed(1)}%)
+                      {cluster.event_count.toLocaleString()} reports ({cluster.share_pct.toFixed(1)}%)
                     </span>
-                    <span className="badge">{cluster.labeled_by}</span>
                   </div>
                 </div>
 
@@ -72,9 +71,9 @@ export function ClustersPanel({ clusters, onSelectCode }: ClustersPanelProps) {
                         Report {q.report_number || q.mdr_report_key} · {q.date_received}
                       </span>
                       {q.verified ? (
-                        <span className="badge badge-verified">verified</span>
+                        <span className="badge badge-verified">exact quote</span>
                       ) : (
-                        <span className="badge">unverified</span>
+                        <span className="badge">not an exact quote</span>
                       )}
                     </footer>
                   </blockquote>

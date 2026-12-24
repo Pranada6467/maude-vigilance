@@ -479,16 +479,6 @@ body {
   margin-bottom: 8px;
 }
 
-.precursor-callout {
-  background: var(--amber-soft);
-  border: 1px solid var(--amber-border);
-  color: var(--amber);
-  font-size: 12px;
-  font-weight: 600;
-  padding: 6px 10px;
-  border-radius: 4px;
-  margin-bottom: 8px;
-}
 
 .recall-text {
   font-size: 13px;
@@ -714,6 +704,18 @@ body {
   font-weight: 500;
 }
 
+.search-notice {
+  background: var(--amber-soft);
+  border: 1px solid var(--amber-border);
+  padding: 9px 14px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+}
+
+.search-notice p {
+  margin: 0;
+}
+
 /* Eval Gates Drawer */
 .drawer-backdrop {
   position: fixed;
@@ -859,22 +861,7 @@ body {
   border-left: 3.5px solid var(--amber);
 }
 
-.precursor-callout {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
 
-.precursor-metric {
-  background: #ffffff;
-  border: 1px solid var(--amber-border);
-  color: var(--amber);
-  padding: 2px 7px;
-  border-radius: 4px;
-  font-size: 11.5px;
-  font-weight: 700;
-}
 
 .recall-actions-row {
   margin-top: 10px;
@@ -1051,99 +1038,6 @@ body {
 }
 
 /* Eval & Telemetry Drawer Upgrades */
-.drawer-section-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 8px;
-}
-
-.telemetry-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-
-.telemetry-kpi {
-  background: var(--surface-subtle);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  padding: 10px 12px;
-}
-
-.telemetry-kpi-label {
-  font-size: 10.5px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--ink-muted);
-}
-
-.telemetry-kpi-val {
-  font-size: 19px;
-  font-weight: 700;
-  color: var(--ink);
-  margin: 2px 0;
-}
-
-.telemetry-kpi-sub {
-  font-size: 11.5px;
-  color: var(--ink-muted);
-}
-
-.vote-up-text {
-  color: var(--teal);
-}
-
-.vote-down-text {
-  color: var(--red);
-}
-
-.gate-badge-strip {
-  margin-top: 10px;
-  padding-top: 9px;
-  border-top: 1px solid var(--border);
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.gate-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 3px 9px;
-  border-radius: 999px;
-  font-size: 11.5px;
-  font-weight: 700;
-  border: 1px solid transparent;
-}
-
-.gate-pill-pass {
-  background: var(--teal-soft);
-  border-color: var(--teal-border);
-  color: var(--teal);
-}
-
-.gate-pill-fail {
-  background: var(--red-soft);
-  border-color: var(--red-border);
-  color: var(--red);
-}
-
-.split-context-bar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 8px;
-}
-
-.num-cell-best {
-  font-weight: 700;
-  color: var(--teal);
-}
-
 /* Device explorer */
 button, input { font: inherit; }
 button, summary { cursor: pointer; }
@@ -1299,7 +1193,7 @@ body:has(.report-dialog[open]) { overflow: hidden; }
 .drawer-panel { height: 100dvh; max-width: 100%; }
 .drawer-body { overflow-wrap: anywhere; overscroll-behavior: contain; }
 .drawer-body > section { min-width: 0; flex-shrink: 0; }
-.drawer-section-head, .gate-card-head { flex-wrap: wrap; }
+.gate-card-head { flex-wrap: wrap; }
 .drawer-panel .badge { white-space: normal; }
 .scroll-table { max-width: 100%; overflow-x: auto; }
 .scroll-table table { overflow-wrap: normal; }

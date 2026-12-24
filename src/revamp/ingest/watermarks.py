@@ -1,4 +1,4 @@
-"""Monotonic `mdr_text_key` sequence watermark calibration for as-of temporal filtering."""
+"""Estimate, for each received date, the highest `mdr_text_key` that was already assigned."""
 
 from __future__ import annotations
 
@@ -13,11 +13,13 @@ from revamp.models import WatermarkRecord
 def calibrate_watermarks(
     date_to_keys: Mapping[date, Sequence[int]],
 ) -> list[WatermarkRecord]:
-    """Calibrate daily `mdr_text_key` watermarks with enforced non-decreasing monotonicity.
+    """Calibrate one `mdr_text_key` limit per received date, never lower than an earlier date's.
 
-    Bulk MAUDE JSON has 0% population on `mdr_text[].date_report`, while `mdr_text_key`
-    is a strictly monotonic FDA sequence counter. Enforcing non-decreasing monotonicity
-    across sorted `date_received` values turns `watermark(T)` into a true monotonic clock.
+    openFDA leaves out the date of each narrative, so a text added to an old report later cannot be
+    recognised by date. FDA numbers texts roughly in the order it receives them, which makes an
+    unusually high key for a received date the only sign. The order is not strict: most days in the
+    bundled sample contain a key below an earlier day's highest. The limit is therefore a filter
+    that hides some reports that were on file, and it can miss a text added shortly after filing.
     """
     records: list[WatermarkRecord] = []
     prev_min = 0

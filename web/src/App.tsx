@@ -349,7 +349,7 @@ export function App() {
   ] as const;
   const cases = (
     <section className="cases" aria-label="Demo scenarios">
-      <h2>Pre-recall case studies</h2>
+      <h2>Three recalled devices</h2>
       {DEMO_SCENARIOS.map((sc) => (
         <button key={sc.id} type="button" aria-label={sc.label}
           className={activeScenarioId === sc.id ? "demo-scenario-btn-active" : ""}
@@ -398,7 +398,7 @@ export function App() {
       <main className="workspace-main">
         {!resolved && <div className="intro">
           <h1>Device explorer</h1>
-          <p>Search FDA adverse event reports and see what was reported before a recall.</p>
+          <p>Search a sample of FDA adverse event reports as they stood on a date you choose.</p>
         </div>}
         <div>
           <form className="lookup" onSubmit={handleResolveSubmit}>
@@ -413,7 +413,7 @@ export function App() {
             <button type="submit" className="btn btn-primary" disabled={resolving}>{resolving ? "Loading…" : "Inspect Device"}</button>
           </form>
           <div className="under-search">
-            <span>Public FDA data only. Don’t enter confidential complaint data.</span>
+            <span>A sample of public FDA reports, gathered mostly around recalled devices. Don’t enter confidential complaint data.</span>
             {topEntities.length > 0 && <details className="pick">
               <summary>Top devices</summary>
               <div>{topEntities.map(item=>
@@ -521,7 +521,7 @@ export function App() {
 
                   <div className="entity-kpi-row">
                     <div className="kpi-box">
-                      <div className="kpi-label">Reports in scope</div>
+                      <div className="kpi-label">Reports in this sample</div>
                       <div className="kpi-value">
                         {resolved.entity.total_mdrs_as_of.toLocaleString()}
                       </div>

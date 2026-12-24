@@ -59,8 +59,8 @@ class EntityResolveResponse(BaseModel):
     as_of_watermark_key: int | None = None
 
 
-class SearchRequest(BaseModel):
-    """Scoped as-of hybrid/ablation search request."""
+class _SearchInput(BaseModel):
+    """What to search for, shared by the single and the side-by-side search."""
 
     k_number: str | None = None
     product_code: ProductCode | None = None
@@ -71,28 +71,29 @@ class SearchRequest(BaseModel):
     exact_codes: list[str] = Field(default_factory=list)
     exclude_terms: list[str] = Field(default_factory=list)
     event_types: list[str] = Field(default_factory=list)
-    mode: Literal["hybrid", "hybrid_rerank", "bm25", "exact_code", "dense"] = "hybrid"
-    limit: int = Field(default=50, ge=1, le=500)
     invite_code: str = ""
 
 
-class SearchCompareRequest(BaseModel):
-    """Side-by-side multi-retriever comparison request on the same query and as-of cutoff."""
+class SearchRequest(_SearchInput):
+    """Scoped as-of search in one mode."""
 
-    k_number: str | None = None
-    product_code: ProductCode | None = None
-    brand_or_oem: str | None = None
-    as_of_date: date | None = None
-    query_text: str = ""
-    raw_query: str = ""
-    exact_codes: list[str] = Field(default_factory=list)
-    exclude_terms: list[str] = Field(default_factory=list)
-    event_types: list[str] = Field(default_factory=list)
-    modes: list[Literal["hybrid", "hybrid_rerank", "dense", "bm25", "exact_code"]] = Field(
+    mode: Literal["hybrid", "bm25", "exact_code", "dense"] = "hybrid"
+    limit: int = Field(default=50, ge=1, le=500)
+
+
+class RankedReports(SearchResponse):
+    """Zero-based positions in hits, grouped in first-appearance order."""
+
+    narrative_groups: list[list[int]]
+
+
+class SearchCompareRequest(_SearchInput):
+    """The same query and as-of cutoff searched in several modes, side by side."""
+
+    modes: list[Literal["hybrid", "dense", "bm25", "exact_code"]] = Field(
         default_factory=lambda: ["hybrid", "dense", "bm25"]
     )
     limit: int = Field(default=5, ge=1, le=50)
-    invite_code: str = ""
 
 
 class SearchCompareResponse(BaseModel):

@@ -1,4 +1,4 @@
-"""Deterministic pure-Python + NumPy failure-mode clustering with G4-verified quotes."""
+"""Deterministic pure-Python + NumPy failure-mode clustering with exact quotes."""
 
 from __future__ import annotations
 
@@ -9,9 +9,9 @@ from collections.abc import Sequence
 
 import numpy as np
 
-from revamp.llm.cluster_labeler import ClusterLabeler
-from revamp.llm.span_verifier import verify_cluster_quotes
 from revamp.models import FailureCluster, MaudeEventRecord
+from revamp.retrieval.labels import GENERIC_PROBLEMS, label_cluster
+from revamp.retrieval.quotes import verify_cluster_quotes
 
 _TOKEN_RE = re.compile(r"[a-z0-9]+(?:[-_.][a-z0-9]+)*")
 
@@ -101,16 +101,6 @@ _CLUSTER_STOPWORDS = frozenset(
     }
 )
 
-_GENERIC_PROBLEMS = frozenset(
-    {
-        "adverse event without identified device or use problem",
-        "no known device problem",
-        "appropriate term/code not available",
-        "insufficient information",
-    }
-)
-
-
 def _tokenize_event(ev: MaudeEventRecord) -> tuple[Counter[str], dict[str, str]]:
     """Build weighted feature counts for a MAUDE event (problems + codes + narrative terms)."""
     counts: Counter[str] = Counter()
@@ -119,7 +109,7 @@ def _tokenize_event(ev: MaudeEventRecord) -> tuple[Counter[str], dict[str, str]]
     # 1. Normalized product problems (strong failure-mode anchor)
     for prob in ev.product_problems:
         norm = " ".join(prob.lower().split())
-        if not norm or norm in _GENERIC_PROBLEMS:
+        if not norm or norm in GENERIC_PROBLEMS:
             continue
         feat = f"prob:{norm}"
         counts[feat] += 3
@@ -349,13 +339,12 @@ def _extract_cluster_top_terms(
 def build_failure_clusters(
     events: Sequence[MaudeEventRecord],
     max_clusters: int = 6,
-    labeler: ClusterLabeler | None = None,
 ) -> list[FailureCluster]:
-    """Cluster clean `as_of` events into distinct failure modes with G4-verified quotes.
+    """Cluster clean `as_of` events into distinct failure modes with exact quotes.
 
     Uses deterministic TF-IDF + spherical k-means with cosine silhouette selection over
     normalized `product_problems`, `extracted_codes`, and `earliest_description`. Every
-    returned `EvidenceQuote` is verified via `verify_cluster_quotes`.
+    returned quote has been rechecked against its report by `verify_cluster_quotes`.
     """
     if not events or max_clusters <= 0:
         return []
@@ -365,7 +354,6 @@ def build_failure_clusters(
     x, vocab, display_map = _build_tfidf_matrix(ordered_events)
     assignments = _select_best_clustering(x, max_clusters=max_clusters)
 
-    active_labeler = labeler or ClusterLabeler()
     total_events = len(ordered_events)
     clusters: list[FailureCluster] = []
 
@@ -390,23 +378,13 @@ def build_failure_clusters(
         top_codes = [c for c, _ in code_counts.most_common(5)]
 
         top_terms = _extract_cluster_top_terms(x, member_mask, vocab, display_map, max_terms=6)
-        (label, summary, quotes, labeled_by), audit = active_labeler.label_cluster_with_audit(
-            member_events, top_codes, top_terms
-        )
-
-        # Defense-in-depth Gate G4 enforcement on every emitted quote
-        events_by_key = {ev.mdr_report_key: ev for ev in member_events}
-        all_valid, verified_quotes = verify_cluster_quotes(quotes, events_by_key)
-        if not all_valid:
-            # Never emit unverified quotes — fall back deterministically
-            audit.first_attempt_accepted = False
-            audit.quotes_rejected += sum(1 for q in verified_quotes if not q.verified)
-            label, summary, quotes, labeled_by = active_labeler._label_deterministic(
-                member_events, top_codes, top_terms
-            )
-            _, verified_quotes = verify_cluster_quotes(quotes, events_by_key)
-
-        strict_quotes = [q for q in verified_quotes if q.verified]
+        others = [
+            ev for ev, is_member in zip(ordered_events, member_mask.tolist(), strict=True)
+            if not is_member
+        ]
+        label, summary, quotes = label_cluster(member_events, top_codes, top_terms, others)
+        # Recheck at the last step, so nothing but an exact quote can be shown.
+        checked = verify_cluster_quotes(quotes, {ev.mdr_report_key: ev for ev in member_events})
         share_pct = round(100.0 * len(member_events) / total_events, 1)
 
         clusters.append(
@@ -417,9 +395,7 @@ def build_failure_clusters(
                 event_count=len(member_events),
                 share_pct=share_pct,
                 top_codes=top_codes,
-                quotes=strict_quotes,
-                labeled_by=labeled_by,
-                label_audit=audit,
+                quotes=[q for q in checked if q.verified],
             )
         )
 

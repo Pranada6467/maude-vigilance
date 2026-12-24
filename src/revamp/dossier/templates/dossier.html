@@ -8,7 +8,7 @@
       size: letter;
       margin: 18mm 14mm 19mm 14mm;
       @top-left {
-        content: "REVAMP · FDA MAUDE HARDWARE VIGILANCE DOSSIER";
+        content: "MAUDE VIGILANCE · DEVICE DOSSIER";
         font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
         font-size: 7pt;
         font-weight: 600;
@@ -357,40 +357,9 @@
       margin-bottom: 6px;
     }
 
-    .lead-callout-bar {
-      display: grid;
-      grid-template-columns: auto 1fr auto;
-      align-items: center;
-      gap: 10px;
-      background: var(--amber-soft);
-      border: 1px solid var(--amber-border);
-      border-radius: 3px;
-      padding: 5px 9px;
-      margin-bottom: 7px;
-    }
 
-    .lead-metric-badge {
-      background: #ffffff;
-      border: 1px solid var(--amber-border);
-      color: var(--amber);
-      border-radius: 3px;
-      padding: 2px 7px;
-      font-size: 8.6pt;
-      font-weight: 700;
-      white-space: nowrap;
-    }
 
-    .lead-callout-detail {
-      font-size: 7.9pt;
-      color: var(--amber);
-      font-weight: 600;
-    }
 
-    .lead-callout-window {
-      font-size: 7.4pt;
-      color: var(--ink-secondary);
-      white-space: nowrap;
-    }
 
     .cluster-card {
       border: 1px solid var(--border);
@@ -456,7 +425,7 @@
 <body>
   <header class="doc-banner">
     <div>
-      <div class="doc-kicker">Revamp · FDA MAUDE Hardware Vigilance Dossier (EU MDR CER / PSUR Appendix)</div>
+      <div class="doc-kicker">MAUDE Vigilance · Device Dossier</div>
       <h1>{{ payload.entity.canonical_oem or payload.entity.query_input }}</h1>
       <div class="doc-subtitle">
         Query Scope: <span class="mono">{{ payload.entity.query_input }}</span>
@@ -475,17 +444,17 @@
         <span class="mono">{{ generated_utc }}</span>
       </div>
       <div class="meta-row">
-        <span class="meta-label">Clean MDRs</span>
+        <span class="meta-label">Reports in sample</span>
         <span class="mono">{{ "{:,}".format(payload.entity.total_mdrs_as_of) }}</span>
       </div>
     </div>
   </header>
 
-  <section class="exec-meta-grid" aria-label="Executive Document Metadata">
+  <section class="exec-meta-grid" aria-label="Document Metadata">
     <div class="exec-meta-cell">
       <div class="exec-meta-label">Document ID</div>
       <div class="exec-meta-value mono">{{ doc_id }}</div>
-      <div class="exec-meta-sub">CER / PSUR Vigilance Appendix</div>
+      <div class="exec-meta-sub">Built from public FDA data</div>
     </div>
     <div class="exec-meta-cell">
       <div class="exec-meta-label">As-Of Cutoff &amp; Watermark Key</div>
@@ -503,18 +472,13 @@
       <div class="exec-meta-sub">{{ payload.entity.provenance | length }} provenance link(s)</div>
     </div>
     <div class="exec-meta-cell">
-      <div class="exec-meta-label">Gate G4 Verbatim Span Attestation</div>
-      <div class="exec-meta-value">
-        <span class="pill {% if g4_passed %}pill-verified{% elif g4_passed is false %}pill-class1{% endif %}">
-          {% if g4_passed is none %}G4 N/A{% elif g4_passed %}G4 PASS · 100% VERBATIM{% else %}G4 PARTIAL{% endif %}
-        </span>
-      </div>
-      <div class="exec-meta-sub">{{ g4_attestation }}</div>
+      <div class="exec-meta-label">Exact-Quote Check</div>
+      <div class="exec-meta-sub">{{ quote_check }}</div>
     </div>
     <div class="exec-meta-cell">
-      <div class="exec-meta-label">Quarantine &amp; Volume</div>
-      <div class="exec-meta-value mono">{{ "{:,}".format(payload.entity.total_mdrs_as_of) }} Clean MDRs</div>
-      <div class="exec-meta-sub">Box H9 &amp; Remedial Action Quarantined</div>
+      <div class="exec-meta-label">Reports In This Sample</div>
+      <div class="exec-meta-value mono">{{ "{:,}".format(payload.entity.total_mdrs_as_of) }}</div>
+      <div class="exec-meta-sub">A recall-selected sample, not an FDA total</div>
     </div>
   </section>
 
@@ -580,7 +544,7 @@
   </section>
 
   <section>
-    <h2>2. Linked FDA Class I / II Recalls &amp; Prior MDRs</h2>
+    <h2>2. Linked FDA Class I / II Recalls</h2>
     {% if payload.linked_recalls %}
       {% for rec in payload.linked_recalls %}
       {% set is_cls1 = ("I" in rec.classification and "II" not in rec.classification) %}
@@ -599,19 +563,6 @@
             Initiated: {{ rec.initiation_date.isoformat() if rec.initiation_date else "—" }}
           </div>
         </div>
-        {% if rec.lead_time_months is not none %}
-        <div class="lead-callout-bar">
-          <div class="lead-metric-badge mono">
-            {{ "%.1f"|format(rec.lead_time_months) }} months of prior reports
-          </div>
-          <div class="lead-callout-detail">
-            {{ "{:,}".format(rec.precursor_count) }} clean pre-recall MDRs surfaced prior to FDA initiation
-          </div>
-          <div class="lead-callout-window mono">
-            {{ rec.first_precursor_date.isoformat() if rec.first_precursor_date else "—" }} &rarr; {{ rec.initiation_date.isoformat() if rec.initiation_date else "—" }}
-          </div>
-        </div>
-        {% endif %}
         <div style="font-size: 8.5pt; margin-bottom: 4px;">
           <strong>Reason for Recall:</strong> {{ rec.reason_for_recall or "Not provided." }}
         </div>
@@ -628,16 +579,15 @@
   </section>
 
   <section>
-    <h2>3. Verified Failure-Mode Clusters</h2>
+    <h2>3. Failure-Mode Clusters</h2>
     {% if payload.clusters %}
+      <p class="empty-note">{{ cluster_note }}</p>
       {% for cl in payload.clusters %}
       <div class="cluster-card">
         <div class="cluster-header">
           <h3>{{ cl.label }}</h3>
           <div class="mono" style="font-size: 8pt; color: var(--ink-secondary);">
-            {{ "{:,}".format(cl.event_count) }} events ({{ "%.1f"|format(cl.share_pct) }}%)
-            &nbsp;·&nbsp;
-            <span class="pill">{{ cl.labeled_by }}</span>
+            {{ "{:,}".format(cl.event_count) }} reports ({{ "%.1f"|format(cl.share_pct) }}%)
           </div>
         </div>
         {% if cl.top_codes %}
@@ -659,9 +609,9 @@
             <span class="mono">{{ q.date_received.isoformat() }}</span>
             &nbsp;·&nbsp;
             {% if q.verified %}
-              <span class="pill pill-verified">VERIFIED SPAN</span>
+              <span class="pill pill-verified">EXACT QUOTE</span>
             {% else %}
-              <span class="pill">UNVERIFIED</span>
+              <span class="pill">NOT AN EXACT QUOTE</span>
             {% endif %}
           </div>
         </div>
@@ -674,7 +624,7 @@
   </section>
 
   <section>
-    <h2>4. Monthly Adverse Event Timeline</h2>
+    <h2>4. Reports In This Sample By Month Received</h2>
     {% if payload.timeline %}
     <div class="chart-box">
       {% set buckets = payload.timeline[-36:] %}
@@ -683,13 +633,13 @@
       {% set chart_h = 110 %}
       {% set bar_step = (chart_w / n_bars) if n_bars > 0 else 20 %}
       {% set bar_w = (bar_step * 0.68) if bar_step > 4 else 2 %}
-      <svg width="100%" viewBox="0 0 680 142" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Monthly MDR Timeline">
+      <svg width="100%" viewBox="0 0 680 142" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Reports in this sample by month received">
         <line x1="10" y1="{{ chart_h + 10 }}" x2="{{ chart_w + 10 }}" y2="{{ chart_h + 10 }}" stroke="#cbd5e1" stroke-width="1" />
         {% for b in buckets %}
           {% set h = ((b.count / max_timeline_count) * chart_h) %}
           {% set x = 10 + (loop.index0 * bar_step) + ((bar_step - bar_w) / 2) %}
           {% set y = 10 + (chart_h - h) %}
-          <rect x="{{ "%.1f"|format(x) }}" y="{{ "%.1f"|format(y) }}" width="{{ "%.1f"|format(bar_w) }}" height="{{ "%.1f"|format(h if h > 1.5 else 1.5) }}" fill="#1d4ed8" rx="1.5" />
+          <rect x="{{ "%.1f"|format(x) }}" y="{{ "%.1f"|format(y) }}" width="{{ "%.1f"|format(bar_w) }}" height="{{ "%.1f"|format(0 if b.count == 0 else (h if h > 1.5 else 1.5)) }}" fill="#1d4ed8" rx="1.5" />
           {% if loop.first or loop.last or (n_bars <= 12) or (loop.index0 % ((n_bars // 6) if n_bars > 6 else 1) == 0) %}
           <text x="{{ "%.1f"|format(x + bar_w / 2) }}" y="{{ chart_h + 24 }}" font-size="7.5" fill="#64748b" text-anchor="middle" font-family="monospace">{{ b.period }}</text>
           {% endif %}
@@ -701,7 +651,7 @@
       <thead>
         <tr>
           <th style="width: 18%;">Period</th>
-          <th class="num" style="width: 16%;">MDR Count</th>
+          <th class="num" style="width: 16%;">Reports In Sample</th>
           <th>Event Type Breakdown</th>
         </tr>
       </thead>
@@ -720,12 +670,12 @@
       </tbody>
     </table>
     {% else %}
-      <div class="empty-note">No monthly timeline events recorded before the as-of cutoff.</div>
+      <div class="empty-note">No reports in this sample before the cutoff.</div>
     {% endif %}
   </section>
 
   <section>
-    <h2>5. {% if payload.search_query %}Scoped Evidence Excerpts (“{{ payload.search_query }}”){% else %}Recent Clean As-Of Evidence Excerpts{% endif %}</h2>
+    <h2>5. {% if payload.search_query %}Scoped Evidence Excerpts (“{{ payload.search_query }}”){% else %}Most Recent Reports Before The Cutoff{% endif %}</h2>
     {% if payload.sample_hits %}
     <table>
       <thead>

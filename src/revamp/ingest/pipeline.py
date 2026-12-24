@@ -2,30 +2,56 @@
 
 Pipeline order:
 ``init_schema -> sync_510k -> sync_recalls -> sync_maude -> calibrate_watermarks ->
-build_entities_and_aliases -> record_ingest_run`` (with optional ``embed_missing_narratives``).
+build_entities_and_aliases -> record_ingest_run`` (with optional ``backfill_embeddings``).
 """
 
 from __future__ import annotations
 
 import uuid
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from datetime import date
 from typing import Any, Literal
 
 import httpx
 
 from revamp.config import Settings
-from revamp.db.protocol import Repository
+from revamp.db.repository import Repository
 from revamp.ingest.entity_resolution import build_device_entities_and_aliases
 from revamp.ingest.fda_510k import load_cached_510k_lookup, sync_510k
-from revamp.ingest.maude import sync_maude
+from revamp.ingest.maude import MAUDE_YEARS, sync_maude_api_slice, sync_maude_bulk
 from revamp.ingest.recalls import sync_recalls
 from revamp.ingest.watermarks import calibrate_watermarks_from_pairs
 from revamp.models import Fda510kRecord, MaudeEventRecord, SearchFilters, WatermarkRecord
+from revamp.retrieval.embeddings import backfill_embeddings, get_embedder
 
 
-def _new_run_id(prefix: str) -> str:
-    return f"{prefix}_{uuid.uuid4().hex[:12]}"
+@contextmanager
+def _recorded_run(repo: Repository, prefix: str, source: str) -> Iterator[dict[str, Any]]:
+    """Record a run in `ingest_runs` as running, then as completed or failed.
+
+    The caller fills the yielded summary. Its `records_read` and `records_written` are also stored
+    as the counts of the run.
+    """
+    repo.init_schema()
+    run_id = f"{prefix}_{uuid.uuid4().hex[:12]}"
+    repo.record_ingest_run(run_id, source=source, status="running")
+    summary: dict[str, Any] = {"run_id": run_id}
+    try:
+        yield summary
+    except Exception as exc:
+        repo.record_ingest_run(
+            run_id, source=source, status="failed", metadata={"error": str(exc)}
+        )
+        raise
+    repo.record_ingest_run(
+        run_id,
+        source=source,
+        status="completed",
+        records_read=summary["records_read"],
+        records_written=summary["records_written"],
+        metadata=summary,
+    )
 
 
 def _fetch_clean_events_for_codes(
@@ -52,7 +78,7 @@ def calibrate_watermarks_from_repo(
     product_codes: Sequence[str] = ("FRN", "CBK", "OWB"),
     extra_pairs: Iterable[tuple[date, int]] = (),
 ) -> list[WatermarkRecord]:
-    """Calibrate and persist monotonic `mdr_text_key` watermarks from stored clean MDRs."""
+    """Calibrate and store the `mdr_text_key` watermarks of the clean reports on file."""
     pairs: list[tuple[date, int]] = list(extra_pairs)
     for ev in _fetch_clean_events_for_codes(repo, product_codes):
         if ev.earliest_text_key is not None and ev.earliest_text_key > 0:
@@ -77,42 +103,6 @@ def build_entities_and_aliases_from_repo(
     return entities_written, aliases_written
 
 
-def embed_missing_narratives(
-    repo: Repository,
-    settings: Settings,
-    batch_size: int = 256,
-    max_texts: int | None = None,
-) -> int:
-    """Compute and upsert deduplicated 384-dim `fastembed` vectors for unembedded narratives."""
-    from fastembed import TextEmbedding
-
-    embedder = TextEmbedding(model_name=settings.embedding_model)
-    total_written = 0
-
-    while True:
-        fetch_limit = batch_size
-        if max_texts is not None:
-            remaining = max_texts - total_written
-            if remaining <= 0:
-                break
-            fetch_limit = min(batch_size, remaining)
-
-        missing = repo.get_missing_embedding_texts(limit=fetch_limit)
-        if not missing:
-            break
-
-        shas = [sha for sha, _ in missing]
-        texts = [txt for _, txt in missing]
-        vectors = [vec.tolist() for vec in embedder.embed(texts)]
-        mapping = dict(zip(shas, vectors, strict=True))
-        total_written += repo.upsert_embeddings(mapping, model_name=settings.embedding_model)
-
-        if len(missing) < fetch_limit:
-            break
-
-    return total_written
-
-
 def run_sync_510k(
     repo: Repository,
     settings: Settings,
@@ -120,11 +110,8 @@ def run_sync_510k(
     force_download: bool = False,
     client: httpx.Client | None = None,
 ) -> tuple[dict[str, Any], dict[str, Fda510kRecord]]:
-    """Run idempotent FDA 510(k) sync with `ingest_runs` telemetry."""
-    repo.init_schema()
-    run_id = _new_run_id("510k")
-    repo.record_ingest_run(run_id, source="fda_510k", status="running")
-    try:
+    """Load the FDA 510(k) clearances."""
+    with _recorded_run(repo, "510k", "fda_510k") as summary:
         stats, lookup = sync_510k(
             repo=repo,
             settings=settings,
@@ -132,23 +119,8 @@ def run_sync_510k(
             force_download=force_download,
             client=client,
         )
-        repo.record_ingest_run(
-            run_id,
-            source="fda_510k",
-            status="completed",
-            records_read=stats["records_read"],
-            records_written=stats["records_written"],
-            metadata=stats,
-        )
-        return {"run_id": run_id, **stats}, lookup
-    except Exception as exc:
-        repo.record_ingest_run(
-            run_id,
-            source="fda_510k",
-            status="failed",
-            metadata={"error": str(exc)},
-        )
-        raise
+        summary.update(stats)
+    return summary, lookup
 
 
 def run_sync_recalls(
@@ -162,11 +134,8 @@ def run_sync_recalls(
     k_lookup: Mapping[str, Fda510kRecord] | None = None,
     client: httpx.Client | None = None,
 ) -> dict[str, Any]:
-    """Run idempotent recall + enforcement sync with `ingest_runs` telemetry."""
-    repo.init_schema()
-    run_id = _new_run_id("recalls")
-    repo.record_ingest_run(run_id, source=f"fda_recalls:{mode}", status="running")
-    try:
+    """Load recalls joined with their enforcement reports."""
+    with _recorded_run(repo, "recalls", f"fda_recalls:{mode}") as summary:
         lookup = k_lookup if k_lookup is not None else load_cached_510k_lookup(settings.data_dir)
         stats, _ = sync_recalls(
             repo=repo,
@@ -179,23 +148,12 @@ def run_sync_recalls(
             k_lookup=lookup,
             client=client,
         )
-        repo.record_ingest_run(
-            run_id,
-            source=f"fda_recalls:{mode}",
-            status="completed",
+        summary.update(
+            mode=mode,
             records_read=stats["raw_recalls_read"] + stats["raw_enforcements_read"],
-            records_written=stats["records_written"],
-            metadata=stats,
+            **stats,
         )
-        return {"run_id": run_id, "mode": mode, **stats}
-    except Exception as exc:
-        repo.record_ingest_run(
-            run_id,
-            source=f"fda_recalls:{mode}",
-            status="failed",
-            metadata={"error": str(exc)},
-        )
-        raise
+    return summary
 
 
 def run_sync_maude(
@@ -203,74 +161,50 @@ def run_sync_maude(
     settings: Settings,
     mode: Literal["api-slice", "bulk"] = "api-slice",
     product_codes: Sequence[str] | None = None,
-    years: Sequence[int] = (2019, 2020, 2021, 2022, 2023, 2024, 2025),
+    years: Sequence[int] = MAUDE_YEARS,
     max_per_slice: int = 200,
     max_total: int = 4000,
     force_download: bool = False,
     k_lookup: Mapping[str, Fda510kRecord] | None = None,
-    calibrate: bool = True,
-    build_entities: bool = True,
     client: httpx.Client | None = None,
 ) -> dict[str, Any]:
-    """Run idempotent MAUDE sync, watermark calibration, and entity/alias resolution."""
-    repo.init_schema()
+    """Load MAUDE reports, then recalibrate the watermarks and rebuild entities and aliases."""
     codes = tuple(product_codes or settings.product_codes)
-    run_id = _new_run_id("maude")
-    repo.record_ingest_run(run_id, source=f"fda_maude:{mode}", status="running")
-    try:
+    with _recorded_run(repo, "maude", f"fda_maude:{mode}") as summary:
         lookup = k_lookup if k_lookup is not None else load_cached_510k_lookup(settings.data_dir)
-        stats, pairs = sync_maude(
-            repo=repo,
-            settings=settings,
-            mode=mode,
-            product_codes=codes,
-            years=years,
-            max_per_slice=max_per_slice,
-            max_total=max_total,
-            force_download=force_download,
-            k_lookup=lookup,
-            client=client,
-        )
-
-        watermarks_written = 0
-        if calibrate:
-            wms = calibrate_watermarks_from_repo(repo, product_codes=codes, extra_pairs=pairs)
-            watermarks_written = len(wms)
-
-        entities_written = 0
-        aliases_written = 0
-        if build_entities:
-            entities_written, aliases_written = build_entities_and_aliases_from_repo(
-                repo,
+        if mode == "bulk":
+            stats, pairs = sync_maude_bulk(
+                repo=repo,
+                settings=settings,
                 product_codes=codes,
+                years=years,
+                force_download=force_download,
                 k_lookup=lookup,
+                client=client,
             )
-
-        summary: dict[str, Any] = {
-            "run_id": run_id,
-            "mode": mode,
+        else:
+            stats, pairs = sync_maude_api_slice(
+                repo=repo,
+                settings=settings,
+                product_codes=codes,
+                min_year=min(years) if years else MAUDE_YEARS[0],
+                max_per_slice=max_per_slice,
+                max_total=max_total,
+                k_lookup=lookup,
+                client=client,
+            )
+        watermarks = calibrate_watermarks_from_repo(repo, product_codes=codes, extra_pairs=pairs)
+        entities_written, aliases_written = build_entities_and_aliases_from_repo(
+            repo, product_codes=codes, k_lookup=lookup
+        )
+        summary.update(
+            mode=mode,
             **stats,
-            "watermarks_written": watermarks_written,
-            "entities_written": entities_written,
-            "aliases_written": aliases_written,
-        }
-        repo.record_ingest_run(
-            run_id,
-            source=f"fda_maude:{mode}",
-            status="completed",
-            records_read=stats["records_read"],
-            records_written=stats["records_written"],
-            metadata=summary,
+            watermarks_written=len(watermarks),
+            entities_written=entities_written,
+            aliases_written=aliases_written,
         )
-        return summary
-    except Exception as exc:
-        repo.record_ingest_run(
-            run_id,
-            source=f"fda_maude:{mode}",
-            status="failed",
-            metadata={"error": str(exc)},
-        )
-        raise
+    return summary
 
 
 def run_full_pipeline(
@@ -278,7 +212,7 @@ def run_full_pipeline(
     settings: Settings,
     mode: Literal["api-slice", "bulk"] = "api-slice",
     product_codes: Sequence[str] | None = None,
-    years: Sequence[int] = (2019, 2020, 2021, 2022, 2023, 2024, 2025),
+    years: Sequence[int] = MAUDE_YEARS,
     skip_510k: bool = False,
     embed: bool = False,
     max_per_code_recalls: int = 300,
@@ -287,39 +221,28 @@ def run_full_pipeline(
     force_download: bool = False,
     client: httpx.Client | None = None,
 ) -> dict[str, Any]:
-    """Execute the full idempotent Revamp ingestion DAG end-to-end."""
-    repo.init_schema()
+    """Run every load in order. Running it again changes nothing that FDA has not changed."""
     codes = tuple(product_codes or settings.product_codes)
-    run_id = _new_run_id("pipeline")
-    repo.record_ingest_run(run_id, source=f"pipeline:{mode}", status="running")
-
-    try:
-        k_lookup: dict[str, Fda510kRecord] = {}
-        result_510k: dict[str, Any] = {"skipped": True}
-        if not skip_510k:
-            result_510k, k_lookup = run_sync_510k(
-                repo=repo,
-                settings=settings,
-                product_codes=None,
-                force_download=force_download,
-                client=client,
-            )
-        else:
+    with _recorded_run(repo, "pipeline", f"pipeline:{mode}") as summary:
+        clearances: dict[str, Any] = {"skipped": True, "records_read": 0, "records_written": 0}
+        if skip_510k:
             k_lookup = load_cached_510k_lookup(settings.data_dir)
-
-        result_recalls = run_sync_recalls(
+        else:
+            clearances, k_lookup = run_sync_510k(
+                repo=repo, settings=settings, force_download=force_download, client=client
+            )
+        recalls = run_sync_recalls(
             repo=repo,
             settings=settings,
             mode=mode,
             product_codes=codes,
-            min_year=min(years) if years else 2019,
+            min_year=min(years) if years else MAUDE_YEARS[0],
             max_per_code=max_per_code_recalls,
             force_download=force_download,
             k_lookup=k_lookup,
             client=client,
         )
-
-        result_maude = run_sync_maude(
+        maude = run_sync_maude(
             repo=repo,
             settings=settings,
             mode=mode,
@@ -329,48 +252,21 @@ def run_full_pipeline(
             max_total=max_total_maude,
             force_download=force_download,
             k_lookup=k_lookup,
-            calibrate=True,
-            build_entities=True,
             client=client,
         )
-
-        embeddings_written = 0
-        if embed:
-            embeddings_written = embed_missing_narratives(repo=repo, settings=settings)
-
-        summary: dict[str, Any] = {
-            "run_id": run_id,
-            "mode": mode,
-            "fda_510k": result_510k,
-            "recalls": result_recalls,
-            "maude": result_maude,
-            "embeddings_written": embeddings_written,
-        }
-        repo.record_ingest_run(
-            run_id,
-            source=f"pipeline:{mode}",
-            status="completed",
-            records_read=(
-                int(result_510k.get("records_read", 0))
-                + int(result_recalls.get("raw_recalls_read", 0))
-                + int(result_maude.get("records_read", 0))
+        steps = (clearances, recalls, maude)
+        summary.update(
+            mode=mode,
+            fda_510k=clearances,
+            recalls=recalls,
+            maude=maude,
+            embeddings_written=(
+                backfill_embeddings(repo, get_embedder(settings)) if embed else 0
             ),
-            records_written=(
-                int(result_510k.get("records_written", 0))
-                + int(result_recalls.get("records_written", 0))
-                + int(result_maude.get("records_written", 0))
-            ),
-            metadata=summary,
+            records_read=sum(step["records_read"] for step in steps),
+            records_written=sum(step["records_written"] for step in steps),
         )
-        return summary
-    except Exception as exc:
-        repo.record_ingest_run(
-            run_id,
-            source=f"pipeline:{mode}",
-            status="failed",
-            metadata={"error": str(exc)},
-        )
-        raise
+    return summary
 
 
 def get_ingest_status(repo: Repository, settings: Settings) -> dict[str, Any]:
@@ -389,7 +285,6 @@ def get_ingest_status(repo: Repository, settings: Settings) -> dict[str, Any]:
 
     return {
         "backend": repo.backend_name(),
-        "database_url": settings.database_url,
         "data_dir": str(settings.data_dir),
         "clean_mdr_events_total": total_mdrs,
         "clean_mdr_events_by_product_code": mdrs_by_code,

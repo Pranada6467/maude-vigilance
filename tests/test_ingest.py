@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import json
 import sqlite3
 import zipfile
@@ -17,13 +18,10 @@ from revamp.db.factory import create_repository
 from revamp.ingest.cli import app as cli_app
 from revamp.ingest.entity_resolution import (
     canonicalize_oem_name,
-    resolve_device_and_oem,
     resolve_oem_for_event,
 )
 from revamp.ingest.fda_510k import parse_510k_pipe_stream, sync_510k
 from revamp.ingest.h9_parser import (
-    extract_clean_code_tokens,
-    extract_codes_with_offsets,
     parse_box_h9,
 )
 from revamp.ingest.leakage import (
@@ -38,12 +36,15 @@ from revamp.ingest.maude import (
     sync_maude_bulk,
     transform_maude_event,
 )
+from revamp.ingest.openfda import get_json, stream_zip_items
 from revamp.ingest.pipeline import (
     build_entities_and_aliases_from_repo,
     calibrate_watermarks_from_repo,
     get_ingest_status,
+    run_full_pipeline,
+    run_sync_recalls,
 )
-from revamp.ingest.recalls import join_recall_and_enforcement, stream_openfda_zip_items
+from revamp.ingest.recalls import join_recall_and_enforcement
 from revamp.ingest.watermarks import calibrate_watermarks
 from revamp.models import Fda510kRecord, MaudeTextRecord, RecallEventRecord, SearchFilters
 
@@ -97,50 +98,6 @@ def test_parse_box_h9_all_three_formats_and_truncation() -> None:
     assert len(cfr_trunc_date) == 1
     assert cfr_trunc_date[0].fei_number == "3003768277"
     assert cfr_trunc_date[0].cr_date is None
-
-
-def test_extract_codes_with_offsets_exact_slices() -> None:
-    text = (
-        "Pump cleared under K182041 displayed error 240.4150 and 242.4030 on LVP IUI "
-        "module with DIMM/DLM/IFT LED fault. Part PRT-00490-001, SKU 15031-000-0028, "
-        "model Z-800WF led to therapy delay. Ref Z-2718-2020 on 2023-12-28."
-    )
-    spans = extract_codes_with_offsets(text)
-
-    # Every span's (start, end) MUST slice the exact original token
-    for span in spans:
-        assert text[span.start : span.end] == span.token
-
-    by_norm = {(s.normalized_token, s.kind) for s in spans}
-    assert ("K182041", "k_number") in by_norm
-    assert ("240.4150", "error_code") in by_norm
-    assert ("242.4030", "error_code") in by_norm
-    assert ("PRT-00490-001", "sku") in by_norm
-    assert ("15031-000-0028", "sku") in by_norm
-    assert ("Z-800WF", "sku") in by_norm
-    assert ("Z800WF", "sku_compact") in by_norm
-    assert ("LVP", "hardware_subsystem") in by_norm
-    assert ("IUI", "hardware_subsystem") in by_norm
-    assert ("DIMM", "hardware_subsystem") in by_norm
-    assert ("DLM", "hardware_subsystem") in by_norm
-    assert ("IFT", "hardware_subsystem") in by_norm
-    assert ("LED", "hardware_subsystem") in by_norm
-    assert ("Z-2718-2020", "z_number") in by_norm
-
-    # Lowercase English verb "led" must NOT be extracted as hardware subsystem LED
-    led_spans = [s for s in spans if s.normalized_token == "LED"]
-    assert len(led_spans) == 1
-    assert led_spans[0].token == "LED"
-
-    # ISO dates must NOT be extracted as SKUs
-    assert not any(s.normalized_token == "2023-12-28" for s in spans)
-
-    # Clean token helper excludes Z-numbers by default for G0 compliance
-    clean_tokens = extract_clean_code_tokens(text)
-    assert "Z-2718-2020" not in clean_tokens
-    assert "Z-800WF" in clean_tokens
-    assert "Z800WF" in clean_tokens
-    assert "240.4150" in clean_tokens
 
 
 # ---------------------------------------------------------------------------
@@ -236,6 +193,24 @@ def test_watermark_calibration_enforces_monotonicity() -> None:
         assert prev.max_mdr_text_key <= curr.max_mdr_text_key
     for w in wms:
         assert w.min_mdr_text_key <= w.median_min_key <= w.max_mdr_text_key
+    # One text added years later must not lift the limit for the day.
+    [only] = calibrate_watermarks({date(2023, 1, 1): [1000, 1010, 9_000_000]})
+    assert only.median_min_key == 1010
+
+
+def test_recall_devices_never_come_from_the_product_code_wide_list() -> None:
+    [recall] = join_recall_and_enforcement(
+        [
+            {
+                "product_res_number": "Z-0001-2023",
+                "product_code": "FRN",
+                "event_date_initiated": "2023-01-01",
+                "openfda": {"k_number": ["K182041", "K201120"]},
+            }
+        ],
+        [],
+    )
+    assert recall.k_numbers == []
 
 
 # ---------------------------------------------------------------------------
@@ -279,17 +254,12 @@ def test_oem_canonicalization_and_k_number_spine() -> None:
     assert res.alias_record is not None
     assert res.alias_record.alias_norm == "st paul"
 
-    # Fallback path when K-number is absent
-    entity, alias = resolve_device_and_oem(
-        pma_pmn_number="",
-        product_code="CBK",
-        raw_manufacturer="RESPIRONICS INC.",
-        k_lookup=k_lookup,
-        brand_name="Trilogy Evo",
-    )
-    assert entity.canonical_oem == "PHILIPS"
-    assert entity.provenance[0]["source"] == "normalized_manufacturer_name"
-    assert alias is not None and alias.canonical_oem == "PHILIPS"
+    # Without a K-number the reported name is all there is
+    res = resolve_oem_for_event("", "RESPIRONICS INC.", k_lookup=k_lookup)
+    assert res.canonical_oem == "PHILIPS"
+    assert res.provenance == "normalized_manufacturer_name"
+    assert res.confidence < 1.0
+    assert res.alias_record is not None and res.alias_record.canonical_oem == "PHILIPS"
 
 
 def test_510k_pipe_stream_latin1_and_unescaped_quotes(tmp_path: Path) -> None:
@@ -557,7 +527,7 @@ def test_maude_quarantine_dedup_bitemporal_and_streaming_pipeline(tmp_path: Path
             )
 
         # Verify ijson streaming helper reads all 3 items
-        assert len(list(stream_openfda_zip_items(bulk_zip))) == 3
+        assert len(list(stream_zip_items(bulk_zip))) == 3
 
         stats, pairs = sync_maude_bulk(
             repo=repo,
@@ -971,3 +941,122 @@ def test_export_top_dossiers_and_seed_ci_eval_db(tmp_path: Path) -> None:
         assert item["markdown_bytes"] > 200
         assert item["html_bytes"] > 500
     assert (out_dir / "index.json").is_file()
+
+
+def test_openfda_key_comes_from_settings_and_never_reaches_an_error(tmp_path, monkeypatch) -> None:
+    monkeypatch.delenv("OPENFDA_API_KEY", raising=False)
+    env_file = tmp_path / ".env"
+    env_file.write_text("OPENFDA_API_KEY=not-a-real-key\n")
+    settings = Settings(_env_file=env_file)
+    assert "not-a-real-key" not in repr(settings)
+
+    seen: list[str | None] = []
+    status = 200
+
+    def _answer(request: httpx.Request) -> httpx.Response:
+        seen.append(request.url.params.get("api_key"))
+        return httpx.Response(status, json={"results": []})
+
+    with httpx.Client(transport=httpx.MockTransport(_answer)) as client:
+        url = "https://api.fda.gov/device/event.json"
+        assert get_json(client, settings, url) == {"results": []}
+        assert get_json(client, Settings(_env_file=None), url) == {"results": []}
+        assert seen == ["not-a-real-key", None]
+        status = 404
+        assert get_json(client, settings, url) is None
+        status = 403
+        with pytest.raises(RuntimeError, match="403.*OPENFDA_API_KEY") as error:
+            get_json(client, settings, url)
+        assert "not-a-real-key" not in str(error.value)
+        # An outage must not look like "no reports".
+        status = 503
+        with pytest.raises(RuntimeError, match="503"):
+            get_json(client, settings, url, max_retries=1)
+
+
+def _fake_fda(request: httpx.Request) -> httpx.Response:
+    """Answer the 510(k), recall, enforcement and event requests of one small full load."""
+    url = str(request.url)
+    if "premarket" in url:
+        packed = io.BytesIO()
+        with zipfile.ZipFile(packed, "w") as archive:
+            archive.writestr(
+                "pmn.txt",
+                "KNUMBER|APPLICANT|PRODUCTCODE|DEVICENAME\n"
+                "K182041|CAREFUSION 303, INC.|FRN|Alaris Pump\n",
+            )
+        return httpx.Response(200, content=packed.getvalue())
+    if "device/recall" in url:
+        rows = [
+            {
+                "product_res_number": "Z-2718-2021",
+                "res_event_number": "88071",
+                "product_code": "FRN",
+                "k_numbers": ["K182041"],
+                "event_date_initiated": "2021-07-15",
+                "recalling_firm": "CareFusion",
+                "reason_for_recall": "Pump stops.",
+            }
+        ]
+        wanted = "product_code:FRN" in request.url.params["search"]
+        return httpx.Response(200, json={"results": rows if wanted else []})
+    if "device/enforcement" in url:
+        return httpx.Response(404, json={})
+    raw = _sample_raw_maude(
+        "501", "20210401", text_key_desc=900, desc="Pump stopped.", h9="Z-2718-2021"
+    )
+    return httpx.Response(200, json={"results": [raw]})
+
+
+def test_full_load_records_every_step_and_can_be_repeated(tmp_path: Path) -> None:
+    settings = Settings(database_url=f"sqlite:///{tmp_path / 'full.db'}", data_dir=tmp_path)
+    repo = create_repository(settings=settings)
+    try:
+        with httpx.Client(transport=httpx.MockTransport(_fake_fda)) as client:
+            first = run_full_pipeline(repo, settings, client=client)
+            again = run_full_pipeline(repo, settings, skip_510k=True, client=client)
+        assert first["fda_510k"]["records_written"] == 5  # the same clearance in five files
+        assert first["recalls"]["records_written"] == 1
+        assert first["maude"]["records_written"] == 1
+        assert first["records_written"] == 7
+        assert again["fda_510k"]["skipped"] and again["records_written"] == 2
+        assert again["maude"]["entities_written"] == 1
+
+        event = repo.fetch_events_by_keys(["501"])["501"]
+        assert event.canonical_oem == "BECTON DICKINSON"  # through the clearance
+        assert repo.get_h9_positives_for_recall("88071", ["Z-2718-2021"]) == {"501"}
+        with sqlite3.connect(tmp_path / "full.db") as conn:
+            runs = conn.execute(
+                "SELECT source, status, COUNT(*) FROM ingest_runs GROUP BY source, status"
+            ).fetchall()
+        assert set(runs) == {
+            ("fda_510k", "completed", 1),
+            ("fda_recalls:api-slice", "completed", 2),
+            ("fda_maude:api-slice", "completed", 2),
+            ("pipeline:api-slice", "completed", 2),
+        }
+    finally:
+        repo.close()
+
+
+def test_a_failed_load_is_recorded_as_failed(tmp_path: Path) -> None:
+    settings = Settings(database_url=f"sqlite:///{tmp_path / 'failed.db'}", data_dir=tmp_path)
+    repo = create_repository(settings=settings)
+    try:
+        refused = httpx.MockTransport(lambda _: httpx.Response(400, json={}))
+        with httpx.Client(transport=refused) as client, pytest.raises(RuntimeError, match="400"):
+            run_sync_recalls(repo, settings, client=client)
+        with sqlite3.connect(tmp_path / "failed.db") as conn:
+            [(status, metadata)] = conn.execute("SELECT status, metadata_json FROM ingest_runs")
+        assert status == "failed" and "400" in metadata
+    finally:
+        repo.close()
+
+
+def test_status_never_prints_the_database_password(tmp_path: Path) -> None:
+    repo = create_repository(f"sqlite:///{tmp_path / 'status.db'}")
+    try:
+        settings = Settings(database_url="postgresql://revamp:hunter2@db/revamp")
+        assert "hunter2" not in json.dumps(get_ingest_status(repo, settings), default=str)
+    finally:
+        repo.close()

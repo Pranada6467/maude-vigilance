@@ -47,7 +47,7 @@ function entityBody(asOf: string, oem = "Smiths Medical") {
 
 function searchBody(asOf: string, mode = "hybrid") {
   return {
-    filters: { as_of_date: asOf },
+    filters: { as_of_date: asOf, scope_notes: ["The explicit date was kept."] },
     total_candidates: 1,
     hits: [
       {
@@ -69,6 +69,7 @@ function searchBody(asOf: string, mode = "hybrid") {
       },
     ],
     retrieval_mode: mode,
+    notices: ["Keywords only."],
     as_of_watermark_key: null,
     latency_ms: 1,
   };
@@ -76,7 +77,7 @@ function searchBody(asOf: string, mode = "hybrid") {
 
 function compareBody(asOf: string) {
   return {
-    filters: { as_of_date: asOf },
+    filters: { as_of_date: asOf, scope_notes: ["The explicit date was kept."] },
     as_of_watermark_key: null,
     modes: ["hybrid"],
     results: { hybrid: searchBody(asOf) },
@@ -261,6 +262,17 @@ describe("search evidence under a changed cutoff", () => {
     expect(screen.queryByText("REPORT-2023-06-01")).toBeNull();
   });
 
+  it("shows why a search ran with less than was asked for", async () => {
+    await openAt("2023-06-01", "&q=alarm");
+    await lastCall(SEARCH).respond(searchBody("2023-06-01"));
+    const notices = () => document.querySelector(".search-notice")?.textContent ?? "";
+    expect(notices()).toBe("Keywords only.The explicit date was kept.");
+
+    fireEvent.click(screen.getByRole("button", { name: "Compare Modes" }));
+    await lastCall(COMPARE).respond(compareBody("2023-06-01"));
+    expect(notices()).toBe("Keywords only.The explicit date was kept.");
+  });
+
   it("discards a late compare from the previous cutoff", async () => {
     await openAt("2023-06-01", "&q=alarm&compare=1");
     const lateCompare = lastCall(COMPARE, "2023-06-01");
@@ -330,7 +342,7 @@ it("replays cluster clicks, attributes votes to results, and resets drafts on de
   fireEvent.click(chip);
   expect(callsTo(SEARCH).map((c) => c.query)).toEqual(["A123", "A123"]);
   await lastCall(SEARCH).respond({
-    ...searchBody(date), filters: { as_of_date: date, query_text: "A123" },
+    ...searchBody(date), filters: { as_of_date: date, query_text: "A123", scope_notes: [] },
   });
   const input = screen.getByPlaceholderText(/Enter a device code/) as HTMLInputElement;
   fireEvent.change(input, { target: { value: "draft" } });

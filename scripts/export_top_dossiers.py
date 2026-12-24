@@ -19,7 +19,7 @@ from typing import Any
 
 from revamp.config import Settings, get_settings
 from revamp.db.factory import create_repository
-from revamp.db.protocol import Repository
+from revamp.db.repository import Repository
 from revamp.dossier.pdf import render_pdf_from_html
 from revamp.dossier.renderer import build_dossier_payload, render_html, render_markdown
 
@@ -116,19 +116,15 @@ def export_top_dossiers(
             k_num = str(ent.get("k_number") or "").strip().upper()
             oem = str(ent.get("canonical_oem") or "").strip()
 
-            entity_query: str | dict[str, Any]
-            if k_num:
-                entity_query = k_num
-                slug = f"{pc}_{_slugify(k_num)}_{_slugify(oem).lower()}"
-            else:
-                entity_query = {"product_code": pc, "brand_or_oem": oem or pc}
-                slug = f"{pc}_{_slugify(oem or pc).lower()}"
-
+            slug = "_".join(
+                [pc, *([_slugify(k_num)] if k_num else []), _slugify(oem or pc).lower()]
+            )
             payload = build_dossier_payload(
                 repo,
-                entity_query=entity_query,
+                k_number=k_num or None,
+                product_code=None if k_num else pc,
+                brand_or_oem=None if k_num else oem or pc,
                 as_of_date=as_of_date,
-                settings=settings,
             )
             md_text = render_markdown(payload)
             html_text = render_html(payload)

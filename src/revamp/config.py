@@ -1,13 +1,12 @@
-"""Runtime configuration for Revamp (MAUDE Vigilance)."""
+"""Runtime configuration for MAUDE Vigilance."""
 
 from __future__ import annotations
 
 import shutil
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _MACOS_CHROME_PATH = Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
@@ -53,13 +52,9 @@ class Settings(BaseSettings):
         default=384,
         description="Dimensionality of stored narrative embeddings.",
     )
-    llm_provider: Literal["none", "openai", "anthropic", "gemini"] = Field(
-        default="none",
-        description="Optional LLM provider for cluster labeling and query expansion.",
-    )
-    llm_model: str = Field(
-        default="",
-        description="Optional LLM model identifier when `llm_provider != 'none'`.",
+    openfda_api_key: SecretStr = Field(
+        default=SecretStr(""),
+        description="Optional openFDA key, which raises the daily request limit.",
     )
     chrome_bin: str = Field(
         default_factory=detect_chrome_binary,

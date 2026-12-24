@@ -8,6 +8,8 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 it("keeps labels optional and resets the reveal and filters on device changes", () => {
   vi.stubGlobal("requestAnimationFrame", () => 1);
   const { container } = render(<Stories />);
+  expect(container.querySelector(".empty-month")?.textContent).toMatch(/^2020-06 to .*no reports in sample/);
+  expect(container.querySelector(".empty-month svg")).toBeNull();
   expect(screen.getByText("Apr 2020")).toBeTruthy();
   fireEvent.click(screen.getByText("Feature labels"));
   expect(container.querySelector("main.simple")).toBeTruthy();
@@ -29,4 +31,23 @@ it("keeps labels optional and resets the reveal and filters on device changes", 
     fireEvent.click(screen.getByText(/What happened next/));
     expect(container.querySelector("#later")?.textContent).toContain(recall);
   }
+});
+
+it("opens reports from the keyboard, with the dots as one tab stop", () => {
+  const { container } = render(<Stories />);
+  const stops = () => [...container.querySelectorAll('#plot [tabindex="0"]')];
+  const matches = [...container.querySelectorAll('#plot circle[fill="#2368c9"]')];
+  const press = (key: string) => fireEvent.keyDown(document.activeElement!, { key });
+  const shown = () => container.querySelector("#report")!.textContent;
+  expect(stops()).toHaveLength(1);
+  (stops()[0] as SVGElement).focus();
+  press("Home");
+  for (const [key, at] of [["ArrowRight", 1], ["ArrowDown", 2], ["ArrowLeft", 1], ["ArrowUp", 0],
+    ["ArrowLeft", 0], ["End", 76], ["ArrowRight", 76]] as const) {
+    press(key);
+    expect(document.activeElement).toBe(matches[at]);
+    expect(stops()).toEqual([matches[at]]);
+    expect(shown()).toContain(matches[at].getAttribute("data-report"));
+  }
+  expect(screen.getByText("Alarm · 77").getAttribute("aria-pressed")).toBe("true");
 });

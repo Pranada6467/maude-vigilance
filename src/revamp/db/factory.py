@@ -7,7 +7,7 @@ from urllib.parse import urlparse
 
 from revamp.config import Settings, get_settings
 from revamp.db.postgres import PostgresRepository
-from revamp.db.protocol import Repository
+from revamp.db.repository import Repository
 from revamp.db.sqlite_store import SQLiteRepository
 
 

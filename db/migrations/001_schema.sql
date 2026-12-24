@@ -137,7 +137,7 @@ CREATE TABLE IF NOT EXISTS maude_events (
     extracted_codes JSONB NOT NULL DEFAULT '[]'::jsonb,
     extracted_codes_text TEXT NOT NULL DEFAULT '',
     leakage_flagged BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Quarantined mutable fields: NEVER indexed, NEVER exposed by asof_maude_events()
+    -- Quarantined mutable fields: never indexed, never read back by revamp.db.repository
     quarantined_removal_correction_number TEXT,
     quarantined_remedial_action JSONB,
     quarantined_date_changed DATE,
@@ -269,87 +269,3 @@ CREATE TABLE IF NOT EXISTS eval_runs (
 );
 
 CREATE INDEX IF NOT EXISTS idx_eval_runs_created_at ON eval_runs (created_at DESC);
-
--- 15. Deterministic watermark lookup & as-of temporal projection function
-CREATE OR REPLACE FUNCTION mdr_text_key_watermark(cutoff_date DATE)
-RETURNS BIGINT
-LANGUAGE SQL
-STABLE
-AS $$
-    SELECT COALESCE(
-        (
-            SELECT median_min_key
-            FROM mdr_text_key_watermarks
-            WHERE date_received >= cutoff_date
-            ORDER BY date_received ASC
-            LIMIT 1
-        ),
-        (
-            SELECT max_mdr_text_key
-            FROM mdr_text_key_watermarks
-            WHERE date_received < cutoff_date
-            ORDER BY date_received DESC
-            LIMIT 1
-        )
-    );
-$$;
-
-CREATE OR REPLACE FUNCTION asof_maude_events(cutoff_date DATE)
-RETURNS TABLE (
-    mdr_report_key TEXT,
-    report_number TEXT,
-    date_received DATE,
-    date_of_event DATE,
-    event_type TEXT,
-    product_code TEXT,
-    pma_pmn_number TEXT,
-    raw_manufacturer TEXT,
-    canonical_oem TEXT,
-    brand_name TEXT,
-    generic_name TEXT,
-    model_number TEXT,
-    catalog_number TEXT,
-    lot_number TEXT,
-    earliest_text_key BIGINT,
-    earliest_description TEXT,
-    earliest_description_sha256 TEXT,
-    extracted_codes JSONB,
-    extracted_codes_text TEXT,
-    content_sha256 TEXT
-)
-LANGUAGE SQL
-STABLE
-AS $$
-    WITH wm AS (
-        SELECT mdr_text_key_watermark(cutoff_date) AS max_key
-    )
-    SELECT
-        e.mdr_report_key,
-        e.report_number,
-        e.date_received,
-        e.date_of_event,
-        e.event_type,
-        e.product_code,
-        e.pma_pmn_number,
-        e.raw_manufacturer,
-        e.canonical_oem,
-        e.brand_name,
-        e.generic_name,
-        e.model_number,
-        e.catalog_number,
-        e.lot_number,
-        e.earliest_text_key,
-        e.earliest_description,
-        e.earliest_description_sha256,
-        e.extracted_codes,
-        e.extracted_codes_text,
-        e.content_sha256
-    FROM maude_events e
-    CROSS JOIN wm
-    WHERE e.leakage_flagged = FALSE
-      AND e.date_received < cutoff_date
-      AND (
-          wm.max_key IS NULL
-          OR (e.earliest_text_key IS NOT NULL AND e.earliest_text_key <= wm.max_key)
-      );
-$$;

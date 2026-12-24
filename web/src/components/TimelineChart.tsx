@@ -78,16 +78,16 @@ export function TimelineChart({ timeline, recalls }: TimelineChartProps) {
   const plotW = svgW - padL - padR;
   const plotH = svgH - padT - padB;
   const step = series.length > 0 ? plotW / series.length : plotW;
-  const barW = Math.max(3, Math.min(34, step * 0.72));
+  const barW = Math.min(34, step * 0.72);
   const labelEvery = Math.max(1, Math.ceil(series.length / 8));
 
   return (
     <section className="panel" aria-label="Failure-Mode Timeline">
       <div className="panel-header">
         <div>
-          <h2 className="panel-title">Adverse event reports</h2>
+          <h2 className="panel-title">Reports in this sample</h2>
           <div className="panel-subtitle">
-            Grouped by the date the FDA received each report
+            By month received. The sample favours recalled devices, so a rise or gap here may not exist in the full FDA data.
           </div>
         </div>
         <div className="segmented" role="group" aria-label="Timeline granularity">
@@ -111,15 +111,15 @@ export function TimelineChart({ timeline, recalls }: TimelineChartProps) {
       <div className="panel-body">
         {series.length === 0 ? (
           <div className="muted-note">
-            No adverse events recorded before the active as-of cutoff date.
+            No reports in this sample before the selected date.
           </div>
         ) : (
           <div className="chart-wrap">
             <svg
               width="100%"
               viewBox={`0 0 ${svgW} ${svgH}`}
-              role="img"
-              aria-label="Adverse event volume bar chart"
+              role="group"
+              aria-label="Reports in this sample by date received"
             >
               {[0, 0.5, 1].map((frac) => {
                 const y = padT + plotH * (1 - frac);
@@ -149,7 +149,7 @@ export function TimelineChart({ timeline, recalls }: TimelineChartProps) {
               })}
 
               {series.map((bucket, idx) => {
-                const h = Math.max(2, (bucket.count / maxCount) * plotH);
+                const h = bucket.count ? Math.max(2, (bucket.count / maxCount) * plotH) : 0;
                 const x = padL + idx * step + (step - barW) / 2;
                 const y = padT + plotH - h;
                 const isActive = activeBucket?.period === bucket.period;
@@ -160,7 +160,8 @@ export function TimelineChart({ timeline, recalls }: TimelineChartProps) {
                     key={bucket.period}
                     tabIndex={0}
                     role="button"
-                    aria-label={`${bucket.period}, ${bucket.count} reports`}
+                    aria-label={`${bucket.period}, ${bucket.count} ${bucket.count === 1 ? "report" : "reports"}`}
+                    aria-pressed={isActive}
                     onClick={() => setHoveredPeriod(bucket.period)}
                     onKeyDown={event => {
                       if (event.key === "Enter" || event.key === " ") {
@@ -192,7 +193,7 @@ export function TimelineChart({ timeline, recalls }: TimelineChartProps) {
                         strokeDasharray="3,2"
                       />
                     )}
-                    {(idx % labelEvery === 0 || idx === series.length - 1) && (
+                    {(series.length - 1 - idx) % labelEvery === 0 && (
                       <text
                         x={x + barW / 2}
                         y={svgH - 10}

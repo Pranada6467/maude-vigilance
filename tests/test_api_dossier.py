@@ -331,7 +331,6 @@ def seeded_env(tmp_path: Path):
     settings = Settings(
         database_url=f"sqlite:///{db_path}",
         data_dir=tmp_path,
-        llm_provider="none",
         chrome_bin=detect_chrome_binary(),
     )
     embedder = DeterministicHashEmbedder(dim=384)
@@ -387,8 +386,6 @@ def test_resolve_entity_as_of_filtering_and_404(seeded_env) -> None:
     assert data_full["entity"]["total_mdrs_as_of"] == 4
     assert len(data_full["linked_recalls"]) == 1
     assert data_full["linked_recalls"][0]["recall_number"] == "Z-0122-2024"
-    assert data_full["linked_recalls"][0]["lead_time_months"] is not None
-    assert data_full["linked_recalls"][0]["lead_time_months"] > 9.0
     assert len(data_full["clusters"]) >= 1
     assert any(q["verified"] for cl in data_full["clusters"] for q in cl["quotes"])
 
@@ -451,44 +448,39 @@ def test_dossier_renderer_markdown_html_and_api_formats(seeded_env) -> None:
 
     payload = build_dossier_payload(
         repo=repo,
-        entity_query="K162877",
+        k_number="K162877",
         as_of_date=date(2024, 7, 1),
         search_query="240.4150 IFT disconnect",
         retriever=retriever,
-        settings=settings,
     )
     empty = payload.model_copy(update={"clusters": []})
-    assert "**Gate G4 Attestation:** N/A" in render_markdown(empty)
-    assert "G4 N/A" in render_html(empty)
-    assert "G4 PASS" not in render_html(empty)
+    assert "**Exact-Quote Check:** No quotes shown" in render_markdown(empty)
+    assert "match the cited report" not in render_html(empty)
     md = render_markdown(payload)
-    assert "# FDA MAUDE Hardware Vigilance & Pre-Recall Dossier" in md
+    assert "# MAUDE Vigilance Device Dossier" in md
     assert "K162877" in md
     assert "Z-0122-2024" in md
     assert "240.4150" in md
-    assert "VERIFIED" in md
+    assert "EXACT QUOTE" in md
+    assert "NOT AN EXACT QUOTE" not in md
     assert "Passive Surveillance Denominator Caveat" in md
 
     html = render_html(payload)
     assert "@page" in html
     assert "counter(page)" in html
     assert "counter(pages)" in html
-    assert "REVAMP-CER-K162877-" in html
+    assert "MAUDE-VIGILANCE-K162877-" in html
     assert "FRN / CBK / OWB" in html
-    assert "Gate G4" in html
-    assert "100% Verbatim Span Verified" in html
+    assert "quotes match the cited report character for character" in html
     assert "Entity Provenance Summary" in html
     assert "mdr_text_key &lt;= #3,900" in html
-    assert "lead-callout-bar" in html
-    assert "months of prior reports" in html
     assert "CareFusion" in html
     assert "Z-0122-2024" in html
     assert "<svg" in html
 
     assert "Document ID:" in md
-    assert "REVAMP-CER-K162877-" in md
+    assert "MAUDE-VIGILANCE-K162877-" in md
     assert "FRN / CBK / OWB" in md
-    assert "Gate G4 Attestation:" in md
     assert "mdr_text_key <= #3,900" in md
 
     # JSON endpoint
@@ -532,11 +524,10 @@ def test_real_headless_chrome_pdf_export(seeded_env) -> None:
     # 1. Direct PDF utility test
     payload = build_dossier_payload(
         repo=repo,
-        entity_query="K162877",
+        k_number="K162877",
         as_of_date=date(2024, 7, 1),
         search_query="240.4150",
         retriever=retriever,
-        settings=settings,
     )
     html = render_html(payload)
     pdf_bytes = render_pdf_from_html(html, chrome_bin=settings.chrome_bin)
@@ -559,6 +550,25 @@ def test_real_headless_chrome_pdf_export(seeded_env) -> None:
     assert "attachment" in resp_pdf.headers["content-disposition"]
     assert resp_pdf.content.startswith(b"%PDF-")
     assert len(resp_pdf.content) > 5_000
+
+
+@pytest.mark.parametrize("same_data", [True, False])
+def test_published_run_is_served_only_for_the_data_it_scored(
+    seeded_env, monkeypatch: pytest.MonkeyPatch, same_data: bool
+) -> None:
+    client, repo, _settings, _retriever = seeded_env
+    published = EvalReport(
+        run_id="eval-published",
+        created_at=datetime.now(UTC),
+        backend="sqlite",
+        git_sha="deadbeef",
+        db_sha256=repo.data_sha256() if same_data else "0" * 64,
+        passed_all_gates=False,
+        gates=[],
+    )
+    monkeypatch.setattr("revamp.api.routes.load_published_report", lambda: published)
+    latest = client.get("/api/eval/latest").json()
+    assert latest.get("run_id") == ("eval-published" if same_data else None)
 
 
 def test_eval_latest_and_usage_telemetry_endpoints(seeded_env) -> None:
@@ -586,7 +596,6 @@ def test_eval_latest_and_usage_telemetry_endpoints(seeded_env) -> None:
                 threshold="== 0",
             )
         ],
-        ablations={"hybrid": {"recall_at_20": 0.85, "ndcg_at_20": 0.72}},
     )
     repo.save_eval_run(report)
 
@@ -675,8 +684,7 @@ def test_search_compare_endpoint_and_temporal_cutoff(seeded_env) -> None:
     body = resp.json()
     assert body["modes"] == ["hybrid", "dense", "bm25"]
     assert body["as_of_watermark_key"] == 2500
-    assert "240.4150" in body["extracted_query_codes"]
-    assert "IFT" in body["extracted_query_codes"]
+    assert body["extracted_query_codes"] == ["240.4150"]
     assert body["total_latency_ms"] >= 0.0
 
     for mode_name in ("hybrid", "dense", "bm25"):
@@ -699,36 +707,6 @@ def test_search_compare_endpoint_and_temporal_cutoff(seeded_env) -> None:
     usage = client.get("/api/usage/summary").json()
     assert usage["by_event_type"].get("search", 0) >= 1
     assert usage["unique_sessions"] >= 1
-
-    # Verify optional hybrid_rerank mode works cleanly on both /api/search and /api/search/compare
-    rerank_single = client.post(
-        "/api/search",
-        json={
-            "k_number": "K162877",
-            "as_of_date": "2024-01-01",
-            "query_text": "240.4150 IFT cable disconnect",
-            "mode": "hybrid_rerank",
-            "limit": 5,
-        },
-    )
-    assert rerank_single.status_code == 200, rerank_single.text
-    assert "MDR-1004" not in [h["mdr_report_key"] for h in rerank_single.json()["hits"]]
-
-    rerank_cmp = client.post(
-        "/api/search/compare",
-        json={
-            "k_number": "K162877",
-            "as_of_date": "2024-01-01",
-            "query_text": "240.4150 IFT cable disconnect",
-            "modes": ["hybrid_rerank", "hybrid", "dense", "bm25"],
-            "limit": 5,
-        },
-    )
-    assert rerank_cmp.status_code == 200, rerank_cmp.text
-    assert rerank_cmp.json()["modes"] == ["hybrid_rerank", "hybrid", "dense", "bm25"]
-    assert "MDR-1004" not in [
-        h["mdr_report_key"] for h in rerank_cmp.json()["results"]["hybrid_rerank"]["hits"]
-    ]
 
 
 def test_spa_mount_does_not_shadow_api_and_dossier_404(seeded_env) -> None:

@@ -1,27 +1,87 @@
-# Revamp — FDA Hardware Failure & Pre-Recall Intelligence
+# MAUDE Vigilance
 
-**Live Demo:** [pranada6467--maude-vigilance-web.us-east.modal.run](https://pranada6467--maude-vigilance-web.us-east.modal.run) *(scales to zero on Modal — first cold load takes a few seconds; full 5,413-report SQLite snapshot + local ONNX embeddings/reranker + Chromium PDF export).*
+**Live Demo:** [pranada6467--maude-vigilance-web.us-east.modal.run](https://pranada6467--maude-vigilance-web.us-east.modal.run) *(scales to zero on Modal — first cold load takes a few seconds; 5,413-report SQLite sample + local ONNX embeddings + Chromium PDF export).*
 
-Search, temporal failure-mode clustering, and EU MDR CER/PSUR vigilance dossier generation over FDA medical device adverse events (MAUDE), Recall/Enforcement records, and 510(k) clearances across three hospital hardware product codes:
+Search FDA medical device reports (MAUDE) as they stood on a date you choose, group them by failure, and export the evidence as a dossier. It covers three kinds of hospital hardware and links reports to 510(k) clearances and recalls:
 
 - `FRN` — Infusion Pumps
 - `CBK` — Facility Ventilators
 - `OWB` — Interventional Fluoroscopic X-Ray Systems
 
-Full architecture, data invariants, and gate definitions live in [SPEC.md](SPEC.md).
+**This is a small sample, and it is skewed.** The database holds 5,413 of the roughly 1.6 million reports FDA received for these devices in 2019–2025, gathered mostly around devices that were later recalled. Counts and charts describe that sample, not FDA totals or failure rates. Nothing here shows that a recall could have been predicted.
 
-## Core Invariants
+The rules, the data and what each gate means are in [SPEC.md](SPEC.md).
 
-1. **1:1 Recall + Enforcement Join:** `device/enforcement.json` has `openfda: {}` on 100% of records, so ingestion joins `device/recall.json` on `product_res_number = recall_number` (fallback `res_event_number = event_id`) to recover `product_code`, device-specific `k_numbers`, `firm_fei_number`, and `root_cause_description`. Product-code-wide `openfda.k_number` lists are never copied onto recalls or MAUDE events.
-2. **Temporal Integrity (`as_of_date`):** Bulk MAUDE JSON omits `mdr_text[].date_report`. Ingestion calibrates a daily monotonic `mdr_text_key` watermark from `date_received`, indexes only the earliest `Description of Event or Problem` (`min(mdr_text_key)` restricted to that `text_type_code`), and quarantines mutable fields (`removal_correction_number` / Box H9, `remedial_action`, `date_changed`) from the search index.
-3. **Deterministic SQL / Retrieval / LLM Boundary:** PostgreSQL/ParadeDB (or the local SQLite FTS5 + NumPy dev mirror) owns all joins, counts, deduplicated `product_problems`, entity resolution (510(k) K-number spine), and date cutoffs. Language models are restricted to two bounded tasks: cluster labeling (100% exact-substring span check, Gate `G4`) and Pydantic v2 query-filter parsing, with deterministic fallbacks when no API key is configured.
-4. **Dual-Track Eval (`G0–G4`):** Uses manufacturer-attested MedWatch Box H9 recall links (Z-numbers, FDA RES IDs, 21 CFR 806 FEI-date C&R codes) stripped from indexed text and queried with FDA's external `reason_for_recall`.
+## How it keeps the evidence honest
 
-On the real 5,413-report FDA slice, **G2 and G3 fail**. Name-only OEM accuracy was 0.8351 (target 0.9800). Track 2 test nDCG@10 improved by 0.0375 (target 0.0500), with a 95% confidence interval of [-0.0019, +0.0899]. G0, G1 and G4 passed in SQLite run `eval-20261223T012600Z-09c666a4`. See the [evaluation results](docs/FOUNDER-BRIEF.md).
+1. **Dates.** A search "as of" a date returns only reports FDA received before that date. Public MAUDE files do not say when each narrative was written, so narrative text is also held back when its key is later than an estimated limit for that date. That limit is an estimate, not proof.
+2. **Later edits.** Three fields that can be filled in after a recall starts (Box H9, remedial action, date changed) are kept out of search, and so is any narrative that mentions a recall.
+3. **Exact quotes.** Every quote in a failure group is an exact, character-for-character piece of the report it cites. That shows the report says it, not that it is true.
+4. **Rules, not a language model.** Groups are labeled and queries are parsed by fixed rules. No text is sent to a language model.
+5. **Manufacturers.** Names come from the 510(k) clearance a report cites. Without a valid clearance number, the filed name is used if it is a known firm, and otherwise the site that filed the report. When the firm that reported and the firm that holds the clearance differ, or either is uncertain, the result says so.
+
+## Evaluation
+
+[Download the re-indexed SQLite snapshot and checksum](https://github.com/Pranada6467/maude-vigilance/releases/tag/v0.2.0-demo-data). In the download folder, run `shasum -a 256 -c revamp.db.gz.sha256` before extracting to a new `data/revamp.db`. Docker verifies the download automatically. For a custom snapshot set both `DEMO_DB_URL` and `DEMO_DB_SHA256`.
+
+These results cover SQLite and are written by `revamp-eval publish`. The app shows the same run, and a test checks that they match.
+
+<!-- published evaluation: generated by `revamp-eval publish`, do not edit -->
+Run `eval-20261224T181842Z-a6a008a0` at commit `47a7806`, on the released re-indexed database (content SHA-256 `dae8f60aa29b…`).
+
+| Gate | Check | Result | Measured | Needed |
+| --- | --- | --- | ---: | --- |
+| `G0` | No known recall phrase is searchable; cutoff canary | **PASS** | 0.0000 | == 0, all indexed texts scanned |
+| `G1` | Evaluation pools are complete and separate | **PASS** | 1.0000 | == 1.0 (searchable prevalence in [0.05, 0.60], >= 1 pool), 0 invalid pools, 0 unembedded events, 0 cross-split shared positives |
+| `G2` | Manufacturer resolved from the filed name alone | **FAIL** | 0.8410 | accuracy >= 0.9408 (98% of the attainable 0.9600, itself >= 0.95), coverage >= 0.95, referential consistency == 1.0 |
+| `G3` | Hybrid search beats the best single channel | **INCONCLUSIVE** | -0.0463 | >= 0.05 with a 95% interval above 0, complete pools |
+| `G4` | Every cluster quote is an exact quote | **PASS** | 1.0000 | == 1.0 (0 inexact quotes) |
+
+Scores are nDCG@10, where 1.0 puts every matching report first. The query is the recall's stated reason, and the matching reports are the ones that cite that recall in Box H9.
+
+- **Track 1** searches only reports on file before the recall began. **Track 2** searches all reports, so it says nothing about finding a problem early.
+- **Test** recalls began in 2023 to 2025, **train** recalls in 2022 or before.
+- **Date-matched** candidates pair each matching report with another from the same search scope received within 90 days of it, so sorting by date alone should gain nothing.
+
+| Track | Candidates | Split | Recalls | Random order | Newest first | Keywords (BM25) | Exact code | Meaning (dense) | Hybrid (default) |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2 | original | test | 7 | 0.251 | 0.827 | 0.592 | 0.000 | 0.641 | 0.595 |
+| 2 | original | train | 9 | 0.168 | 0.547 | 0.483 | 0.000 | 0.532 | 0.483 |
+| 2 | date-matched | test | 3 | 0.680 | 0.700 | 0.693 | 0.000 | 0.664 | 0.664 |
+| 2 | date-matched | train | 5 | 0.507 | 0.356 | 0.760 | 0.000 | 0.726 | 0.731 |
+| 1 | original | test | 7 | 0.116 | 0.644 | 0.331 | 0.000 | 0.361 | 0.240 |
+| 1 | original | train | 4 | 0.337 | 0.574 | 0.434 | 0.000 | 0.410 | 0.437 |
+| 1 | date-matched | test | 3 | 0.705 | 0.709 | 0.812 | 0.000 | 0.745 | 0.762 |
+| 1 | date-matched | train | 3 | 0.511 | 0.474 | 0.469 | 0.000 | 0.556 | 0.547 |
+
+Hybrid minus each alternative, with 95% bootstrap intervals over recalls:
+
+| Track | Candidates | Split | Recalls | Minus random | Minus newest first | Minus best single channel |
+| --- | --- | --- | ---: | --- | --- | --- |
+| 2 | original | test | 7 | +0.344 (+0.138 to +0.561) | -0.232 (-0.494 to +0.065) | -0.046 (-0.253 to +0.099), Meaning (dense) |
+| 2 | original | train | 9 | +0.315 (+0.071 to +0.572) | -0.064 (-0.424 to +0.300) | -0.049 (-0.126 to +0.018), Meaning (dense) |
+| 2 | date-matched | test | 3 | -0.017 (-0.162 to +0.148) | -0.037 (-0.271 to +0.091) | -0.029 (-0.265 to +0.181), Keywords (BM25) |
+| 2 | date-matched | train | 5 | +0.224 (-0.031 to +0.429) | +0.375 (+0.065 to +0.652) | -0.030 (-0.086 to +0.002), Keywords (BM25) |
+| 1 | original | test | 7 | +0.124 (-0.066 to +0.369) | -0.404 (-0.776 to -0.032) | -0.121 (-0.406 to +0.090), Meaning (dense) |
+| 1 | original | train | 4 | +0.100 (-0.026 to +0.304) | -0.137 (-0.748 to +0.345) | +0.003 (-0.150 to +0.124), Keywords (BM25) |
+| 1 | date-matched | test | 3 | +0.056 (-0.158 to +0.180) | +0.053 (-0.266 to +0.356) | -0.050 (-0.261 to +0.181), Keywords (BM25) |
+| 1 | date-matched | train | 3 | +0.036 (-0.212 to +0.247) | +0.073 (-0.249 to +0.306) | -0.009 (-0.081 to +0.055), Meaning (dense) |
+<!-- end of published evaluation -->
+
+### Does search beat sorting by date?
+
+**Yes, on a separate and larger test.** The table above cannot answer this, because reports about one recall arrive together and only three test recalls are left once dates are evened out. So 86 recalls that had never been scored were taken from FDA's public files, and every wrong answer was received within 30 days of a correct one. The rules were fixed first and the test was scored once.
+
+| nDCG@10 | Recalls | Newest first | Search | Search minus newest first |
+| --- | ---: | ---: | ---: | --- |
+| All devices | 86 | 0.185 | 0.577 | +0.393 (+0.320 to +0.463) |
+| Infusion pumps, ventilators, fluoroscopes only | 20 | 0.178 | 0.584 | +0.405 (+0.262 to +0.545) |
+
+Two cautions. On the original candidates of the released database, newest first still scores higher. And the current ranking replaced one that did better on those old recalls but worse on the 86 fresh ones. [docs/BENCHMARK.md](docs/BENCHMARK.md) has the rules, everything that was tried, and the manufacturer test, which missed its target.
 
 ## Quickstart
 
-SQLite is the locally tested path. CI runs ParadeDB integration tests. The `--max-total 1800` quickstart builds a smaller development subset and will produce different metrics.
+SQLite is the locally tested path. CI runs the ParadeDB tests on synthetic data. The `--max-total 1800` quickstart builds a smaller subset, so its results will differ from those above.
 
 ### 1. Local Dev (Zero-Docker SQLite + Local ONNX Embeddings)
 
@@ -32,7 +92,7 @@ cd web && npm install && npm run build && cd ..
 # Ingest 5 official FDA 510(k) files + balanced FRN/CBK/OWB recall & MAUDE slice + local bge-small-en-v1.5 embeddings
 uv run revamp-ingest sync-all --mode api-slice --max-per-code-recalls 100 --max-per-slice 80 --max-total 1800 --embed
 
-# Run G0–G4 evaluation gates and persist EvalReport
+# Run evaluation gates G0–G4 and save the report
 uv run revamp-eval run --output-dir data/eval-reports
 
 # Start FastAPI + built Vite UI on http://127.0.0.1:8000
@@ -54,6 +114,12 @@ uv run revamp-api
 ## Verification & Tests
 
 ```bash
-uv run pytest -v
-uv run ruff check src tests scripts
+uv run pytest -q
+uv run ruff check .
+cd web && npm test && npm run build && cd ..
+
+# Break each data rule in turn and check that a test notices (a few minutes)
+uv run python scripts/mutate.py
 ```
+
+[docs/EVIDENCE.md](docs/EVIDENCE.md) lists every claim with the check behind it.

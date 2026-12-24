@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Seed a deterministic offline SQLite database for CI `revamp-eval check-gates` checks.
+"""Seed a deterministic offline SQLite database for CI `revamp-eval run` checks.
 
 Creates realistic 510(k) clearances, Class I/II recalls across `FRN`, `CBK`, and `OWB`
 (both train `<=2022` and test `>=2023`), monotonic `mdr_text_key` watermarks, clean MAUDE
 events with exact hardware error/SKU codes + Box H9 attribution links, resolved entities,
-and deterministic embeddings so `revamp-eval check-gates --offline-embedder` runs in CI
+and deterministic embeddings so `revamp-eval run --offline-embedder` runs in CI
 without live openFDA network access or checked-in binary databases.
 """
 
@@ -20,7 +20,7 @@ from pathlib import Path
 
 from revamp.config import Settings
 from revamp.db.factory import create_repository
-from revamp.ingest.h9_parser import extract_clean_code_tokens
+from revamp.ingest.codes import index_codes
 from revamp.ingest.pipeline import (
     build_entities_and_aliases_from_repo,
     calibrate_watermarks_from_repo,
@@ -351,7 +351,7 @@ def seed_ci_eval_db(
                 mdr_seq += 1
                 text_key_seq += 50
                 cat_num = str(spec["sku"]) if has_code else ""
-                codes = extract_clean_code_tokens(
+                codes = index_codes(
                     desc,
                     str(spec["model"]),
                     cat_num,
@@ -416,7 +416,7 @@ def seed_ci_eval_db(
                 key = f"CI-MDR-{mdr_seq:05d}"
                 mdr_seq += 1
                 text_key_seq += 50
-                codes = extract_clean_code_tokens(desc, str(spec["model"]), str(spec["k"]))
+                codes = index_codes(desc, str(spec["model"]), str(spec["k"]))
                 ev = MaudeEventRecord(
                     mdr_report_key=key,
                     report_number=f"RPT-{key}",
