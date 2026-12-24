@@ -83,7 +83,7 @@ function compareBody(asOf: string) {
     results: { hybrid: searchBody(asOf) },
     extracted_query_codes: [],
     rank_shifts: {},
-    overlap_summary: { unique_hits: 1, in_all_modes: 1, exact_code_match_counts: {} },
+    overlap_summary: { unique_narratives: 1, in_all_modes: 1, exact_code_match_counts: {} },
     total_latency_ms: 1,
   };
 }

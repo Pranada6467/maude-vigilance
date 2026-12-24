@@ -139,8 +139,8 @@ function RankShiftBadge({
   const hybridRank = ranks.hybrid;
   if (hybridRank === null || hybridRank === undefined) {
     return (
-      <span className="rank-shift rank-shift-new mono" title="Not in Hybrid top 5">
-        Outside Hybrid Top-5
+      <span className="rank-shift rank-shift-new mono" title="Not in Hybrid top 50">
+        Outside Hybrid top 50
       </span>
     );
   }
@@ -467,7 +467,7 @@ export function SearchPanel({
           </h2>
           <div className="panel-subtitle">
             {compareMode
-              ? "Enter a search term to compare the top five reports from each method."
+              ? "Enter a search term to compare the first five different narratives from each method."
               : "Search the first event descriptions available at the selected date."}
           </div>
         </div>
@@ -554,8 +554,8 @@ export function SearchPanel({
                     {compareResponse.overlap_summary.in_all_modes}
                   </strong>{" "}
                   in all {compareResponse.modes.length} modes (
-                  <span className="mono">{compareResponse.overlap_summary.unique_hits}</span>{" "}
-                  unique)
+                  <span className="mono">{compareResponse.overlap_summary.unique_narratives}</span>{" "}
+                  different narratives)
                 </span>
                 {compareResponse.extracted_query_codes.length > 0 ? (
                   <span className="badge badge-code">
@@ -588,6 +588,7 @@ export function SearchPanel({
               {compareResponse.modes.map((modeKey) => {
                 const modeRes = compareResponse.results[modeKey];
                 const hits = modeRes?.hits ?? [];
+                const modeGroups = modeRes?.narrative_groups ?? hits.map((_, i) => [i]);
                 const exactCount =
                   compareResponse.overlap_summary.exact_code_match_counts[modeKey] ?? 0;
 
@@ -599,8 +600,8 @@ export function SearchPanel({
                           {COMPARE_LABELS[modeKey] ?? modeKey}
                         </strong>
                         <div className="muted-note mono" style={{ fontSize: 11 }}>
-                          {hits.length} / {modeRes?.total_candidates.toLocaleString() ?? 0}{" "}
-                          candidates · {(modeRes?.latency_ms ?? 0).toFixed(1)} ms
+                          {modeGroups.length} narratives from{" "}
+                          {modeRes?.total_candidates.toLocaleString() ?? 0} candidates · {(modeRes?.latency_ms ?? 0).toFixed(1)} ms
                         </div>
                       </div>
                       {compareResponse.extracted_query_codes.length > 0 && (
@@ -608,9 +609,9 @@ export function SearchPanel({
                           className={`badge mono ${
                             exactCount > 0 ? "badge-verified" : ""
                           }`}
-                          title="Top-5 hits containing an exact query code"
+                          title="Narratives shown whose report contains an exact query code"
                         >
-                          {exactCount}/{hits.length} exact
+                          {exactCount}/{modeGroups.length} exact
                         </span>
                       )}
                     </div>
@@ -621,8 +622,10 @@ export function SearchPanel({
                       </div>
                     ) : (
                       <div className="compare-hits-stack">
-                        {hits.map((hit, idx) => {
-                          const rank = idx + 1;
+                        {modeGroups.map(([idx, ...others]) => {
+                          const hit = hits[idx];
+                          const rank =
+                            compareResponse.rank_shifts[hit.mdr_report_key]?.[modeKey] ?? idx + 1;
                           const isExact = hitMatchesQueryCodes(
                             hit,
                             compareResponse.extracted_query_codes
@@ -676,6 +679,20 @@ export function SearchPanel({
                                 query={executedQuery}
                                 compact
                               />
+                              {others.length > 0 && (
+                                <details onClick={event => event.stopPropagation()}>
+                                  <summary>{others.length + 1} reports with the same words</summary>
+                                  {others.map(i => (
+                                    <div key={hits[i].mdr_report_key}>
+                                      #{compareResponse.rank_shifts[hits[i].mdr_report_key]?.[modeKey] ?? i + 1}{" "}
+                                      <button type="button" className="report-link"
+                                        onClick={() => handleReportClick(hits[i], modeKey)}>
+                                        {hits[i].report_number || hits[i].mdr_report_key}
+                                      </button> · {hits[i].date_received}
+                                    </div>
+                                  ))}
+                                </details>
+                              )}
 
                               <div className="compare-hit-footer">
                                 <div className="pill-list">

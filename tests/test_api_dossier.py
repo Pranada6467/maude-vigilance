@@ -693,7 +693,7 @@ def test_search_compare_endpoint_and_temporal_cutoff(seeded_env) -> None:
         assert "MDR-1004" not in hit_keys, f"Post-cutoff leak in {mode_name}"
         assert any(k in hit_keys for k in ("MDR-1001", "MDR-1002"))
 
-    assert body["overlap_summary"]["unique_hits"] >= 1
+    assert body["overlap_summary"]["unique_narratives"] >= 1
     assert body["overlap_summary"]["in_all_modes"] >= 1
     assert body["overlap_summary"]["exact_code_match_counts"]["hybrid"] >= 1
     assert body["overlap_summary"]["exact_code_match_counts"]["bm25"] >= 1

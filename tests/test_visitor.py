@@ -1,7 +1,13 @@
 from datetime import date
+from types import SimpleNamespace
 
+from fastapi.testclient import TestClient
+
+from revamp.api.app import create_app
 from revamp.api.routes import narrative_groups
-from revamp.models import MaudeEventRecord
+from revamp.config import Settings
+from revamp.db import create_repository
+from revamp.models import MaudeEventRecord, SearchHit, SearchResponse
 from revamp.retrieval.labels import failure_themes, label_cluster
 
 
@@ -22,6 +28,53 @@ def test_every_report_keeps_its_rank():
     assert narrative_groups(
         ["Alarm failed #345.", "", "Alarm did not fail", "ALARM failed 27", "123", ""]
     ) == [[0, 3], [1], [2], [4], [5]]
+
+
+def _hit(key: str, text: str) -> SearchHit:
+    return SearchHit(
+        mdr_report_key=key,
+        product_code="FRN",
+        date_received=date(2023, 1, 1),
+        earliest_description=text,
+        score=1.0,
+    )
+
+
+def test_compare_shows_different_narratives_with_their_true_ranks(tmp_path) -> None:
+    ranked = {
+        "hybrid": [
+            ("a", "Alarm 1"),
+            ("b", "Alarm 2"),
+            ("c", "Alarm 3"),
+            ("d", "Motor"),
+            ("e", "X"),
+        ],
+        "bm25": [("b", "Alarm 2"), ("d", "Motor"), ("a", "Alarm 1")],
+    }
+
+    def search(filters, mode):
+        hits = [_hit(*pair) for pair in ranked[mode]][: filters.limit]
+        return SearchResponse(filters=filters, total_candidates=5, hits=hits, retrieval_mode=mode)
+
+    settings = Settings(database_url=f"sqlite:///{tmp_path}/t.db", data_dir=tmp_path)
+    repo = create_repository(settings.database_url)
+    repo.init_schema()
+    app = create_app(repo=repo, settings=settings, retriever=SimpleNamespace(search=search))
+    with TestClient(app) as client:
+        body = client.post(
+            "/api/search/compare",
+            json={"query_text": "alarm", "modes": ["hybrid", "bm25"], "limit": 2},
+        ).json()
+    repo.close()
+
+    hybrid = body["results"]["hybrid"]
+    assert [hit["mdr_report_key"] for hit in hybrid["hits"]] == ["a", "b", "c", "d"]
+    assert hybrid["narrative_groups"] == [[0, 1, 2], [3]]
+    assert hybrid["filters"]["limit"] == 2
+    assert body["results"]["bm25"]["narrative_groups"] == [[0, 2], [1]]
+    assert body["rank_shifts"]["d"] == {"hybrid": 4, "bm25": 2}
+    assert body["overlap_summary"]["unique_narratives"] == 2
+    assert body["overlap_summary"]["in_all_modes"] == 2
 
 
 def test_filler_never_names_a_group() -> None:

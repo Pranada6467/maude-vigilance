@@ -168,7 +168,7 @@ export interface SearchCompareRequestPayload {
 }
 
 export interface SearchCompareOverlapSummary {
-  unique_hits: number;
+  unique_narratives: number;
   in_all_modes: number;
   exact_code_match_counts: Record<string, number>;
 }

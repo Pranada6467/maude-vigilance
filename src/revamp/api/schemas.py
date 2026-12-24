@@ -93,6 +93,7 @@ class SearchCompareRequest(_SearchInput):
     modes: list[Literal["hybrid", "dense", "bm25", "exact_code"]] = Field(
         default_factory=lambda: ["hybrid", "dense", "bm25"]
     )
+    # Different narratives to return for each mode
     limit: int = Field(default=5, ge=1, le=50)
 
 
@@ -102,7 +103,7 @@ class SearchCompareResponse(BaseModel):
     filters: SearchFilters
     as_of_watermark_key: int | None = None
     modes: list[str] = Field(default_factory=list)
-    results: dict[str, SearchResponse] = Field(default_factory=dict)
+    results: dict[str, RankedReports] = Field(default_factory=dict)
     extracted_query_codes: list[str] = Field(default_factory=list)
     rank_shifts: dict[str, dict[str, int | None]] = Field(default_factory=dict)
     overlap_summary: dict[str, Any] = Field(default_factory=dict)

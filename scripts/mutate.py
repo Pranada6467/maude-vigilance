@@ -88,6 +88,18 @@ MUTANTS = [
     Mutant("copies: lose repeats", ROUTES, ".append(index)", ".clear()"),
     Mutant("copies: merge missing text", ROUTES, "words or index", "words"),
     Mutant(
+        "copies: comparison stops at the page",
+        ROUTES,
+        "max(filters.limit, COMPARE_DEPTH)",
+        "filters.limit",
+    ),
+    Mutant(
+        "copies: comparison renumbers ranks",
+        ROUTES,
+        "rank for rank, hit in enumerate(mode_resp.hits, start=1)",
+        "rank for rank, hit in enumerate(mode_resp.hits, start=0)",
+    ),
+    Mutant(
         "names: a rare theme names a group",
         LABELS,
         "THEME_MIN_SHARE = 0.3",

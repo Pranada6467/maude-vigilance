@@ -47,6 +47,8 @@ from revamp.retrieval.query_parser import parse_query_deterministic
 
 router = APIRouter(prefix="/api", tags=["revamp"])
 
+# Reports each mode ranks before copies of a narrative are folded together
+COMPARE_DEPTH = 50
 _SAFE_SLUG_RE = re.compile(r"[^A-Za-z0-9._-]+")
 
 
@@ -251,6 +253,19 @@ def narrative_groups(descriptions: list[str]) -> list[list[int]]:
     return list(groups.values())
 
 
+def _first_narratives(response: SearchResponse, count: int) -> RankedReports:
+    """Keep the reports behind the first `count` different narratives, in rank order."""
+    groups = narrative_groups([hit.earliest_description for hit in response.hits])[:count]
+    kept = sorted(index for group in groups for index in group)
+    position = {index: place for place, index in enumerate(kept)}
+    return RankedReports(
+        **response.model_dump(exclude={"filters", "hits"}),
+        filters=response.filters.model_copy(update={"limit": count}),
+        hits=[response.hits[index] for index in kept],
+        narrative_groups=[[position[index] for index in group] for group in groups],
+    )
+
+
 @router.post("/search", response_model=RankedReports)
 def search_events(request: Request, payload: SearchRequest) -> RankedReports:
     """Run scoped as-of hybrid or single-channel ablation search over clean MAUDE reports."""
@@ -275,11 +290,17 @@ def compare_search_modes(request: Request, payload: SearchCompareRequest) -> Sea
     ordered_modes = list(dict.fromkeys(payload.modes or ["hybrid", "dense", "bm25"]))
 
     started = perf_counter()
-    results: dict[str, SearchResponse] = {}
+    # Search deeper than the page, so copies of one narrative do not use up its places.
+    deep_filters = filters.model_copy(update={"limit": max(filters.limit, COMPARE_DEPTH)})
+    results: dict[str, RankedReports] = {}
+    rank_maps: dict[str, dict[str, int]] = {}
     watermark_key: int | None = None
     for mode_name in ordered_modes:
-        mode_resp = retriever.search(filters, mode=mode_name)
-        results[mode_name] = mode_resp
+        mode_resp = retriever.search(deep_filters, mode=mode_name)
+        rank_maps[mode_name] = {
+            hit.mdr_report_key: rank for rank, hit in enumerate(mode_resp.hits, start=1)
+        }
+        results[mode_name] = _first_narratives(mode_resp, filters.limit)
         if watermark_key is None and mode_resp.as_of_watermark_key is not None:
             watermark_key = mode_resp.as_of_watermark_key
 
@@ -288,19 +309,22 @@ def compare_search_modes(request: Request, payload: SearchCompareRequest) -> Sea
     typed_codes = query_codes(payload.raw_query.strip() or filters.query_text)
     codes = list(dict.fromkeys([*(c.strip().upper() for c in filters.exact_codes), *typed_codes]))
 
-    # 1-based rank of each report in every mode, or None where that mode did not return it
-    rank_maps = {
-        mode_name: {hit.mdr_report_key: rank for rank, hit in enumerate(result.hits, start=1)}
-        for mode_name, result in results.items()
-    }
-    all_keys = list(dict.fromkeys(key for ranks in rank_maps.values() for key in ranks))
+    # 1-based rank of each shown report in every mode, or None where that mode did not return it
+    shown = [(mode_name, hit) for mode_name, result in results.items() for hit in result.hits]
+    all_keys = list(dict.fromkeys(hit.mdr_report_key for _, hit in shown))
     rank_shifts = {
         key: {mode_name: ranks.get(key) for mode_name, ranks in rank_maps.items()}
         for key in all_keys
     }
-    in_all_modes = sum(None not in ranks.values() for ranks in rank_shifts.values())
+    narratives = narrative_groups([hit.earliest_description for _, hit in shown])
+    in_all_modes = sum(
+        len({shown[i][0] for i in group}) == len(ordered_modes) for group in narratives
+    )
     exact_code_match_counts: dict[str, int] = {
-        mode_name: sum(1 for hit in results[mode_name].hits if matched_codes(hit, codes))
+        mode_name: sum(
+            bool(matched_codes(results[mode_name].hits[group[0]], codes))
+            for group in results[mode_name].narrative_groups
+        )
         for mode_name in ordered_modes
     }
 
@@ -320,7 +344,7 @@ def compare_search_modes(request: Request, payload: SearchCompareRequest) -> Sea
         extracted_query_codes=codes,
         rank_shifts=rank_shifts,
         overlap_summary={
-            "unique_hits": len(all_keys),
+            "unique_narratives": len(narratives),
             "in_all_modes": in_all_modes,
             "exact_code_match_counts": exact_code_match_counts,
         },
