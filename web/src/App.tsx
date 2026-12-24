@@ -149,7 +149,9 @@ export function App() {
             scope,
             asOfDate: effectiveCutoff,
             jumpContext: null,
-            followUp: paramQuery ? { query: paramQuery } : undefined,
+            followUp: paramQuery
+              ? { query: paramQuery, openCompare: params.get("compare") === "1" }
+              : undefined,
           },
           paramDevice,
           { preserveSearch: Boolean(paramQuery) }

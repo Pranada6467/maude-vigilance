@@ -18,6 +18,9 @@ GENERIC_WORDS = frozenset({
     "software", "syringe", "system", "systems", "the", "unit", "unknown", "used", "ventilation",
     "ventilator", "ventilators", "with",
 })
+# Tubing sets fit a pump but are not one: a recall of "Plum Microbore Infusion Sets" is no recall of
+# the Plum 360.
+_ACCESSORY_WORDS = frozenset({"microbore", "set", "sets"})
 _MODEL_LIST_RE = re.compile(r"([A-Za-z]{4,})[ -](\w*\d\w*)((?:/\w*\d\w*)+)")
 
 
@@ -127,7 +130,7 @@ def _device_named(name: list[str], text: list[str], maker: list[str], typed: boo
         ):
             return f"{family} {model}"
         after = {word for before, word in in_text if before == family}
-        if family not in maker and after and after <= GENERIC_WORDS:
+        if family not in maker and after and after <= GENERIC_WORDS - _ACCESSORY_WORDS:
             return family
     return ""
 

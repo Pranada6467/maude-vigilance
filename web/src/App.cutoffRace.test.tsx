@@ -273,6 +273,12 @@ describe("search evidence under a changed cutoff", () => {
     expect(notices()).toBe("Keywords only.The explicit date was kept.");
   });
 
+  it("keeps a comparison link in the address after it loads", async () => {
+    await openAt("2023-06-01", "&q=alarm&compare=1");
+    expect(new URLSearchParams(window.location.search).get("compare")).toBe("1");
+    expect(callsTo(COMPARE)).toHaveLength(1);
+  });
+
   it("discards a late compare from the previous cutoff", async () => {
     await openAt("2023-06-01", "&q=alarm&compare=1");
     const lateCompare = lastCall(COMPARE, "2023-06-01");

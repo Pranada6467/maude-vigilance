@@ -292,6 +292,30 @@ MUTANTS = [
         "if not event.invite_code.strip():",
         "if False:",
     ),
+    Mutant(
+        "scope: a product of one word is its maker",
+        STORE,
+        '                    and maker.replace("ae", "a").startswith(short.replace("ae", "a"))\n',
+        '',
+    ),
+    Mutant(
+        "scope: one word of a product name is its maker",
+        STORE,
+        'if len(words) == 1 and len(words[0]) > 4',
+        'if len(words[0]) > 4',
+    ),
+    Mutant(
+        "recalls: the clearance's own name is ignored",
+        STORE,
+        'unique([k_number, *(row["k"] for row in rows)])',
+        'unique([k_number])',
+    ),
+    Mutant(
+        "recalls: tubing sets count as the pump",
+        SHARED,
+        ' - _ACCESSORY_WORDS',
+        '',
+    ),
     # --- Date cutoff and watermark ---
     Mutant(
         "cutoff: < to <=",

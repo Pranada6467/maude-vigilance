@@ -135,7 +135,7 @@ The last row is mostly ages, dates, ranges and quantities, so being harder to fi
 | | Caught |
 | --- | --- |
 | Audit's 23 breaks, before | 16 |
-| All 176 breaks now | 176 |
+| All 180 breaks now | 180 |
 
 The audit's breaks are all covered. Two were in precursor code that has been deleted. Several separate cutoff breaks are now one, because the rule is written once. Two breaks turned out to change nothing, so the redundant code behind them was deleted instead: a recall phrase already covered by `recall`, and a second merge of excluded words. The PostgreSQL connection code is not covered by this script, because it needs a server.
 
@@ -197,8 +197,9 @@ that names a clearance its reports carry. A recall is now linked if it names one
 clearances, if the visitor searched its manufacturer or product code, or, when it lists no
 clearance, if it names the device and has the same manufacturer. Each one says which. A family and
 model are enough, so "PLUM 360 INFUSER COMPATIBLE WITH ..." matches "Plum 360". All 25 recalls
-without a clearance up to 2025 were tried against every brand and cleared device in the database: 13
-were linked to at least one, and each of those was read and names it
+without a clearance up to 2025 were tried against every brand and cleared device in the database:
+nine were linked to at least one, and each of those was read and names it. Recalls of tubing sets
+for a pump are left out of that pump's page
 (`test_a_recall_without_a_clearance_must_name_the_family`).
 
 A manufacturer's reports now include those it filed on a device another firm cleared, such as the

@@ -270,6 +270,7 @@ def test_a_recall_is_linked_only_if_it_concerns_the_device(store) -> None:
         ("HOSPIRA PLUM A+ PUMP, MODEL 1", "Plum Infusion Systems: Plum A+", "plum a"),
         ("PLUM DUO", "Plum Infusion Systems: Plum 360", ""),
         ("MEDFUSION 4000 PUMP", "Medfusion PLUNGER PLATE, used on infusion pump", "medfusion"),
+        ("PLUM SOLO PUMP", "Infusion Pump, Plum Microbore Infusion Sets", ""),
         ("EVITA V300", "Critical Care Ventilator: Evita V600", ""),
         ("CRITICAL CARE VENTILATOR", "Critical Care Ventilator: Evita V600", ""),
         ("ACME-T1", "Acme-T1 board", "acme t1"),
@@ -286,8 +287,34 @@ def test_an_accented_name_finds_its_manufacturer(store) -> None:
     unit.event.raw_manufacturer = "DRÄGERWERK AG & CO. KGAA"
     unit.event.canonical_oem = "DRAEGERWERK"
     store.upsert_maude_batch([unit])
-    for name in ("DRÄGERWERK AG & CO. KGAA", "Drägerwerk"):
-        assert _load(store, brand_or_oem=name).entity.canonical_oem == "DRAEGERWERK"
+    for name in ("DRÄGERWERK AG & CO. KGAA", "Dräger", "Draeger", "Drager", "Dräger Medical"):
+        assert store.name_scope(name)[:2] == ("DRAEGERWERK", True)
+    # A product name is never its whole manufacturer, whatever symbols it has.
+    for name in ("Dräger Evita V300", "Philips Trilogy 100", "Respironics", "Medical"):
+        assert store.name_scope(name) == (name, False, [])
+
+
+def test_a_trademark_sign_is_optional(store) -> None:
+    store.upsert_maude_batch([_device("8", "", "CBK", "ALARIS® PUMP")])
+    assert store.name_scope("ALARIS® PUMP") == ("ALARIS® PUMP", False, [])
+    assert store.name_scope("Trilogy 100™") == ("Trilogy 100", False, [])
+    assert store.name_scope("Philips®") == ("PHILIPS", True, [])
+
+
+def test_punctuation_does_not_change_the_manufacturer(store) -> None:
+    unit = _device("8", "", "FRN", "INFUSOMAT")
+    unit.event.canonical_oem = "B BRAUN"
+    store.upsert_maude_batch([unit])
+    for name in ("B. Braun", "B.Braun", "b braun"):
+        assert store.name_scope(name)[:2] == ("B BRAUN", True)
+
+
+def test_a_misspelled_brand_uses_the_name_on_its_clearance(store) -> None:
+    unit = _device("8", "K100001", "CBK", "TRLGY")
+    unit.event.catalog_number = "777"
+    store.upsert_maude_batch([unit])
+    store.upsert_recall_events([_recall("Z-NAMED", "PHILIPS", about="Used with Trilogy 100")])
+    assert set(_linked(store, brand_or_oem="777")) == {"Z-NAMED"}
 
 
 def test_a_recall_of_several_models_names_each(store) -> None:

@@ -18,7 +18,7 @@ from typing import Any, NamedTuple, Protocol
 import numpy as np
 
 from revamp.db.shared import RecallScope, build_timeline, match_linked_recalls
-from revamp.ingest.entity_resolution import canonicalize_oem_name
+from revamp.ingest.entity_resolution import canonicalize_oem_name, normalize_alias_key
 from revamp.models import (
     DeviceEntityRecord,
     EvalReport,
@@ -47,7 +47,7 @@ _EVENT_COLUMNS = (
     "generic_name", "model_number", "catalog_number", "lot_number", "earliest_text_key",
     "earliest_description", "earliest_description_sha256", "extracted_codes", "content_sha256",
 )
-_NON_ALNUM_RE = re.compile(r"[^a-z0-9]+")
+_MARKS_RE = re.compile("[®™©]")
 
 Row = Mapping[str, Any]
 Scores = list[tuple[str, float]]
@@ -80,8 +80,14 @@ def escape_like(text: str) -> str:
     return clean(text).lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
+# Words that end a firm's name without telling it apart.
+_COMPANY_WORDS = frozenset(
+    {"ag", "co", "company", "corp", "corporation", "gmbh", "inc", "kgaa", "llc", "ltd", "medical"}
+)
+
+
 def _alias_key(text: str) -> str:
-    return _NON_ALNUM_RE.sub(" ", clean(text).lower()).strip()
+    return normalize_alias_key(_MARKS_RE.sub(" ", clean(text)))
 
 
 def one_of(column: str, values: Sequence[Any]) -> str:
@@ -600,24 +606,39 @@ class Repository(ABC):
         product never widens to everything its maker sells. A known alias such as "BD" becomes its
         manufacturer, whose reports include those it filed on a device another firm cleared.
         """
-        typed = name = clean(name)
+        name = clean(name)
         if not (key := _alias_key(name)):
             return NameScope(name)
-        if not name.isascii():  # "Dräger": SQL compares accented capitals differently.
-            name = canonicalize_oem_name(name) or name
-            key = _alias_key(name)
+        # "Dräger", "Draeger" and "Drager" shorten a manufacturer's one-word name. Only the whole
+        # input may name it: "Dräger Evita V300" is a product.
+        words = [word for word in key.split() if word not in _COMPANY_WORDS]
+        short = words[0] if len(words) == 1 and len(words[0]) > 4 else ""
+        owner = _alias_key(canonicalize_oem_name(short)) if short else ""
         with self._session() as session:
-            makers = session.rows(
-                "SELECT DISTINCT canonical_oem FROM maude_events "
-                "WHERE LOWER(canonical_oem) = ? OR LOWER(canonical_oem) LIKE ? ESCAPE '\\'",
-                [name.lower(), escape_like(name) + " %"],
-            )
+            credited = session.rows("SELECT DISTINCT canonical_oem FROM maude_events")
+            makers = [
+                row
+                for row in credited
+                if (maker := _alias_key(row["canonical_oem"]))
+                and (
+                    f"{maker} ".startswith(f"{key} ")
+                    or maker == owner
+                    and maker.replace("ae", "a").startswith(short.replace("ae", "a"))
+                )
+            ]
             if len(makers) != 1:
                 makers = session.rows(
                     "SELECT canonical_oem FROM oem_aliases WHERE alias_norm = ? LIMIT 1", [key]
                 )
             if not makers:
-                return NameScope(typed)
+                plain = " ".join(_MARKS_RE.sub(" ", name).split())
+                if plain != name and not session.rows(  # "Trilogy 100™" is filed without the mark.
+                    "SELECT 1 AS found FROM maude_events e "
+                    "WHERE LOWER(e.brand_name) LIKE ? ESCAPE '\\' LIMIT 1",
+                    [f"%{escape_like(name)}%"],
+                ):
+                    name = plain
+                return NameScope(name)
             maker = makers[0]["canonical_oem"]
             rows = session.rows(
                 "SELECT DISTINCT raw_manufacturer AS name FROM maude_events "
@@ -863,11 +884,16 @@ class Repository(ABC):
                 params,
             )
             decided, decided_params = self._decided_before(filters.as_of_date)
-            cleared = session.rows(
-                "SELECT k_number AS k, device_name AS brand, canonical_oem AS maker "
-                f"FROM fda_510k_clearances WHERE k_number = ?{decided}",
-                [k_number, *decided_params],
-            )
+            # Brands can be misspelled, such as "PLM A+", so the clearance's own name counts too.
+            cleared = [
+                row
+                for keys in chunks(unique([k_number, *(row["k"] for row in rows)]))
+                for row in session.rows(
+                    "SELECT k_number AS k, device_name AS brand, canonical_oem AS maker "
+                    f"FROM fda_510k_clearances WHERE {one_of('k_number', keys)}{decided}",
+                    [*keys, *decided_params],
+                )
+            ]
         if k_number and typed and not rows:
             return RecallScope()  # A clearance and a name that no report has together.
         names = {(row["brand"], row["maker"]) for row in [*rows, *cleared]}
