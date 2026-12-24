@@ -585,6 +585,7 @@ def test_eval_latest_and_usage_telemetry_endpoints(seeded_env) -> None:
         created_at=datetime.now(UTC),
         backend="sqlite",
         git_sha="deadbeef",
+        db_sha256=repo.data_sha256(),
         passed_all_gates=True,
         gates=[
             GateResult(

@@ -1,13 +1,29 @@
-from datetime import date
+import json
+from datetime import UTC, date, datetime
+from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
 from fastapi.testclient import TestClient
 
 from revamp.api.app import create_app
 from revamp.api.routes import narrative_groups
 from revamp.config import Settings
 from revamp.db import create_repository
-from revamp.models import MaudeEventRecord, SearchHit, SearchResponse
+from revamp.db.repository import Repository
+from revamp.dossier.renderer import _md_code
+from revamp.evidence import load_device_evidence
+from revamp.models import (
+    EvalReport,
+    Fda510kRecord,
+    MaudeEventRecord,
+    MaudeIngestBundle,
+    OemAliasRecord,
+    RecallEventRecord,
+    SearchFilters,
+    SearchHit,
+    SearchResponse,
+)
 from revamp.retrieval.labels import failure_themes, label_cluster
 
 
@@ -102,3 +118,151 @@ def test_label_does_not_repeat_a_code_with_different_spacing() -> None:
 def test_a_shortened_fda_category_still_reads_as_a_phrase() -> None:
     reports = _reports("It stopped.", problems=("Failure of Device to Self-Test",))
     assert label_cluster(reports, [], [])[0] == "Failure to Self-Test"
+
+
+def test_a_patient_burn_is_not_an_overheating_device() -> None:
+    burn = _reports("The patient had burn injuries after the procedure.")
+    assert failure_themes(burn) == []
+    assert failure_themes(_reports("The charge nurse saw low blood pressure.")) == []
+    assert failure_themes(_reports("The patient lay on the table.")) == []
+    assert failure_themes(_reports("The table would not move.")) == ["Table movement"]
+    assert failure_themes(_reports("The unit overheated.")) == ["Overheating"]
+
+
+def test_a_problem_code_must_fit_three_in_ten_reports_too() -> None:
+    few = _reports("It stopped.", problems=("Mechanical Problem",))
+    rest = _reports(*["It stopped."] * 9)
+    assert label_cluster([*few, *rest], [], [])[0] == "No single failure named"
+
+
+def _device(key: str, k: str, code: str, brand: str, day: date = date(2023, 1, 1)):
+    event = MaudeEventRecord(
+        mdr_report_key=key, product_code=code, pma_pmn_number=k, canonical_oem="PHILIPS",
+        raw_manufacturer="PHILIPS", brand_name=brand, date_received=day,
+        earliest_text_key=1, earliest_description=f"{brand} stopped.",
+    )
+    return MaudeIngestBundle(event=event, raw_json={}, texts=[], box_h9_links=[])
+
+
+@pytest.fixture
+def store(tmp_path):
+    repo = create_repository(f"sqlite:///{tmp_path}/visitor.db")
+    repo.init_schema()
+    repo.upsert_maude_batch(
+        [_device("1", "K100001", "CBK", "TRILOGY 100"), _device("2", "K100002", "OWB", "ALLURA")]
+    )
+    repo.upsert_oem_aliases(
+        [OemAliasRecord(alias_norm="phg", raw_name="PHG", canonical_oem="PHILIPS")]
+    )
+    repo.upsert_510k_records(
+        [
+            Fda510kRecord(
+                k_number="K100001", applicant="PHILIPS", canonical_oem="PHILIPS",
+                product_code="CBK", device_name="TRILOGY 100", decision_date=date(2018, 8, 15),
+            )
+        ]
+    )
+    yield repo
+    repo.close()
+
+
+def _load(repo: Repository, **scope):
+    empty = {"k_number": None, "product_code": None, "brand_or_oem": None, "as_of_date": None}
+    return load_device_evidence(repo, **{**empty, **scope})
+
+
+@pytest.mark.parametrize(
+    ("name", "reports"), [("Trilogy", {"1"}), ("Philips", {"1", "2"}), ("PHG", {"1", "2"})]
+)
+def test_every_view_of_a_name_covers_the_same_reports(store, name: str, reports: set) -> None:
+    evidence = _load(store, brand_or_oem=name)
+    assert {event.mdr_report_key for event in evidence.recent_events} == reports
+    assert evidence.entity.total_mdrs_as_of == len(reports)
+    assert sum(bucket.count for bucket in evidence.timeline) == len(reports)
+    assert sum(cluster.event_count for cluster in evidence.clusters) == len(reports)
+
+
+def test_a_product_code_lists_recalls_of_devices_outside_the_sample(store) -> None:
+    store.upsert_recall_events(
+        [
+            RecallEventRecord(
+                recall_number="Z-1", res_event_number="1", product_code="CBK",
+                k_numbers=["K999998"], recall_initiation_date=date(2023, 1, 1),
+            )
+        ]
+    )
+    recalls = _load(store, product_code="CBK").linked_recalls
+    assert [recall.recall_number for recall in recalls] == ["Z-1"]
+
+
+def test_a_clearance_is_unknown_until_it_was_decided(store) -> None:
+    with pytest.raises(LookupError, match="before 2018-08-15"):
+        _load(store, k_number="K100001", as_of_date=date(2018, 8, 15))
+    assert _load(store, k_number="K100001", as_of_date=date(2018, 8, 16)).entity.k_numbers
+    with pytest.raises(LookupError):
+        _load(store, brand_or_oem="Trilogy 100", as_of_date=date(2018, 8, 15))
+
+
+def test_an_unknown_clearance_is_not_found_with_a_product_code(store) -> None:
+    with pytest.raises(LookupError):
+        _load(store, k_number="K999999", product_code="FRN")
+
+
+@pytest.fixture
+def client(store, tmp_path):
+    settings = Settings(database_url=f"sqlite:///{tmp_path}/visitor.db", data_dir=tmp_path)
+    with TestClient(create_app(repo=store, settings=settings)) as client:
+        yield client
+
+
+def test_oversized_and_misdated_searches_are_refused(client) -> None:
+    many = [f"AB-{i}" for i in range(1010)]
+    bodies = [
+        {"exact_codes": many},
+        {"exclude_terms": many},
+        {"query_text": "K123456 " * 400},
+        {"raw_query": "pump before 2023-02-29"},
+    ]
+    for body in bodies:
+        assert client.post("/api/search", json=body).status_code == 422
+    longest = " ".join(f"K{100000 + i}" for i in range(250))
+    body = {"query_text": longest, "exact_codes": many[:50], "exclude_terms": many[:50]}
+    assert client.post("/api/search", json=body).status_code == 200
+
+
+def test_nothing_is_stored_without_an_invite_code(client) -> None:
+    click = {"event_type": "click", "query_text": "alarm", "clicked_id": "1"}
+    assert client.post("/api/usage", json=click).json()["status"] == "not_recorded"
+    assert client.get("/api/usage/summary").json()["total_events"] == 0
+
+
+def test_an_evaluation_disappears_once_the_data_changes(client, store) -> None:
+    store.save_eval_run(
+        EvalReport(
+            run_id="stored", created_at=datetime.now(UTC), backend="sqlite", git_sha="x",
+            db_sha256=store.data_sha256(), passed_all_gates=False, gates=[],
+        )
+    )
+    assert client.get("/api/eval/latest").json()["run_id"] == "stored"
+    store.upsert_maude_batch([_device("3", "K100001", "CBK", "TRILOGY 200")])
+    assert client.get("/api/eval/latest").json() == {"status": "no_eval_runs"}
+
+
+def test_visitor_text_cannot_add_markdown_structure() -> None:
+    assert _md_code("alarm`\n## Extra heading") == "`alarm' ## Extra heading`"
+
+
+def test_the_stories_show_what_the_workbench_shows() -> None:
+    web = Path(__file__).parents[1] / "web" / "src"
+    database = Path(__file__).parents[1] / "data" / "revamp.db"
+    if not database.is_file():
+        pytest.skip("needs the released database")
+    stories = json.loads((web / "stories.json").read_text())
+    repo = create_repository(f"sqlite:///{database}")
+    for demo in json.loads((web / "demos.json").read_text()):
+        key = demo["scope"]["k_number"]
+        events = repo.get_asof_events(
+            SearchFilters(k_number=key, as_of_date=demo["asOfDate"]), limit=10_000
+        )
+        assert {row["id"] for row in stories[key]["rows"]} == {e.mdr_report_key for e in events}
+    repo.close()

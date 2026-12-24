@@ -329,6 +329,7 @@ describe("search evidence under a changed cutoff", () => {
 });
 
 it("replays cluster clicks, attributes votes to results, and resets drafts on device changes", async () => {
+  window.localStorage.setItem("revamp_invite_code", "pilot");
   const date = "2024-01-01";
   window.history.replaceState(null, "", `/?device=K111275&as_of=${date}`);
   render(<App />);

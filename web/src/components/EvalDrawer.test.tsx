@@ -83,7 +83,7 @@ describe("EvalDrawer", () => {
     const row = (await screen.findByText(/date-matched, test/)).closest("tr")!;
     expect(row.textContent).toContain("0.1110.2220.3330.0000.4440.555");
     expect(row.textContent).toContain("0.444 (-0.100 to 0.900)");
-    expect(screen.getByText(/looked at once during development/)).toBeTruthy();
+    expect(screen.getByText(/no longer test it/)).toBeTruthy();
   });
 
   it("says when there is no evaluation", async () => {

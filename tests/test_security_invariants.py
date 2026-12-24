@@ -660,7 +660,7 @@ def test_g0_exact_cutoff_date_and_watermark_plus_one_excluded_across_repo_and_re
     assert entity is not None
     assert entity.total_mdrs_as_of == 1
 
-    timeline = repo.get_timeline(entity_k_numbers=["K162877"], as_of_date=cutoff)
+    timeline = repo.get_timeline(SearchFilters(k_number="K162877", as_of_date=cutoff))
     assert sum(b.count for b in timeline) == 1
     assert [b.period for b in timeline] == ["2023-12"]
 

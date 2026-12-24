@@ -435,7 +435,7 @@ def test_paradedb_live_end_to_end_contract() -> None:
             "device": None,
         }
         assert repo.get_510k_oem_references()["K182041"][1] == "BECTON DICKINSON"
-        assert len(repo.get_timeline(entity_k_numbers=["K182041"], as_of_date=cutoff)) == 1
+        assert len(repo.get_timeline(SearchFilters(k_number="K182041", as_of_date=cutoff))) == 1
         assert len(repo.get_linked_recalls(entity_k_numbers=["K182041"])) == 1
 
         report = EvalReport(

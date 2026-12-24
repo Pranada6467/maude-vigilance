@@ -32,7 +32,8 @@ DEFAULT_DATA_CAVEATS: tuple[str, ...] = (
     "Earliest-Description Temporal Integrity Rule: Under an as-of cutoff date T, only reports "
     "with date_received < T and earliest_text_key <= watermark(T) (computed strictly over "
     "'Description of Event or Problem', excluding retrospective 'Additional Manufacturer "
-    "Narrative' updates) are eligible.",
+    "Narrative' updates) are eligible. openFDA does not date narratives, so the watermark is an "
+    "estimate: it can hide a text that was on file, or miss one added soon after filing.",
     "Mutable Field Quarantine (Box H9 / Remedial Action): Retrospective recall fields "
     "(removal_correction_number / Box H9, remedial_action, date_changed) are kept out of search, "
     "as-of views, and dossier narratives. Later edits to other fields cannot be detected.",
@@ -123,6 +124,11 @@ def _md_escape(text: str) -> str:
     return " ".join(text.replace("|", "\\|").splitlines()).strip()
 
 
+def _md_code(text: str) -> str:
+    """Show visitor text as inline code that cannot start a new line or close early."""
+    return f"`{' '.join(text.replace('`', chr(39)).split())}`"
+
+
 def _truncate(text: str, max_len: int = 360) -> str:
     compact = " ".join(text.split())
     if len(compact) <= max_len:
@@ -205,12 +211,12 @@ def render_markdown(payload: DossierPayload) -> str:
         f"- **Dataset Scope:** `{meta['scope_label']}` (Active: `{meta['active_product_codes']}`)",
         f"- **Entity Provenance Summary:** {_md_escape(meta['provenance_summary'])}",
         f"- **Exact-Quote Check:** {meta['quote_check']}",
-        f"- **Query Input:** `{ent.query_input}`",
+        f"- **Query Input:** {_md_code(ent.query_input)}",
         f"- **Reports In This Sample Before Cutoff:** `{ent.total_mdrs_as_of:,}` "
         "(a recall-selected sample, not an FDA total)",
     ]
     if payload.search_query:
-        lines.append(f"- **Scoped Evidence Query:** `{payload.search_query}`")
+        lines.append(f"- **Scoped Evidence Query:** {_md_code(payload.search_query)}")
     lines.append("")
 
     # 1. Resolved Device Entity & Provenance

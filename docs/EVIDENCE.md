@@ -135,7 +135,7 @@ The last row is mostly ages, dates, ranges and quantities, so being harder to fi
 | | Caught |
 | --- | --- |
 | Audit's 23 breaks, before | 16 |
-| All 146 breaks now | 146 |
+| All 154 breaks now | 154 |
 
 The audit's breaks are all covered. Two were in precursor code that has been deleted. Several separate cutoff breaks are now one, because the rule is written once. Two breaks turned out to change nothing, so the redundant code behind them was deleted instead: a recall phrase already covered by `recall`, and a second merge of excluded words. The PostgreSQL connection code is not covered by this script, because it needs a server.
 
@@ -180,10 +180,19 @@ cards. This is a new fixed list, not a reproduction of the earlier 7.0 sample or
 
 pump stopped, infusion pump alarm, battery failure, air in line, occlusion alarm, incorrect dose, pump leaking, flow rate too high, broken syringe, motor failure, ventilator stopped, low pressure alarm, oxygen sensor, breathing circuit, power failure, ventilator alarm, patient injury, screen blank, device overheated, unexpected shutdown, image quality, x ray tube, table movement, detector failure, system error, loss of image, software crash, broken cable, no power, alarm not sounding.
 
+## One scope per page
+
+An independent review before release found that a brand or model search widened to its whole
+manufacturer in the chart, groups and dossier: "1054260" showed 100 reports beside a chart of 1,748.
+Every view now filters by the same scope. On 208 names and dates the count, chart and search agreed
+each time. `test_every_view_of_a_name_covers_the_same_reports` holds the rule. The same review found
+two story reports that the workbench's own cutoff hides, and an "Overheating" group whose reports
+described patient burns. All three are fixed.
+
 ## Names of failure groups
 
 A group is named after parts and failures from a fixed list, if at least three in ten of its
 reports mention them. Before, the most distinctive words were used, which gave names such as
-"Provided". A group with no such word says "No single failure named": 39 of the 281 groups on
+"Provided". A group with no such word says "No single failure named": 47 of the 281 groups on
 devices with 20 or more reports, counted with and without a cutoff of 2023-06-01. The name says
 what the reports mention, not what caused the failure. No person has judged the names.

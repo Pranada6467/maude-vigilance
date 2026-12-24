@@ -16,7 +16,7 @@ it("keeps labels optional and resets the reveal and filters on device changes", 
   const cases = [
     ["Infusion pump", 200, "Alarm · 77", "10019735", "Z-1271-2022"],
     ["Ventilator", 215, "Foam · 15", "12954976", "Z-0882-2023"],
-    ["X-ray system", 64, "Collision · 2", "9488505", "Z-0108-2021"],
+    ["X-ray system", 62, "Collision · 2", "9488505", "Z-0108-2021"],
   ] as const;
   for (const [kind, count, filter, id, recall] of cases) {
     fireEvent.click(screen.getByText(kind));

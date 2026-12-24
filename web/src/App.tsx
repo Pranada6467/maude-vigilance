@@ -451,7 +451,7 @@ export function App() {
               {temporalJump && <span> · Before recall {temporalJump.recallNumber} ({temporalJump.classification}, initiated {temporalJump.initiationDate})</span>}
               <div className="watermark-banner-text">
                 {resolved.as_of_watermark_key !== null && <>Narrative cutoff #{resolved.as_of_watermark_key.toLocaleString()} · </>}
-                Excludes Box H9, remedial actions and later narratives.
+                Excludes Box H9, remedial actions and, by estimate, narratives added later.
               </div>
             </div>
             {temporalJump?.previousDate !== undefined && (

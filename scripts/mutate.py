@@ -117,6 +117,53 @@ MUTANTS = [
         " and not _CLEARANCE_NUMBER.fullmatch(key)",
         "",
     ),
+    Mutant(
+        "cutoff: a clearance shows before it was decided",
+        STORE,
+        '" AND decision_date < ?"',
+        '" AND ? IS NOT NULL"',
+    ),
+    Mutant(
+        "scope: a product widens to its manufacturer",
+        STORE,
+        "            if len(makers) == 1:\n                return makers[0][\"canonical_oem\"]\n",
+        "            if rows := session.rows(\n"
+        '                "SELECT canonical_oem FROM maude_events WHERE LOWER(brand_name) LIKE ? "\n'
+        '                "LIMIT 1", [name.lower() + "%"]):\n'
+        '                return rows[0]["canonical_oem"]\n'
+        "            if len(makers) == 1:\n                return makers[0][\"canonical_oem\"]\n",
+    ),
+    Mutant(
+        "scope: product recalls stop at the sample",
+        EVIDENCE,
+        "        recall_ks = []\n",
+        "        recall_ks = list(entity.k_numbers)\n",
+    ),
+    Mutant(
+        "names: a rare problem code names a group",
+        LABELS,
+        "if top_count >= THEME_MIN_SHARE * len(events)",
+        "if top_count",
+    ),
+    Mutant("names: a burned patient is overheating", LABELS, "|melted", "|melted|burn"),
+    Mutant(
+        "cutoff: a period leaves out its last day",
+        PARSER,
+        "else date(year + 1, 1, 1)",
+        "else date(year, 12, 31)",
+    ),
+    Mutant(
+        "report: outlives the data it scored",
+        ROUTES,
+        'getattr(state, "data_mark", ("", ""))[0] != version',
+        'not hasattr(state, "data_mark")',
+    ),
+    Mutant(
+        "privacy: visits without a code are stored",
+        ROUTES,
+        "if not event.invite_code.strip():",
+        "if False:",
+    ),
     # --- Date cutoff and watermark ---
     Mutant(
         "cutoff: < to <=",
@@ -153,10 +200,13 @@ MUTANTS = [
     Mutant(
         "cutoff: timeline ignores it",
         STORE,
-        """            clauses, params = self._visible(session, as_of_date)
-            if k_numbers:""",
-        """            clauses, params = self._visible(session, None)
-            if k_numbers:""",
+        """by month and event type.\"\"\"
+        with self._session() as session:
+            where, params = self._matching(session, filters)""",
+        """by month and event type.\"\"\"
+        filters = filters.model_copy(update={"as_of_date": None})
+        with self._session() as session:
+            where, params = self._matching(session, filters)""",
     ),
     Mutant(
         "cutoff: fetch by key ignores it",
@@ -177,19 +227,17 @@ MUTANTS = [
     Mutant(
         "cutoff: dossier evidence ignores it",
         EVIDENCE,
-        """        brand_or_oem=None if scoped_k else oem,
+        """        brand_or_oem=name,
         as_of_date=as_of_date,""",
-        """        brand_or_oem=None if scoped_k else oem,
+        """        brand_or_oem=name,
         as_of_date=None,""",
     ),
     Mutant(
         "cutoff: dossier recalls ignore it",
         EVIDENCE,
-        """            product_code=scoped_code,
-            canonical_oem=oem,
+        """            canonical_oem=oem if k_number or name else None,
             as_of_date=as_of_date,""",
-        """            product_code=scoped_code,
-            canonical_oem=oem,
+        """            canonical_oem=oem if k_number or name else None,
             as_of_date=None,""",
     ),
     Mutant(
@@ -609,8 +657,8 @@ MUTANTS = [
     Mutant(
         "report: another database's run is served",
         ROUTES,
-        "published.db_sha256 == state.repo.data_sha256()",
-        "published.db_sha256 != ''",
+        "if run.db_sha256 == state.data_mark[1]",
+        "if run.db_sha256",
     ),
     Mutant(
         "report: published from uncommitted code",

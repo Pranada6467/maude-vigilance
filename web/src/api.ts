@@ -106,6 +106,7 @@ export function fetchUsageSummary(): Promise<UsageSummaryResponse> {
 }
 
 export async function postUsageEvent(event: UsageEventPayload): Promise<void> {
+  if (!event.invite_code?.trim()) return;
   try {
     await requestJson<{ event_id: string }>("/api/usage", {
       method: "POST",

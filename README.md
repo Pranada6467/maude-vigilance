@@ -8,7 +8,7 @@ Search FDA medical device reports (MAUDE) as they stood on a date you choose, gr
 - `CBK` — Facility Ventilators
 - `OWB` — Interventional Fluoroscopic X-Ray Systems
 
-**This is a small sample, and it is skewed.** The database holds 5,413 of the roughly 1.6 million reports FDA received for these devices in 2019–2025, gathered mostly around devices that were later recalled. Counts and charts describe that sample, not FDA totals or failure rates. Nothing here shows that a recall could have been predicted.
+**This is a small sample, and it is skewed.** The database holds 5,413 reports, 5,264 of them from 2019–2025, when FDA received roughly 1.6 million for these devices. They were gathered mostly around devices that were later recalled. Counts and charts describe that sample, not FDA totals or failure rates. Nothing here shows that a recall could have been predicted.
 
 The rules, the data and what each gate means are in [SPEC.md](SPEC.md).
 

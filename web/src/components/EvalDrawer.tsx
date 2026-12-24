@@ -68,7 +68,8 @@ function ComparisonTable({ rows }: { rows: EvalComparison[] }) {
         file before the recall began, and Track 2 searches all of them. In the original candidates,
         matching reports cluster near the recall date, so sorting by date scores well on its own.
         Date-matched candidates remove that advantage. The samples are small, and the test recalls
-        were looked at once during development.
+        were also used to develop this ranking, so they no longer test it. The earlier ranking
+        scored higher on the 16 original recalls: 0.612 against 0.532.
       </p>
       <div className="scroll-table" tabIndex={0}>
         <table className="data-table">

@@ -703,6 +703,7 @@ export function SearchPanel({
                                   ))}
                                 </div>
                                 <div
+                                  hidden={!inviteCode.trim()}
                                   className="vote-group"
                                   onClick={(e) => e.stopPropagation()}
                                   aria-label="Relevance feedback"
@@ -847,6 +848,7 @@ export function SearchPanel({
                         </div>
 
                         <div
+                          hidden={!inviteCode.trim()}
                           className="vote-group"
                           onClick={(e) => e.stopPropagation()}
                           aria-label="Relevance feedback"

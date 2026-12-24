@@ -185,13 +185,17 @@ def _parse_iso_date(raw: str) -> date | None:
 
 
 def _extract_temporal_cutoff(text: str) -> tuple[date | None, str]:
-    """Extract a temporal cutoff date and return `(as_of_date, text_without_date_clause)`."""
+    """Extract a temporal cutoff date and return `(as_of_date, text_without_date_clause)`.
+
+    Only reports received before the returned day are kept, so "as of 2023" gives 1 January 2024.
+    """
     # 1. Exact ISO date ("prior to 2023-08-16", "as of 2022-06-01", "before 2023/08/16")
     m = _AS_OF_ISO_DATE_RE.search(text)
     if m:
         parsed_dt = _parse_iso_date(m.group(2))
         if parsed_dt is not None:
             return (parsed_dt, _AS_OF_ISO_DATE_RE.sub(" ", text, count=1))
+        raise ValueError(f"'{m.group(0).strip()}' is not a valid date from 1980 to 2035.")
 
     # 2. Quarter + year ("as of Q2 2023", "before Q1 2024", "prior to 2023-Q3")
     m = _AS_OF_QUARTER_RE.search(text)
@@ -208,7 +212,7 @@ def _extract_temporal_cutoff(text: str) -> tuple[date | None, str]:
             else:
                 end_month = quarter * 3
                 end_day = calendar.monthrange(year, end_month)[1]
-                parsed_dt = date(year, end_month, end_day)
+                parsed_dt = date(year, end_month, end_day) + timedelta(days=1)
             return (parsed_dt, _AS_OF_QUARTER_RE.sub(" ", text, count=1))
 
     # 3. Year-month or Month-name Year ("before 2023-08", "as of Aug 2023")
@@ -224,7 +228,8 @@ def _extract_temporal_cutoff(text: str) -> tuple[date | None, str]:
             if _is_exclusive_prefix(prefix):
                 parsed_dt = date(year, month, 1)
             else:
-                parsed_dt = date(year, month, calendar.monthrange(year, month)[1])
+                last = date(year, month, calendar.monthrange(year, month)[1])
+                parsed_dt = last + timedelta(days=1)
             return (parsed_dt, _AS_OF_YEAR_MONTH_RE.sub(" ", text, count=1))
 
     # 4. Year-only ("before 2024", "prior to 2024", "as of 2023")
@@ -233,7 +238,7 @@ def _extract_temporal_cutoff(text: str) -> tuple[date | None, str]:
         prefix = m.group(1)
         year = int(m.group(2))
         if 1980 <= year <= 2035:
-            parsed_dt = date(year, 1, 1) if _is_exclusive_prefix(prefix) else date(year, 12, 31)
+            parsed_dt = date(year, 1, 1) if _is_exclusive_prefix(prefix) else date(year + 1, 1, 1)
             return (parsed_dt, _AS_OF_YEAR_RE.sub(" ", text, count=1))
 
     return (None, text)

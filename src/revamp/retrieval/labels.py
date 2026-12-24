@@ -74,7 +74,7 @@ _THEMES = {
         "Broken part": r"broken?|crack(?:s|ed)?|bent|chipped",
         "Calibration": r"(?:re)?calibrat(?:e|ed|es|ing|ion)",
         "Cassette": r"cassettes?",
-        "Charging": r"(?:re)?charg(?:e|es|ed|ing|er)",
+        "Charging": r"(?:re)?charg(?:e|es|ed|ing|er)(?! nurse)",
         "Circuit board": r"(?:circuit |main |logic |processor )boards?|pcb|motherboard",
         "Collision": r"collisions?|collided",
         "Compressor": r"compressors?",
@@ -96,16 +96,17 @@ _THEMES = {
         "Leak": r"leak(?:s|ed|ing|age)?",
         "Motor": r"motors?",
         "Occlusion": r"occlu(?:sion|sions|ded)",
-        "Overheating": r"overheat(?:ed|ing)?|burn(?:ed|t|ing)?",
+        "Overheating": r"overheat(?:s|ed|ing)?|too hot|excessive heat|burn(?:t|ing) smell|melted",
         "Over-infusion": r"over[- ]?(?:infus|deliver)\w*",
-        "Oxygen": r"oxygen|o2|fio2",
+        "Oxygen": r"oxygen(?! saturation)|o2|fio2",
         "Plunger": r"plungers?",
         "Power": r"power(?:ed)?(?: supply| loss| off)?|shut ?down|shut off",
-        "Pressure": r"pressures?|peep",
+        "Pressure": r"(?<!blood )pressures?|peep",
         "Smoke or fire": r"smok(?:e|ing)|fire|sparks?",
         "Software": r"software|firmware",
         "Syringe": r"syringes?",
-        "Table movement": r"table",
+        "Table movement": r"table(?:top)? (?:\w+ ){0,4}?(?:mov\w+|motions?|tilt\w*|drift\w*)|"
+        r"(?:mov(?:e|ed|es|ing|ement)|motion|tilt(?:ed|ing)?) (?:of |the |patient ){0,3}table",
         "Tubing": r"tub(?:e|es|ing)",
         "Under-infusion": r"under[- ]?(?:infus|deliver)\w*",
         "Valve": r"valves?",
@@ -283,7 +284,9 @@ def label_cluster(
             if clean and clean.lower() not in _VAGUE_PROBLEMS:
                 problem_counts[clean] += 1
 
-    raw_top_problem = problem_counts.most_common(1)[0][0] if problem_counts else ""
+    # Like a theme, the leading problem code must fit enough of the group to name it.
+    top_problem, top_count = (problem_counts.most_common(1) or [("", 0)])[0]
+    raw_top_problem = top_problem if top_count >= THEME_MIN_SHARE * len(events) else ""
     clean_problem = _prune_boilerplate_phrase(raw_top_problem) if raw_top_problem else ""
     themes = failure_themes(events, others)
     clean_codes: list[str] = []

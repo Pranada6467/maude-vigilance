@@ -10,6 +10,8 @@ from typing import Annotated, Any, Literal, cast
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 
 from revamp.api.schemas import (
+    MAX_NAME_CHARS,
+    MAX_QUERY_CHARS,
     EntityResolveResponse,
     HealthResponse,
     RankedReports,
@@ -70,14 +72,19 @@ def _get_retriever(request: Request) -> Any:
 
 
 def _get_eval_report(request: Request) -> EvalReport | None:
-    """Return the published run if it scored exactly this data, else the database's latest run."""
+    """Return the published run, else the latest stored one, if it scored exactly this data."""
     state = request.app.state
+    repo = _get_repo(request)
     if not hasattr(state, "published_eval"):
-        published = load_published_report()
-        # Hashing the data takes about a second, and nothing the API writes changes it.
-        matches = published is not None and published.db_sha256 == state.repo.data_sha256()
-        state.published_eval = published if matches else None
-    return state.published_eval or _get_repo(request).get_latest_eval_run()
+        state.published_eval = load_published_report()
+    candidates = [run for run in (state.published_eval, repo.get_latest_eval_run()) if run]
+    if not candidates:
+        return None
+    # Hashing the data takes about a second, so do it again only after something was ingested.
+    version = repo.data_version()
+    if getattr(state, "data_mark", ("", ""))[0] != version:
+        state.data_mark = (version, repo.data_sha256())
+    return next((run for run in candidates if run.db_sha256 == state.data_mark[1]), None)
 
 
 def _is_chrome_available(settings: Settings) -> bool:
@@ -162,7 +169,7 @@ def get_health(request: Request) -> HealthResponse:
 def get_top_entities(
     request: Request,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
-    product_code: Annotated[str | None, Query()] = None,
+    product_code: Annotated[str | None, Query(max_length=MAX_NAME_CHARS)] = None,
 ) -> TopEntitiesResponse:
     """List top resolved K-numbers and device entities ordered by clean MDR volume."""
     repo = _get_repo(request)
@@ -175,10 +182,10 @@ def get_top_entities(
 @router.get("/entities/resolve", response_model=EntityResolveResponse)
 def resolve_entity_endpoint(
     request: Request,
-    k_number: Annotated[str | None, Query()] = None,
-    product_code: Annotated[str | None, Query()] = None,
-    brand_or_oem: Annotated[str | None, Query()] = None,
-    query: Annotated[str | None, Query()] = None,
+    k_number: Annotated[str | None, Query(max_length=MAX_NAME_CHARS)] = None,
+    product_code: Annotated[str | None, Query(max_length=MAX_NAME_CHARS)] = None,
+    brand_or_oem: Annotated[str | None, Query(max_length=MAX_NAME_CHARS)] = None,
+    query: Annotated[str | None, Query(max_length=MAX_NAME_CHARS)] = None,
     as_of_date: Annotated[date | None, Query()] = None,
 ) -> EntityResolveResponse:
     """Resolve a device entity and load its as-of timeline, failure clusters, and linked recalls."""
@@ -206,12 +213,14 @@ def resolve_entity_endpoint(
 
 
 def _build_search_filters(
-    payload: SearchRequest | SearchCompareRequest,
+    repo: Repository, payload: SearchRequest | SearchCompareRequest
 ) -> SearchFilters:
     base_filters = SearchFilters(
         k_number=payload.k_number.strip().upper() if payload.k_number else None,
         product_code=payload.product_code,
-        brand_or_oem=payload.brand_or_oem.strip() if payload.brand_or_oem else None,
+        brand_or_oem=(
+            repo.name_scope(payload.brand_or_oem) or None if payload.brand_or_oem else None
+        ),
         as_of_date=payload.as_of_date,
         query_text=payload.query_text.strip(),
         exact_codes=[c.strip() for c in payload.exact_codes if c.strip()],
@@ -220,7 +229,10 @@ def _build_search_filters(
         limit=payload.limit,
     )
     if payload.raw_query.strip():
-        return parse_query_deterministic(payload.raw_query, defaults=base_filters)
+        try:
+            return parse_query_deterministic(payload.raw_query, defaults=base_filters)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
     return base_filters
 
 
@@ -269,7 +281,7 @@ def _first_narratives(response: SearchResponse, count: int) -> RankedReports:
 @router.post("/search", response_model=RankedReports)
 def search_events(request: Request, payload: SearchRequest) -> RankedReports:
     """Run scoped as-of hybrid or single-channel ablation search over clean MAUDE reports."""
-    filters = _build_search_filters(payload)
+    filters = _build_search_filters(_get_repo(request), payload)
 
     retriever = _get_retriever(request)
     response = retriever.search(filters, mode=payload.mode)
@@ -284,7 +296,7 @@ def search_events(request: Request, payload: SearchRequest) -> RankedReports:
 @router.post("/search/compare", response_model=SearchCompareResponse)
 def compare_search_modes(request: Request, payload: SearchCompareRequest) -> SearchCompareResponse:
     """Run multiple retrieval modes side-by-side on the same query and as-of watermark."""
-    filters = _build_search_filters(payload)
+    filters = _build_search_filters(_get_repo(request), payload)
     retriever = _get_retriever(request)
 
     ordered_modes = list(dict.fromkeys(payload.modes or ["hybrid", "dense", "bm25"]))
@@ -355,15 +367,15 @@ def compare_search_modes(request: Request, payload: SearchCompareRequest) -> Sea
 @router.get("/dossier")
 def export_dossier(
     request: Request,
-    k_number: Annotated[str | None, Query()] = None,
-    product_code: Annotated[str | None, Query()] = None,
-    brand_or_oem: Annotated[str | None, Query()] = None,
-    query: Annotated[str | None, Query()] = None,
+    k_number: Annotated[str | None, Query(max_length=MAX_NAME_CHARS)] = None,
+    product_code: Annotated[str | None, Query(max_length=MAX_NAME_CHARS)] = None,
+    brand_or_oem: Annotated[str | None, Query(max_length=MAX_NAME_CHARS)] = None,
+    query: Annotated[str | None, Query(max_length=MAX_NAME_CHARS)] = None,
     as_of_date: Annotated[date | None, Query()] = None,
-    query_text: Annotated[str | None, Query()] = None,
+    query_text: Annotated[str | None, Query(max_length=MAX_QUERY_CHARS)] = None,
     format: Annotated[Literal["json", "markdown", "html", "pdf"], Query()] = "json",
     download: Annotated[bool, Query()] = False,
-    invite_code: Annotated[str, Query()] = "",
+    invite_code: Annotated[str, Query(max_length=MAX_NAME_CHARS)] = "",
 ) -> Any:
     """Build and export a device dossier as JSON, Markdown, HTML, or Chrome PDF."""
     repo = _get_repo(request)
@@ -453,8 +465,9 @@ def get_latest_eval(request: Request) -> EvalReport | dict[str, str]:
 @router.post("/usage", response_model=UsageEventResponse)
 def post_usage_event(request: Request, event: UsageEventCreate) -> UsageEventResponse:
     """Persist a client telemetry or relevance feedback event."""
-    repo = _get_repo(request)
-    event_id = repo.log_usage_event(event)
+    if not event.invite_code.strip():  # Without a code, nothing a visitor does is stored.
+        return UsageEventResponse(event_id="", status="not_recorded")
+    event_id = _get_repo(request).log_usage_event(event)
     return UsageEventResponse(event_id=event_id)
 
 

@@ -161,13 +161,13 @@ def test_deterministic_cluster_labels_prune_fda_boilerplate() -> None:
     ("query", "expected_date"),
     [
         ("Alaris 8100 before 2024", date(2024, 1, 1)),
-        ("Alaris 8100 as of Q2 2023", date(2023, 6, 30)),
+        ("Alaris 8100 as of Q2 2023", date(2023, 7, 1)),
         ("Alaris 8100 before Q1 2024", date(2024, 1, 1)),
         ("Alaris 8100 prior to 2023-Q3", date(2023, 7, 1)),
         ("Alaris 8100 prior to 2023-08-16", date(2023, 8, 16)),
-        ("Alaris 8100 as of Aug 2023", date(2023, 8, 31)),
+        ("Alaris 8100 as of Aug 2023", date(2023, 9, 1)),
         ("Alaris 8100 before 2023-08", date(2023, 8, 1)),
-        ("Alaris 8100 as of 2023", date(2023, 12, 31)),
+        ("Alaris 8100 as of 2023", date(2024, 1, 1)),
     ],
 )
 def test_deterministic_richer_date_phrases(query: str, expected_date: date) -> None:
@@ -301,8 +301,9 @@ def test_query_fills_unset_scope_and_narrows_event_types() -> None:
 
 
 @pytest.mark.parametrize("invalid", ["2024-02-30", "2024/02/30"])
-def test_an_impossible_date_sets_no_cutoff(invalid: str) -> None:
-    assert parse_query_deterministic(f"pump as of {invalid}").as_of_date is None
+def test_an_impossible_date_is_refused_not_ignored(invalid: str) -> None:
+    with pytest.raises(ValueError, match="not a valid date"):
+        parse_query_deterministic(f"pump as of {invalid}")
 
 
 def test_sanitize_query_strips_control_characters_and_caps_length() -> None:

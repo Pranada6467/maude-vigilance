@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date
-from typing import cast
 
 from revamp.db.repository import Repository
 from revamp.models import (
@@ -55,35 +54,34 @@ def load_device_evidence(
         or entity.canonical_oem
         or entity.product_codes
     ):
-        raise LookupError("No matching device entity found.")
+        when = f" on record before {as_of_date.isoformat()}" if as_of_date else ""
+        raise LookupError(f"No matching device entity found{when}.")
 
-    oem = entity.canonical_oem or brand_or_oem or None
-    only_code = entity.product_codes[0].strip().upper() if len(entity.product_codes) == 1 else ""
-    scoped_code = product_code or (
-        cast(ProductCode, only_code) if only_code in VALID_PRODUCT_CODES else None
-    )
-    scoped_k = k_number
-    if scoped_k is None and len(entity.k_numbers) == 1 and not brand_or_oem:
-        scoped_k = entity.k_numbers[0]
+    # One scope for the count, chart, groups, search and exports, so they describe the same reports.
+    name = repo.name_scope(brand_or_oem) if brand_or_oem and not k_number else None
     scope = SearchFilters(
-        k_number=scoped_k,
-        product_code=scoped_code,
-        brand_or_oem=None if scoped_k else oem,
+        k_number=k_number,
+        product_code=product_code,
+        brand_or_oem=name,
         as_of_date=as_of_date,
     )
+    oem = entity.canonical_oem or None
+    whole_manufacturer = bool(name and oem and name.lower() == oem.lower())
+    if k_number:
+        recall_ks = [k_number]
+    elif name and not whole_manufacturer:
+        recall_ks = list(entity.k_numbers)
+    else:  # A product code or a manufacturer: its recalls may name devices outside the sample.
+        recall_ks = []
+    only_code = entity.product_codes[0] if len(entity.product_codes) == 1 else None
     recent_events = repo.get_asof_events(scope, limit=CLUSTERED_REPORT_LIMIT)
     return DeviceEvidence(
         entity=entity,
-        timeline=repo.get_timeline(
-            entity_k_numbers=[k_number] if k_number else [],
-            product_code=product_code,
-            canonical_oem=oem,
-            as_of_date=as_of_date,
-        ),
+        timeline=repo.get_timeline(scope),
         linked_recalls=repo.get_linked_recalls(
-            entity_k_numbers=[k_number] if k_number else list(entity.k_numbers),
-            product_code=scoped_code,
-            canonical_oem=oem,
+            entity_k_numbers=recall_ks,
+            product_code=product_code or only_code,
+            canonical_oem=oem if k_number or name else None,
             as_of_date=as_of_date,
         ),
         recent_events=recent_events,

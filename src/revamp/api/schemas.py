@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import date
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -16,6 +16,11 @@ from revamp.models import (
     SearchResponse,
     TimelineBucket,
 )
+
+# Long inputs would otherwise build queries that the database refuses.
+MAX_QUERY_CHARS = 2000
+MAX_NAME_CHARS = 256
+_Term = Annotated[str, Field(max_length=MAX_NAME_CHARS)]
 
 
 class HealthResponse(BaseModel):
@@ -62,16 +67,16 @@ class EntityResolveResponse(BaseModel):
 class _SearchInput(BaseModel):
     """What to search for, shared by the single and the side-by-side search."""
 
-    k_number: str | None = None
+    k_number: _Term | None = None
     product_code: ProductCode | None = None
-    brand_or_oem: str | None = None
+    brand_or_oem: _Term | None = None
     as_of_date: date | None = None
-    query_text: str = ""
-    raw_query: str = ""
-    exact_codes: list[str] = Field(default_factory=list)
-    exclude_terms: list[str] = Field(default_factory=list)
-    event_types: list[str] = Field(default_factory=list)
-    invite_code: str = ""
+    query_text: str = Field(default="", max_length=MAX_QUERY_CHARS)
+    raw_query: str = Field(default="", max_length=MAX_QUERY_CHARS)
+    exact_codes: list[_Term] = Field(default_factory=list, max_length=50)
+    exclude_terms: list[_Term] = Field(default_factory=list, max_length=50)
+    event_types: list[_Term] = Field(default_factory=list, max_length=20)
+    invite_code: _Term = ""
 
 
 class SearchRequest(_SearchInput):
@@ -114,7 +119,7 @@ class UsageEventResponse(BaseModel):
     """Acknowledgement for recorded usage telemetry or relevance feedback."""
 
     event_id: str
-    status: Literal["recorded"] = "recorded"
+    status: Literal["recorded", "not_recorded"] = "recorded"
 
 
 class UsageSummaryResponse(BaseModel):

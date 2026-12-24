@@ -106,7 +106,8 @@ def test_documents_quote_the_measured_facts() -> None:
     assert measure_facts.render(facts) in (ROOT / "SPEC.md").read_text(encoding="utf-8")
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     total = sum(facts["openfda"]["reports_by_code"].values())
-    assert f"{facts['database']['reports']:,} of the roughly {total / 1e6:.1f} million" in readme
+    assert f"holds {facts['database']['reports']:,} reports" in readme
+    assert f"roughly {total / 1e6:.1f} million" in readme
     assert f"{facts['database']['reports']:,}-report SQLite sample" in readme
     published = load_published_report()
     assert published is not None and published.db_sha256 == facts["database"]["content_sha256"]

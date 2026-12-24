@@ -51,7 +51,7 @@ def _visible(repo: Repository, cutoff: date | None) -> set[str]:
     filters = SearchFilters(k_number=VENT_K, as_of_date=cutoff, query_text="touchscreen froze")
     keys = {event.mdr_report_key for event in repo.get_asof_events(filters)}
     assert repo.count_asof_events(filters) == len(keys)
-    assert sum(b.count for b in repo.get_timeline([VENT_K], as_of_date=cutoff)) == len(keys)
+    assert sum(b.count for b in repo.get_timeline(filters)) == len(keys)
     entity = repo.resolve_entity(k_number=VENT_K, as_of_date=cutoff)
     assert (entity.total_mdrs_as_of if entity else 0) == len(keys)
     vector = DeterministicHashEmbedder(dim=384).embed_query("touchscreen froze")

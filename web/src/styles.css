@@ -1201,3 +1201,8 @@ body:has(.report-dialog[open]) { overflow: hidden; }
   .drawer-body, .drawer-header { padding: 12px; }
   .drawer-header { gap: 10px; }
 }
+
+/* Votes are stored only for a visitor with an invite code. */
+.vote-group[hidden] {
+  display: none;
+}
