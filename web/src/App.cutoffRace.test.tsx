@@ -533,6 +533,20 @@ describe("a date before the device's first report", () => {
     expect(lastCall(SEARCH).query).toBe("battery");
   });
 
+  it("keeps another device typed while the message shows", async () => {
+    await openAt("2023-06-01");
+    pickDate("2021-01-01");
+    await lastCall(RESOLVE).respond(NOTHING, 404);
+    const device = screen.getByLabelText(/Device Target/) as HTMLInputElement;
+    fireEvent.change(device, { target: { value: "AZURION 5M20" } });
+    pickDate("2024-01-01");
+    await lastCall(RESOLVE, "2024-01-01").respond(entityBody("2024-01-01"));
+    expect(device.value).toBe("AZURION 5M20");
+    fireEvent.submit(device.closest("form")!);
+    await lastCall(RESOLVE).respond(entityBody("2024-01-01", "Philips"));
+    expect(address()).toEqual({ device: "AZURION 5M20", as_of: "2024-01-01" });
+  });
+
   it("does not bring back a search that was cleared", async () => {
     await openAt("2023-06-01", "&q=alarm");
     await lastCall(SEARCH).respond(searchBody("2023-06-01"));

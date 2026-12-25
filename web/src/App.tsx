@@ -222,12 +222,12 @@ export function App() {
 
   const loadEntity = async (
     request: EntityRequest,
-    displayLabel: string,
+    displayLabel: string | null,  // Null keeps what is in the device box.
     options?: { preserveSearch?: boolean }
   ) => {
     const { scope, asOfDate: cutoff, jumpContext, followUp } = request;
     const ticket = entityRequests.begin();
-    setDeviceInput(displayLabel);
+    if (displayLabel !== null) setDeviceInput(displayLabel);
     setPending(request);
     setResolveError(null);
     if (!options?.preserveSearch) setInjectedCodeQuery(undefined);
@@ -295,7 +295,7 @@ export function App() {
         jumpContext: null,
         followUp: (pending ?? missed)?.followUp,
       },
-      describeScope(current.scope),
+      null,  // The box may hold another device that is not inspected yet.
       { preserveSearch: true }
     );
   };

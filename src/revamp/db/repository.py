@@ -533,19 +533,25 @@ class Repository(ABC):
             for column in _NAME_COLUMNS
         }
 
-    def _part_number(self, session: Session, name: str) -> NameScope:
+    def _part_number(self, session: Session, name: str, as_of_date: date | None) -> NameScope:
         """Return `name` with the stored spellings of the part number it writes another way.
 
         "BI-700-02000" is on file as "BI70002000". Only a name that finds nothing as typed is
-        looked up like this, and only as a whole number, never as part of a longer one.
+        looked up like this, and only as a whole number, never as part of a longer one. A spelling
+        first filed after the cutoff was not known then, so it is left out.
         """
         number = _NUMBER_GAPS_RE.sub("", _plain(name))
         if not any(map(str.isdigit, number)) or any(self._names_with(session, name).values()):
             return NameScope(name)
+        clauses, params = self._visible(session, as_of_date)
         spellings = {
             row["value"]
             for column in _NUMBER_COLUMNS
-            for row in session.rows(f"SELECT DISTINCT {column} AS value FROM maude_events")
+            for row in session.rows(
+                f"SELECT DISTINCT e.{column} AS value FROM maude_events e "
+                f"WHERE {' AND '.join(clauses)}",
+                params,
+            )
             if _NUMBER_GAPS_RE.sub("", _stored_plain(row["value"] or "")) == number
         }
         return NameScope(name, filed_as=sorted(spellings))
@@ -668,13 +674,13 @@ class Repository(ABC):
 
     # --- Devices, timelines and recalls ---
 
-    def name_scope(self, name: str) -> NameScope:
+    def name_scope(self, name: str, as_of_date: date | None = None) -> NameScope:
         """Return what every view filters by for `name`.
 
         "Philips" means the whole manufacturer, but "Trilogy" and "1054260" stay as typed, so a
         product never widens to everything its maker sells. A known alias such as "BD" becomes its
         manufacturer, whose reports include those it filed on a device another firm cleared.
-        A part number typed with other spaces or hyphens brings its stored spellings.
+        A part number typed with other spaces or hyphens brings the spellings on file by the cutoff.
         """
         name = clean(name)
         if not (key := _alias_key(name)):
@@ -721,7 +727,7 @@ class Repository(ABC):
                 if any(_firm(row["recalling_firm"]) == plain for row in recallers):
                     makers = [firm for firm in firms if firm == canonicalize_oem_name(name)]
             if not makers:
-                return self._part_number(session, name)
+                return self._part_number(session, name, as_of_date)
         others = {row["raw_manufacturer"] for row in rows if row["canonical_oem"] != makers[0]}
         filed_as = [raw for raw, firm in filers.items() if firm == makers[0] and raw in others]
         return NameScope(makers[0], True, sorted(filed_as))
@@ -752,7 +758,7 @@ class Repository(ABC):
         if not any(given) or (brand_or_oem and not _alias_key(brand_or_oem)):
             return None
 
-        name, is_maker, filed_as = self.name_scope(brand_or_oem)
+        name, is_maker, filed_as = self.name_scope(brand_or_oem, as_of_date)
         oem = name if is_maker and not k_number else ""
         names: dict[str, list[str]] = defaultdict(list)
         provenance: list[dict[str, str]] = []
@@ -841,12 +847,13 @@ class Repository(ABC):
         total = sum(row["n"] for row in makers)
         # "Respironics" is part of several names, while "Respironics, Inc." is all of Philips.
         partial = bool(name and not is_maker and not k_number and total)
-        spellings = filed_as if partial else []
-        if partial:
+        spellings = filed_as if total and not is_maker else []
+        if spellings:
+            stored = " or ".join(f"“{number}”" for number in spellings)
+            detail = f"Only reports with the model or catalog number {stored}, for “{name}”"
+            note("maude_events", name, detail)
+        elif partial:
             detail = f"Only reports with “{name}” in a brand, model, catalog number or company name"
-            if spellings:
-                stored = " or ".join(f"“{number}”" for number in spellings)
-                detail = f"Only reports with the model or catalog number {stored}, for “{name}”"
             note("maude_events", name, detail)
         whole = [row["name"] for row in makers if row["name"]]
         filed = [

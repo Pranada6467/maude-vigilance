@@ -385,7 +385,7 @@ MUTANTS = [
     Mutant(
         "part number: another spelling is not found",
         STORE,
-        "return self._part_number(session, name)",
+        "return self._part_number(session, name, as_of_date)",
         "return NameScope(name)",
     ),
     Mutant(
@@ -429,6 +429,24 @@ MUTANTS = [
         STORE,
         "number_spellings=spellings,",
         "number_spellings=[],",
+    ),
+    Mutant(
+        "part number: a later spelling is known before it was filed",
+        STORE,
+        "return self._part_number(session, name, as_of_date)",
+        "return self._part_number(session, name, None)",
+    ),
+    Mutant(
+        "part number: a search ignores the cutoff",
+        "src/revamp/api/routes.py",
+        ' or "", base_filters.as_of_date\n',
+        ' or "", None\n',
+    ),
+    Mutant(
+        "part number: beside a clearance the stored spelling is not named",
+        STORE,
+        "spellings = filed_as if total and not is_maker else []",
+        "spellings = filed_as if partial else []",
     ),
     Mutant(
         "part number: a dot is ignored",
