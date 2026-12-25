@@ -161,7 +161,8 @@ class SearchFilters(BaseModel):
     brand_or_oem: str | None = None
     filed_as: list[str] = Field(
         default_factory=list,
-        description="Names `brand_or_oem` files under, for its reports on others' clearances.",
+        description="Names `brand_or_oem` files under, for its reports on others' clearances, "
+        "or the other stored spellings of a part number.",
     )
     is_manufacturer: bool = Field(
         default=False,

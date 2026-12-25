@@ -373,8 +373,50 @@ MUTANTS = [
     Mutant(
         "scope: typed names are kept in memory",
         STORE,
-        'wanted = _plain(name)',
-        'wanted = _stored_plain(name)',
+        'wanted = [_plain(part) for part in parts]',
+        'wanted = [_stored_plain(part) for part in parts]',
+    ),
+    Mutant(
+        "part number: a typed spelling is kept in memory",
+        STORE,
+        '_NUMBER_GAPS_RE.sub("", _plain(name))',
+        '_NUMBER_GAPS_RE.sub("", _stored_plain(name))',
+    ),
+    Mutant(
+        "part number: another spelling is not found",
+        STORE,
+        "return self._part_number(session, name)",
+        "return NameScope(name)",
+    ),
+    Mutant(
+        "part number: a part of a longer number counts",
+        STORE,
+        '_stored_plain(row["value"] or "")) == number',
+        '_stored_plain(row["value"] or "")).startswith(number)',
+    ),
+    Mutant(
+        "part number: a name without a digit counts",
+        STORE,
+        "if not any(map(str.isdigit, number)) or any(",
+        "if any(",
+    ),
+    Mutant(
+        "part number: a name that already works is changed",
+        STORE,
+        " or any(self._names_with(session, [name]).values()):",
+        ":",
+    ),
+    Mutant(
+        "part number: only one stored spelling is found",
+        STORE,
+        "return NameScope(first, filed_as=others)",
+        "return NameScope(first)",
+    ),
+    Mutant(
+        "part number: a dot is ignored",
+        STORE,
+        '_NUMBER_GAPS_RE = re.compile("[ _',
+        '_NUMBER_GAPS_RE = re.compile("[ ._',
     ),
     Mutant(
         "scope: a quoted brand ends at its comma",

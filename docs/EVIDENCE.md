@@ -218,6 +218,10 @@ that finds exactly the same reports as a number. A number under five characters,
 8100, also needs the same manufacturer
 (`test_a_searched_part_number_has_the_recalls_that_list_it`).
 
+A number that finds nothing as typed is also tried without its spaces, hyphens and underscores, but
+only against whole stored numbers: `BI-700-02000` opens the reports of `BI70002000`
+(`test_a_part_number_is_found_in_another_spelling`).
+
 Every brand and firm name in the database is now looked up as it is stored, and must find every
 report that carries it (`test_every_released_name_finds_every_report_that_carries_it`).
 "Respironics" is part of several names, while "Respironics, Inc." is all of Philips, so a page

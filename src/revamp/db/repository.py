@@ -103,6 +103,14 @@ def _plain(text: str) -> str:
 _stored_plain = lru_cache(maxsize=50_000)(_plain)
 
 
+# What two spellings of one part number may differ by, once `_plain` has turned hyphens into spaces.
+# A dot is not listed, because "3.5" is not "35".
+_NUMBER_GAPS_RE = re.compile("[ _\u2010-\u2015\u2212]")
+_NAME_COLUMNS = (
+    "canonical_oem", "brand_name", "raw_manufacturer", "model_number", "catalog_number",
+)
+
+
 def _firm(text: str) -> str:
     """Return a firm's name without its legal form: "Hamilton Medical AG" is Hamilton Medical."""
     return " ".join(word for word in _alias_key(text).split() if word not in _LEGAL_FORMS)
@@ -502,23 +510,43 @@ class Repository(ABC):
         if filters.is_manufacturer:
             values = {"canonical_oem": [name], "raw_manufacturer": filters.filed_as}
         else:
-            wanted = _plain(name)
-            values = {
-                column: [
-                    row["value"]
-                    for row in session.rows(f"SELECT DISTINCT {column} AS value FROM maude_events")
-                    if wanted in _stored_plain(row["value"] or "")
-                ]
-                for column in (
-                    "canonical_oem", "brand_name", "raw_manufacturer", "model_number",
-                    "catalog_number",
-                )
-            }
+            values = self._names_with(session, [name, *filters.filed_as])
         for column, found in values.items():
             if found:
                 matches.append(one_of(f"e.{column}", found))
                 params += found
         return f"({' OR '.join(matches or ['1 = 0'])})"
+
+    @staticmethod
+    def _names_with(session: Session, parts: Sequence[str]) -> dict[str, list[str]]:
+        """Return the stored names that contain one of `parts`, by column."""
+        wanted = [_plain(part) for part in parts]
+        return {
+            column: [
+                row["value"]
+                for row in session.rows(f"SELECT DISTINCT {column} AS value FROM maude_events")
+                if any(part in _stored_plain(row["value"] or "") for part in wanted)
+            ]
+            for column in _NAME_COLUMNS
+        }
+
+    def _part_number(self, session: Session, name: str) -> NameScope:
+        """Return `name`, or the stored spelling of the part number it writes another way.
+
+        "BI-700-02000" is on file as "BI70002000". Only a name that finds nothing as typed is
+        looked up like this, and only as a whole number, never as part of a longer one.
+        """
+        number = _NUMBER_GAPS_RE.sub("", _plain(name))
+        if not any(map(str.isdigit, number)) or any(self._names_with(session, [name]).values()):
+            return NameScope(name)
+        spellings = {
+            row["value"]
+            for column in ("model_number", "catalog_number")
+            for row in session.rows(f"SELECT DISTINCT {column} AS value FROM maude_events")
+            if _NUMBER_GAPS_RE.sub("", _stored_plain(row["value"] or "")) == number
+        }
+        first, *others = sorted(spellings) or [name]
+        return NameScope(first, filed_as=others)
 
     def _events(
         self, session: Session, rows: Sequence[Row], as_of_date: date | None
@@ -644,6 +672,7 @@ class Repository(ABC):
         "Philips" means the whole manufacturer, but "Trilogy" and "1054260" stay as typed, so a
         product never widens to everything its maker sells. A known alias such as "BD" becomes its
         manufacturer, whose reports include those it filed on a device another firm cleared.
+        A part number typed with other spaces or hyphens becomes its stored spelling.
         """
         name = clean(name)
         if not (key := _alias_key(name)):
@@ -690,7 +719,7 @@ class Repository(ABC):
                 if any(_firm(row["recalling_firm"]) == plain for row in recallers):
                     makers = [firm for firm in firms if firm == canonicalize_oem_name(name)]
             if not makers:
-                return NameScope(name)
+                return self._part_number(session, name)
         others = {row["raw_manufacturer"] for row in rows if row["canonical_oem"] != makers[0]}
         filed_as = [raw for raw, firm in filers.items() if firm == makers[0] and raw in others]
         return NameScope(makers[0], True, sorted(filed_as))

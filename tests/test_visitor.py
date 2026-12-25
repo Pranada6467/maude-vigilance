@@ -762,6 +762,37 @@ def test_a_name_a_visitor_types_is_not_kept(store) -> None:
     assert _stored_plain.cache_info().currsize == kept
 
 
+def test_a_part_number_is_found_in_another_spelling(client, store) -> None:
+    models = {"3": "BI70002000", "4": "BI70002000X", "5": "Z800F", "6": "Z-800F", "7": "SOLO-X",
+              "8": "MSIII 3.5", "9": "8 100"}
+    devices = [_device(key, "", "CBK", f"UNIT {'I' * int(key)}") for key in models]
+    for device in devices:
+        device.event.model_number = models[device.event.mdr_report_key]
+    devices[0].event.model_number, devices[0].event.catalog_number = "", "BI70002000"
+    store.upsert_maude_batch(devices)
+    store.upsert_recall_events([_recall("Z-1", "RIVAL", "K999999", about="REF BI-700-02000")])
+
+    def found(name: str) -> set[str]:
+        scope = store.name_scope(name)
+        filters = SearchFilters(brand_or_oem=scope.text, filed_as=scope.filed_as)
+        return {event.mdr_report_key for event in store.get_asof_events(filters, limit=99)}
+
+    # The stored spelling still finds the longer number it is part of, so another one does too.
+    for name in ("BI70002000", "BI-700-02000", "bi 700_02000", "BI\u2013700\u201302000"):
+        assert found(name) == {"3", "4"}
+        assert _linked(store, brand_or_oem=name) == {"Z-1": "Lists the number BI-700-02000"}
+        sent = client.post("/api/search", json={"raw_query": f"brand: {name}"}).json()
+        assert sent["filters"]["brand_or_oem"] == "BI70002000"
+    assert found("Z-800-F") == {"5", "6"}
+    assert found("Z-800F") == {"6"}  # As typed it finds a report, so nothing else is tried.
+    assert found("81-00") == {"9"}
+    for name in ("BI-700-02", "I-700-02000", "BI-700-02000 pump", "So-lo X", "MSIII 35"):
+        assert found(name) == set()
+    kept = _stored_plain.cache_info().currsize
+    store.name_scope("Someone's private note 7")
+    assert _stored_plain.cache_info().currsize == kept
+
+
 @pytest.fixture
 def released():
     database = Path(__file__).parents[1] / "data" / "revamp.db"
@@ -795,6 +826,20 @@ def test_every_released_name_finds_every_report_that_carries_it(released) -> Non
                 )
                 found = released.get_asof_events(filters, limit=100_000)
                 assert keys <= {report.mdr_report_key for report in found}, name
+
+
+def test_a_released_part_number_reads_the_same_in_another_spelling(released) -> None:
+    day = date(2025, 12, 31)
+    for stored, typed, count in (
+        ("BI70002000", "BI-700-02000", 50), ("AZURION 5M20", "AZURION 5 M20", 5)
+    ):
+        evidence = _load(released, brand_or_oem=typed, as_of_date=day)
+        evidence.entity.query_input = stored  # The one field that repeats what was typed.
+        assert evidence == _load(released, brand_or_oem=stored, as_of_date=day)
+        assert evidence.entity.total_mdrs_as_of == count
+    for name in ("Évo", "Plum Solo", "Dräger Evita V300", "Philips Trilogy 100"):
+        with pytest.raises(LookupError):
+            _load(released, brand_or_oem=name, as_of_date=day)
 
 
 def test_the_stories_show_what_the_workbench_shows(released) -> None:
