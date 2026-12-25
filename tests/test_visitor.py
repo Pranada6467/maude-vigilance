@@ -777,12 +777,20 @@ def test_a_part_number_is_found_in_another_spelling(client, store) -> None:
         filters = SearchFilters(brand_or_oem=scope.text, filed_as=scope.filed_as)
         return {event.mdr_report_key for event in store.get_asof_events(filters, limit=99)}
 
-    # The stored spelling still finds the longer number it is part of, so another one does too.
-    for name in ("BI70002000", "BI-700-02000", "bi 700_02000", "BI\u2013700\u201302000"):
-        assert found(name) == {"3", "4"}
+    assert found("BI70002000") == {"3", "4"}  # As stored, it is also part of a longer number.
+    # Written another way it is only the whole number, so it cannot open some other device.
+    for name in ("BI-700-02000", "bi 700_02000", "BI\u2013700\u201302000"):
+        assert found(name) == {"3"}
         assert _linked(store, brand_or_oem=name) == {"Z-1": "Lists the number BI-700-02000"}
         sent = client.post("/api/search", json={"raw_query": f"brand: {name}"}).json()
-        assert sent["filters"]["brand_or_oem"] == "BI70002000"
+        assert sent["filters"]["filed_as"] == ["BI70002000"]
+        reply = client.get("/api/entities/resolve", params={"brand_or_oem": name}).json()
+        assert reply["entity"]["number_spellings"] == ["BI70002000"]
+        assert reply["entity"]["total_mdrs_as_of"] == 1
+        assert "“BI70002000”, for" in reply["entity"]["provenance"][0]["detail"]
+    both = store.resolve_entity(brand_or_oem="Z-800-F")
+    assert both and both.number_spellings == ["Z-800F", "Z800F"]
+    assert store.resolve_entity(brand_or_oem="Z-800F").number_spellings == []
     assert found("Z-800-F") == {"5", "6"}
     assert found("Z-800F") == {"6"}  # As typed it finds a report, so nothing else is tried.
     assert found("81-00") == {"9"}
@@ -834,9 +842,16 @@ def test_a_released_part_number_reads_the_same_in_another_spelling(released) -> 
         ("BI70002000", "BI-700-02000", 50), ("AZURION 5M20", "AZURION 5 M20", 5)
     ):
         evidence = _load(released, brand_or_oem=typed, as_of_date=day)
-        evidence.entity.query_input = stored  # The one field that repeats what was typed.
-        assert evidence == _load(released, brand_or_oem=stored, as_of_date=day)
+        as_stored = _load(released, brand_or_oem=stored, as_of_date=day)
+        for part in ("recent_events", "timeline", "linked_recalls", "clusters"):
+            assert getattr(evidence, part) == getattr(as_stored, part)
         assert evidence.entity.total_mdrs_as_of == count
+        assert evidence.entity.number_spellings == [stored]
+    # Smiths Medical's 2110 is also inside Philips' DS2110X11B, and was first reported later.
+    pump = _load(released, brand_or_oem="21-10", as_of_date=day)
+    assert {event.model_number for event in pump.recent_events} == {"2110"}
+    with pytest.raises(LookupError):
+        _load(released, brand_or_oem="21-10", as_of_date=date(2024, 1, 1))
     for name in ("Évo", "Plum Solo", "Dräger Evita V300", "Philips Trilogy 100"):
         with pytest.raises(LookupError):
             _load(released, brand_or_oem=name, as_of_date=day)

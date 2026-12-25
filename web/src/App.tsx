@@ -1,7 +1,7 @@
 import "./styles.css";
 import { DevicePlate } from "./components/DevicePlate";
 import demos from "./demos.json";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   buildDossierUrl,
   fetchHealth,
@@ -107,6 +107,9 @@ export function App() {
       compare: ["1", "true"].includes(params.get("compare") ?? ""),
     };
   });
+  // A request that ends later reads the search that ran meanwhile here.
+  const latestSearch = useRef(searched);
+  latestSearch.current = searched;
   const [injectedCodeQuery, setInjectedCodeQuery] = useState<{ query: string; seq: number }>();
   const injectQuery = (query: string) =>
     setInjectedCodeQuery((prev) => ({ query, seq: (prev?.seq ?? 0) + 1 }));
@@ -250,9 +253,9 @@ export function App() {
       const shown = loaded ?? missed;
       if (err instanceof NotFoundError && cutoff && shown && isSameScope(shown.scope, scope)) {
         // Going back also brings back the search that was on screen.
-        const { query, mode, compare } = searched;
+        const { query, mode, compare } = latestSearch.current;
         const back = loaded
-          ? { previousDate: loaded.asOfDate, followUp: { query, mode, openCompare: compare } }
+          ? { previousDate: loaded.asOfDate, followUp: { query, mode, openCompare: compare && Boolean(query) } }
           : missed!;
         setMissed({ ...back, scope, asOfDate: cutoff });
         showDevice(scope, cutoff, false);
@@ -263,6 +266,7 @@ export function App() {
       setLoaded(null);
       setPending(null);
       setSearched({ query: "", mode: "hybrid", compare: false });
+      setInjectedCodeQuery(undefined);  // Or a search cleared since would run again on the way back.
       setCompareModeTrigger(0);  // The search panel closes, so its last comparison is over.
     }
   };
@@ -609,7 +613,10 @@ export function App() {
                     </div>
                     {resolved.entity.partial_name && (
                       <p className="muted-note">
-                        Only reports with “{resolved.entity.partial_name}” in a brand, model, catalog number or company name.{" "}
+                        {resolved.entity.number_spellings?.length
+                          ? `Only reports with the model or catalog number ${resolved.entity.number_spellings
+                              .map((number) => `“${number}”`).join(" or ")}, for “${resolved.entity.partial_name}”.`
+                          : `Only reports with “${resolved.entity.partial_name}” in a brand, model, catalog number or company name.`}{" "}
                         {resolved.entity.whole_manufacturer && (
                           <button type="button" className="report-link" disabled={resolving}
                             onClick={() => handleWholeManufacturer(resolved.entity.whole_manufacturer!)}>

@@ -373,8 +373,8 @@ MUTANTS = [
     Mutant(
         "scope: typed names are kept in memory",
         STORE,
-        'wanted = [_plain(part) for part in parts]',
-        'wanted = [_stored_plain(part) for part in parts]',
+        'wanted = _plain(part)',
+        'wanted = _stored_plain(part)',
     ),
     Mutant(
         "part number: a typed spelling is kept in memory",
@@ -403,14 +403,32 @@ MUTANTS = [
     Mutant(
         "part number: a name that already works is changed",
         STORE,
-        " or any(self._names_with(session, [name]).values()):",
+        " or any(self._names_with(session, name).values()):",
         ":",
     ),
     Mutant(
         "part number: only one stored spelling is found",
         STORE,
-        "return NameScope(first, filed_as=others)",
-        "return NameScope(first)",
+        "return NameScope(name, filed_as=sorted(spellings))",
+        "return NameScope(name, filed_as=sorted(spellings)[:1])",
+    ),
+    Mutant(
+        "part number: a longer number is opened too",
+        STORE,
+        "values = {column: filters.filed_as for column in _NUMBER_COLUMNS}",
+        "values = self._names_with(session, filters.filed_as[0])",
+    ),
+    Mutant(
+        "part number: recalls look for the typed spelling only",
+        STORE,
+        "for name in spellings or [typed]}",
+        "for name in [typed]}",
+    ),
+    Mutant(
+        "part number: the page does not name the stored spelling",
+        STORE,
+        "number_spellings=spellings,",
+        "number_spellings=[],",
     ),
     Mutant(
         "part number: a dot is ignored",

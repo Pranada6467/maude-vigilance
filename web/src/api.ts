@@ -36,7 +36,7 @@ export function parseDeviceInput(raw: string): ParsedDeviceScope {
   return { brand_or_oem: trimmed };
 }
 
-/** This app's own "nothing matches". A host that is down also answers 404, but without a reason. */
+/** No report matches a device. A stopped host or a missing page also answers 404. */
 export class NotFoundError extends Error {}
 
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
@@ -50,7 +50,7 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
       };
       if (typeof body.detail === "string") {
         detail = body.detail;
-        notFound = resp.status === 404;
+        notFound = resp.status === 404 && detail.startsWith("No matching device entity");
       } else if (Array.isArray(body.detail)) {
         detail = body.detail.map(({ loc, msg }) => `${loc?.at(-1) ?? "input"}: ${msg}`).join("; ");
       }

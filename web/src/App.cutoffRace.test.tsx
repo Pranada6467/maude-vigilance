@@ -516,6 +516,37 @@ describe("a date before the device's first report", () => {
     expect(banner()).not.toContain("No reports");
   });
 
+  const reportsBack = async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Back to 2023-06-01" }));
+    await lastCall(RESOLVE, "2023-06-01").respond(entityBody("2023-06-01"));
+  };
+  const queryBox = () => document.querySelector<HTMLInputElement>("#reports input")!;
+
+  it("brings back a search that ran while the empty date was loading", async () => {
+    await openAt("2023-06-01", "&q=alarm&mode=bm25");
+    pickDate("2021-01-01");
+    fireEvent.change(queryBox(), { target: { value: "battery" } });
+    fireEvent.submit(queryBox().closest("form")!);
+    await lastCall(RESOLVE, "2021-01-01").respond(NOTHING, 404);
+    await reportsBack();
+    expect(address().q).toBe("battery");
+    expect(lastCall(SEARCH).query).toBe("battery");
+  });
+
+  it("does not bring back a search that was cleared", async () => {
+    await openAt("2023-06-01", "&q=alarm");
+    await lastCall(SEARCH).respond(searchBody("2023-06-01"));
+    fireEvent.change(queryBox(), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: /Compare/ }));
+    const before = calls.length;
+    pickDate("2021-01-01");
+    await lastCall(RESOLVE, "2021-01-01").respond(NOTHING, 404);
+    await reportsBack();
+    expect(address().q).toBeUndefined();
+    expect(calls.slice(before).map((call) => call.path)).toEqual([RESOLVE, RESOLVE]);
+    expect(screen.queryByText(/Enter a search term/)).toBeNull();
+  });
+
   it("does not call an unknown device or a failed request a lack of reports", async () => {
     await openAt("2023-06-01");
     const device = screen.getByLabelText(/Device Target/);
@@ -526,12 +557,13 @@ describe("a date before the device's first report", () => {
     expect(banner()).toBe("");
 
     // A stopped host answers 404 too, but not with this app's reason.
-    for (const [body, status] of [[{ detail: "Broken" }, 500], ["app stopped", 404]] as const) {
+    for (const [body, status] of [[{ detail: "Broken" }, 500], ["app stopped", 404],
+      [{ detail: "API endpoint not found." }, 404]] as const) {
       cleanup();
       await openAt("2023-06-01");
       pickDate("2021-01-01");
       await lastCall(RESOLVE, "2021-01-01").respond(body, status);
-      expect(errorBanner()?.textContent).toMatch(/Broken|HTTP 404/);
+      expect(errorBanner()?.textContent).toMatch(/Broken|HTTP 404|endpoint/);
       expect(banner()).toBe("");
       expect(kpi()).toBe("");
     }

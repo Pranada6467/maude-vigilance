@@ -106,9 +106,8 @@ _stored_plain = lru_cache(maxsize=50_000)(_plain)
 # What two spellings of one part number may differ by, once `_plain` has turned hyphens into spaces.
 # A dot is not listed, because "3.5" is not "35".
 _NUMBER_GAPS_RE = re.compile("[ _\u2010-\u2015\u2212]")
-_NAME_COLUMNS = (
-    "canonical_oem", "brand_name", "raw_manufacturer", "model_number", "catalog_number",
-)
+_NUMBER_COLUMNS = ("model_number", "catalog_number")
+_NAME_COLUMNS = ("canonical_oem", "brand_name", "raw_manufacturer", *_NUMBER_COLUMNS)
 
 
 def _firm(text: str) -> str:
@@ -502,15 +501,19 @@ class Repository(ABC):
     def _named(self, session: Session, filters: SearchFilters, params: list[Any]) -> str:
         """Return the condition for reports of `filters.brand_or_oem`, adding to `params`.
 
-        A manufacturer has the reports credited to it and those it filed. Any other name matches
-        inside a stored name. Names are compared here, so both databases follow one rule.
+        A manufacturer has the reports credited to it and those it filed. A part number typed
+        another way has those that carry one of its stored spellings, and never a longer number.
+        Any other name matches inside a stored name. Names are compared here, so both databases
+        follow one rule.
         """
         name = clean(filters.brand_or_oem)
         matches: list[str] = []
         if filters.is_manufacturer:
             values = {"canonical_oem": [name], "raw_manufacturer": filters.filed_as}
+        elif filters.filed_as:
+            values = {column: filters.filed_as for column in _NUMBER_COLUMNS}
         else:
-            values = self._names_with(session, [name, *filters.filed_as])
+            values = self._names_with(session, name)
         for column, found in values.items():
             if found:
                 matches.append(one_of(f"e.{column}", found))
@@ -518,35 +521,34 @@ class Repository(ABC):
         return f"({' OR '.join(matches or ['1 = 0'])})"
 
     @staticmethod
-    def _names_with(session: Session, parts: Sequence[str]) -> dict[str, list[str]]:
-        """Return the stored names that contain one of `parts`, by column."""
-        wanted = [_plain(part) for part in parts]
+    def _names_with(session: Session, part: str) -> dict[str, list[str]]:
+        """Return the stored names that contain `part`, by column."""
+        wanted = _plain(part)
         return {
             column: [
                 row["value"]
                 for row in session.rows(f"SELECT DISTINCT {column} AS value FROM maude_events")
-                if any(part in _stored_plain(row["value"] or "") for part in wanted)
+                if wanted in _stored_plain(row["value"] or "")
             ]
             for column in _NAME_COLUMNS
         }
 
     def _part_number(self, session: Session, name: str) -> NameScope:
-        """Return `name`, or the stored spelling of the part number it writes another way.
+        """Return `name` with the stored spellings of the part number it writes another way.
 
         "BI-700-02000" is on file as "BI70002000". Only a name that finds nothing as typed is
         looked up like this, and only as a whole number, never as part of a longer one.
         """
         number = _NUMBER_GAPS_RE.sub("", _plain(name))
-        if not any(map(str.isdigit, number)) or any(self._names_with(session, [name]).values()):
+        if not any(map(str.isdigit, number)) or any(self._names_with(session, name).values()):
             return NameScope(name)
         spellings = {
             row["value"]
-            for column in ("model_number", "catalog_number")
+            for column in _NUMBER_COLUMNS
             for row in session.rows(f"SELECT DISTINCT {column} AS value FROM maude_events")
             if _NUMBER_GAPS_RE.sub("", _stored_plain(row["value"] or "")) == number
         }
-        first, *others = sorted(spellings) or [name]
-        return NameScope(first, filed_as=others)
+        return NameScope(name, filed_as=sorted(spellings))
 
     def _events(
         self, session: Session, rows: Sequence[Row], as_of_date: date | None
@@ -672,7 +674,7 @@ class Repository(ABC):
         "Philips" means the whole manufacturer, but "Trilogy" and "1054260" stay as typed, so a
         product never widens to everything its maker sells. A known alias such as "BD" becomes its
         manufacturer, whose reports include those it filed on a device another firm cleared.
-        A part number typed with other spaces or hyphens becomes its stored spelling.
+        A part number typed with other spaces or hyphens brings its stored spellings.
         """
         name = clean(name)
         if not (key := _alias_key(name)):
@@ -839,8 +841,12 @@ class Repository(ABC):
         total = sum(row["n"] for row in makers)
         # "Respironics" is part of several names, while "Respironics, Inc." is all of Philips.
         partial = bool(name and not is_maker and not k_number and total)
+        spellings = filed_as if partial else []
         if partial:
             detail = f"Only reports with “{name}” in a brand, model, catalog number or company name"
+            if spellings:
+                stored = " or ".join(f"“{number}”" for number in spellings)
+                detail = f"Only reports with the model or catalog number {stored}, for “{name}”"
             note("maude_events", name, detail)
         whole = [row["name"] for row in makers if row["name"]]
         filed = [
@@ -880,6 +886,7 @@ class Repository(ABC):
             provenance=provenance[:20],
             total_mdrs_as_of=total,
             partial_name=name if partial else "",
+            number_spellings=spellings,
             whole_manufacturer=whole[0] if partial and len(whole) == 1 else "",
         )
 
@@ -984,17 +991,20 @@ class Repository(ABC):
             return RecallScope()  # A clearance and a name that no report has together.
         names = {(row["brand"], row["maker"]) for row in [*rows, *cleared]}
         # "Plum" covers every Plum, but only a word that starts a brand is a device name.
-        key = _alias_key(typed)
+        # A part number typed another way counts as it is stored.
+        spellings = [] if filters.is_manufacturer else filters.filed_as
+        searched = {name: _alias_key(name) for name in spellings or [typed]}
         names |= {
-            (typed, row["maker"])
+            (name, row["maker"])
             for row in rows
+            for name, key in searched.items()
             if key and not manufacturer and (
                 f"{_alias_key(row['brand'])} ".startswith(f"{key} ")
                 or key in (_alias_key(row["model"]), _alias_key(row["catalog"]))
             )
         }
         numbers: set[tuple[str, str, str]] = set()
-        if key and not k_number and not manufacturer:
+        if typed and not k_number and not manufacturer:
             carried = [{row["model"], row["catalog"]} for row in rows]
             # "Artis icono biplane" is also 11327600, because both find the same reports. "980" is
             # not another name for one of its variants, because it finds more.
@@ -1002,10 +1012,10 @@ class Repository(ABC):
             names_it = {
                 number
                 for number in set().union(*carried)
-                if _alias_key(number) == key or (
+                if _alias_key(number) in searched.values() or (
                     all(number in pair for pair in carried)
                     and total == self.count_asof_events(
-                        filters.model_copy(update={"brand_or_oem": number})
+                        filters.model_copy(update={"brand_or_oem": number, "filed_as": []})
                     )
                 )
             }
@@ -1019,7 +1029,7 @@ class Repository(ABC):
             k_numbers=[k_number] if k_number else unique(row["k"] for row in rows),
             manufacturer=manufacturer,
             devices=sorted(names),
-            typed=typed,
+            typed=next(iter(searched)),
             numbers=sorted(numbers),
         )
 

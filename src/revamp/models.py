@@ -162,7 +162,7 @@ class SearchFilters(BaseModel):
     filed_as: list[str] = Field(
         default_factory=list,
         description="Names `brand_or_oem` files under, for its reports on others' clearances, "
-        "or the other stored spellings of a part number.",
+        "or the stored spellings of a part number typed another way.",
     )
     is_manufacturer: bool = Field(
         default=False,
@@ -278,6 +278,8 @@ class ResolvedEntityProfile(BaseModel):
     total_mdrs_as_of: int = 0
     # Set when a name matched inside stored names and does not stand for a whole manufacturer.
     partial_name: str = ""
+    # The stored spellings of a part number that was typed with other spaces or hyphens.
+    number_spellings: list[str] = Field(default_factory=list)
     whole_manufacturer: str = ""
 
 
