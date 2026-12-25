@@ -9,6 +9,7 @@ import numpy as np
 import pytest
 
 from revamp.db import sqlite_store
+from revamp.db.repository import Repository
 from revamp.db.shared import rank_scores
 from revamp.db.sqlite_store import SQLiteRepository
 from revamp.ingest.codes import count_codes
@@ -75,6 +76,20 @@ def test_best_first_ranking_equals_scoring_every_report(
     assert [key for key, _ in found] == [key for key, _ in expected]
 
 
+@pytest.mark.parametrize("limit", [1, 3, 20, 1000])
+@pytest.mark.parametrize(
+    "scope", [{}, {"product_code": "CBK"}, {"as_of_date": date(2023, 2, 1)}], ids=str
+)
+def test_keyword_shortcut_equals_looking_every_match_up(
+    repo: SQLiteRepository, monkeypatch: pytest.MonkeyPatch, scope: dict, limit: int
+) -> None:
+    filters = SearchFilters(query_text="battery alarm in ward 3", **scope)
+    monkeypatch.setattr(sqlite_store, "_KEYWORD_DEPTH", 3)
+    short = repo.search_bm25(filters, limit)
+    monkeypatch.setattr(SQLiteRepository, "_best_keyword_matches", lambda *_: None)
+    assert short == repo.search_bm25(filters, limit) != []
+
+
 def test_equal_scores_are_ordered_by_report_and_not_by_when_they_were_read(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -130,3 +145,82 @@ def test_a_batch_is_indexed_with_one_read_of_the_keyword_index(repo: SQLiteRepos
     repo.upsert_maude_batch([_bundle(n, "new text") for n in range(1, 200)])
     repo._conn.set_trace_callback(None)
     assert sum("DELETE FROM maude_events_fts" in statement for statement in statements) == 1
+
+
+def test_a_dated_count_reads_the_index_of_visible_reports(repo: SQLiteRepository) -> None:
+    before = repo.data_sha256()
+    repo.refresh_statistics()
+    assert repo.data_sha256() == before
+    with repo._session() as session:
+        where, params = repo._matching(session, SearchFilters(as_of_date=date(2023, 9, 1)))
+        plan = session.rows(
+            f"EXPLAIN QUERY PLAN SELECT COUNT(*) FROM maude_events e WHERE {where}", params
+        )
+    assert "idx_maude_events_visible" in plan[0]["detail"]
+
+
+def test_a_manufacturer_count_reads_only_the_index(repo: SQLiteRepository) -> None:
+    repo.refresh_statistics()
+    with repo._session() as session:
+        plan = session.rows(
+            "EXPLAIN QUERY PLAN SELECT COUNT(*) FROM maude_events e "
+            "WHERE e.leakage_flagged = FALSE AND e.canonical_oem IN (?)",
+            ["PHILIPS"],
+        )
+    assert "COVERING INDEX idx_maude_events_visible" in plan[0]["detail"]
+
+
+@pytest.mark.parametrize("limit", [1, 4, 7, 1000])
+@pytest.mark.parametrize("codes", [["8100"], ["8100", "8015"], ["8015", "8100", "ZZ-9"]], ids=str)
+def test_stopping_early_finds_the_same_codes(
+    repo: SQLiteRepository, monkeypatch: pytest.MonkeyPatch, codes: list[str], limit: int
+) -> None:
+    texts = ["8100 only", "neither", "8100 with 8015", "unit 81005", "8015 only"]
+    repo.upsert_maude_batch([_bundle(n, texts[n % 5]) for n in range(1, 60)])
+    monkeypatch.setattr(sqlite_store, "_CODE_CHECKS", 5)
+    found = repo.search_exact_code(SearchFilters(), codes, limit)
+    monkeypatch.setattr(SQLiteRepository, "_code_rows", Repository._code_rows)
+    assert found == repo.search_exact_code(SearchFilters(), codes, limit) != []
+
+
+def test_a_common_code_is_not_checked_in_every_report(
+    repo: SQLiteRepository, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo.upsert_maude_batch([_bundle(n, f"error 8100 on unit {n}") for n in range(1, 101)])
+    checked: list[str] = []
+
+    def has_code(code: str, *_: str | None) -> int:
+        checked.append(code)
+        return 1
+
+    repo._conn.create_function("has_code", -1, has_code, deterministic=True)
+    monkeypatch.setattr(sqlite_store, "_CODE_CHECKS", 10)
+    assert len(repo.search_exact_code(SearchFilters(), ["8100"], limit=15)) == 15
+    assert len(checked) == 20
+
+
+@pytest.mark.parametrize("scope", [{}, {"as_of_date": date(2023, 9, 1)}], ids=str)
+def test_code_candidates_are_listed_from_an_index_alone(
+    repo: SQLiteRepository, scope: dict
+) -> None:
+    repo.refresh_statistics()
+    statements: list[str] = []
+    repo._conn.set_trace_callback(statements.append)
+    assert repo.search_exact_code(SearchFilters(**scope), ["ward"])
+    repo._conn.set_trace_callback(None)
+    [listing] = [sql for sql in statements if "+e.date_received" in sql]
+    plan = [row[3] for row in repo._conn.execute("EXPLAIN QUERY PLAN " + listing)]
+    assert "COVERING INDEX idx_maude_events_visible" in plan[0]
+
+
+def test_a_small_scope_is_ranked_once(repo: SQLiteRepository) -> None:
+    repo.upsert_maude_batch(
+        [_bundle(n, "battery alarm", brand_name="OWB") for n in range(500, 503)]
+    )
+    repo._conn.execute("UPDATE maude_events SET product_code = 'OWB' WHERE brand_name = 'OWB'")
+    statements: list[str] = []
+    repo._conn.set_trace_callback(statements.append)
+    filters = SearchFilters(query_text="battery alarm", product_code="OWB")
+    assert len(repo.search_bm25(filters, limit=10)) == 3
+    repo._conn.set_trace_callback(None)
+    assert sum("bm25(" in sql for sql in statements) == 1

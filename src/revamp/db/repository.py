@@ -238,6 +238,9 @@ class Repository(ABC):
     def _index_text(self, session: Session, events: Sequence[Row]) -> None:
         """Update the keyword index after `events` were written."""
 
+    def refresh_statistics(self) -> None:  # noqa: B027
+        """Tell the query planner what is stored, after a load. PostgreSQL does this by itself."""
+
     # --- Writing ---
 
     def _upsert(
@@ -655,23 +658,33 @@ class Repository(ABC):
         codes = unique(clean(code).upper() for code in code_tokens)
         if not codes:
             return []
-        count, count_params, may_match, may_match_params = self._code_match(codes)
         with self._session() as session:
             where, params = self._matching(session, filters)
-            rows = session.rows(
-                f"""
-                SELECT mdr_report_key, score FROM (
-                    SELECT e.mdr_report_key, e.date_received, {count} AS score
-                    FROM maude_events e
-                    WHERE {may_match} AND {where}
-                ) matched
-                WHERE score > 0
-                ORDER BY score DESC, date_received DESC, mdr_report_key
-                LIMIT ?
-                """,
-                [*count_params, *may_match_params, *params, limit],
-            )
+            rows = self._code_rows(session, codes, where, params, limit)
             return [(row["mdr_report_key"], float(row["score"])) for row in rows]
+
+    def _code_rows(
+        self,
+        session: Session,
+        codes: Sequence[str],
+        where: str,
+        params: Sequence[Any],
+        limit: int,
+    ) -> list[Row]:
+        count, count_params, may_match, may_match_params = self._code_match(codes)
+        return session.rows(
+            f"""
+            SELECT mdr_report_key, score FROM (
+                SELECT e.mdr_report_key, e.date_received, {count} AS score
+                FROM maude_events e
+                WHERE {may_match} AND {where}
+            ) matched
+            WHERE score > 0
+            ORDER BY score DESC, date_received DESC, mdr_report_key
+            LIMIT ?
+            """,
+            [*count_params, *may_match_params, *params, limit],
+        )
 
     def get_missing_embedding_texts(self, limit: int = 1000) -> list[tuple[str, str]]:
         """Return `(text_sha256, earliest_description)` for texts that have no embedding yet."""

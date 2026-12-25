@@ -23,6 +23,7 @@ from revamp.db.repository import (
     Row,
     Scores,
     Session,
+    chunks,
     unique,
 )
 from revamp.db.shared import rank_scores
@@ -34,11 +35,16 @@ from revamp.models import SearchFilters
 _FTS_BM25_WEIGHTS_SQL = ", ".join(
     str(weight) for weight in (0.0, *(weight for _, weight in LEXICAL_FIELD_WEIGHTS))
 )
+_FTS_SCORE_SQL = f"ROUND(-bm25(maude_events_fts, {_FTS_BM25_WEIGHTS_SQL}), 6)"
 _FTS_COLUMNS = ("mdr_report_key", *(column for column, _ in LEXICAL_FIELD_WEIGHTS))
 # A search that matches no more reports than this reads them all to rank them by meaning.
 _FEW_REPORTS = 20_000
 # Otherwise it goes through the narratives best first, starting with this many.
 _FIRST_NARRATIVES = 100
+# A keyword search looks up this many times the reports it was asked for before it tries them all.
+_KEYWORD_DEPTH = 10
+# A code search checks this many reports at a time.
+_CODE_CHECKS = 1000
 # Stored as text in a column whose name carries this suffix.
 _JSON_SUFFIX = "_json"
 _JSON_COLUMNS = frozenset(
@@ -204,6 +210,10 @@ CREATE INDEX IF NOT EXISTS idx_maude_events_visible ON maude_events (
     product_code, date_received, earliest_text_key, canonical_oem, raw_manufacturer, brand_name,
     model_number, catalog_number, pma_pmn_number, event_type, mdr_report_key,
     earliest_description_sha256, leakage_flagged
+) WHERE leakage_flagged = FALSE;
+-- The same for a manufacturer, with only what a search reads.
+CREATE INDEX IF NOT EXISTS idx_maude_events_visible_oem ON maude_events (
+    canonical_oem, date_received, mdr_report_key, earliest_description_sha256, leakage_flagged
 ) WHERE leakage_flagged = FALSE;
 
 CREATE VIRTUAL TABLE IF NOT EXISTS maude_events_fts USING fts5(
@@ -394,6 +404,11 @@ class SQLiteRepository(Repository):
         with self._lock:
             self._conn.executescript(_SQLITE_SCHEMA_SQL)
 
+    def refresh_statistics(self) -> None:
+        # Without these, a search with a cutoff date picks an index that reads most of the table.
+        with self._lock, self._conn:
+            self._conn.execute("ANALYZE")
+
     def close(self) -> None:
         with self._lock:
             self._conn.close()
@@ -477,23 +492,101 @@ class SQLiteRepository(Repository):
         terms = query_terms(filters.query_text)
         if not terms:
             return []
+        match = " OR ".join(f'"{term}"' for term in terms)
         with self._session() as session:
             where, params = self._matching(session, filters)
-            rows = session.rows(
-                f"""
-                SELECT
-                    e.mdr_report_key,
-                    ROUND(-bm25(maude_events_fts, {_FTS_BM25_WEIGHTS_SQL}), 6) AS score
-                FROM maude_events_fts
-                JOIN maude_events e ON e.mdr_report_key = maude_events_fts.mdr_report_key
-                WHERE maude_events_fts MATCH ?
-                  AND {where}
-                ORDER BY score DESC, e.mdr_report_key ASC
-                LIMIT ?
-                """,
-                [" OR ".join(f'"{term}"' for term in terms), *params, limit],
-            )
+            rows = self._best_keyword_matches(session, match, where, params, limit)
+            if rows is None:
+                rows = session.rows(
+                    f"""
+                    -- Not a join, which would read the whole record of every match from disk.
+                    SELECT mdr_report_key, {_FTS_SCORE_SQL} AS score
+                    FROM maude_events_fts
+                    WHERE maude_events_fts MATCH ?
+                      AND mdr_report_key IN (
+                          SELECT e.mdr_report_key FROM maude_events e WHERE {where}
+                      )
+                    ORDER BY score DESC, mdr_report_key ASC
+                    LIMIT ?
+                    """,
+                    [match, *params, limit],
+                )
         return rank_scores(((row["mdr_report_key"], row["score"]) for row in rows), limit)
+
+    @staticmethod
+    def _best_keyword_matches(
+        session: Session, match: str, where: str, params: Sequence[Any], limit: int
+    ) -> list[Row] | None:
+        """Look up only the best matches, or return None if too few of them pass the filters.
+
+        A long query matches a third of all reports, and looking each one up takes longer than
+        ranking them.
+        """
+        [[in_scope, everything]] = [
+            row.values()
+            for row in session.rows(
+                f"SELECT (SELECT COUNT(*) FROM maude_events e WHERE {where}) AS in_scope, "
+                "(SELECT COUNT(*) FROM maude_events WHERE leakage_flagged = FALSE) AS everything",
+                params,
+            )
+        ]
+        if in_scope * _KEYWORD_DEPTH < everything:  # Too few of the best would be in scope.
+            return None
+        depth = limit * _KEYWORD_DEPTH
+        best = session.rows(
+            f"SELECT rowid AS id, {_FTS_SCORE_SQL} AS score FROM maude_events_fts "
+            "WHERE maude_events_fts MATCH ? ORDER BY score DESC LIMIT ?",
+            [match, depth + 1],
+        )
+        complete = len(best) <= depth
+        if not complete:  # More reports may share the last score, so leave that score out.
+            best = [row for row in best if row["score"] > best[-1]["score"]]
+        scores = {row["id"]: row["score"] for row in best}
+        rows = session.rows(
+            "SELECT e.mdr_report_key, f.rowid AS id FROM maude_events_fts f "
+            "JOIN maude_events e ON e.mdr_report_key = f.mdr_report_key "
+            f"WHERE f.rowid IN (SELECT value FROM json_each(?)) AND {where}",
+            [list(scores), *params],
+        )
+        if not complete and len(rows) < limit:
+            return None
+        return [{**row, "score": scores[row["id"]]} for row in rows]
+
+    def _code_rows(
+        self,
+        session: Session,
+        codes: Sequence[str],
+        where: str,
+        params: Sequence[Any],
+        limit: int,
+    ) -> list[Row]:
+        """Check reports newest first, and stop once `limit` of them contain every code.
+
+        One code can be in most reports, and checking a report reads its whole record from disk.
+        """
+        count, count_params, may_match, may_match_params = self._code_match(codes)
+        # Each + steers SQLite away from an index that would send it to the table for every report.
+        newest = session.rows(
+            f"SELECT e.mdr_report_key FROM maude_events e WHERE {may_match} AND {where} "
+            "ORDER BY +e.date_received DESC, e.mdr_report_key",
+            [*may_match_params, *params],
+        )
+        found: list[Row] = []
+        complete = 0
+        for keys in chunks([row["mdr_report_key"] for row in newest], _CODE_CHECKS):
+            scores = {
+                row["mdr_report_key"]: row["score"]
+                for row in session.rows(
+                    f"SELECT e.mdr_report_key, {count} AS score FROM maude_events e "
+                    "WHERE e.mdr_report_key IN (SELECT value FROM json_each(?))",
+                    [*count_params, keys],
+                )
+            }
+            found += [{"mdr_report_key": key, "score": scores[key]} for key in keys if scores[key]]
+            complete += sum(score == len(codes) for score in scores.values())
+            if complete >= limit:
+                break
+        return sorted(found, key=lambda row: -row["score"])[:limit]  # Stable, so newest first.
 
     def _code_match(self, codes: Sequence[str]) -> tuple[str, list[Any], str, list[Any]]:
         columns = "e.extracted_codes_text, e.earliest_description, e.model_number, e.catalog_number"
@@ -504,7 +597,7 @@ class SQLiteRepository(Repository):
         return (
             " + ".join(f"has_code(?, {columns})" for _ in codes),
             [*codes],
-            "e.mdr_report_key IN "
+            "+e.mdr_report_key IN "
             "(SELECT mdr_report_key FROM maude_events_fts WHERE maude_events_fts MATCH ?)",
             [" OR ".join(f'"{phrase}"' for phrase in phrases)],
         )
