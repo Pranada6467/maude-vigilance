@@ -303,7 +303,7 @@ def test_a_trademark_sign_is_optional(store) -> None:
             _device("9", "", "CBK", "Alaris Pump"),
         ]
     )
-    for name in ("ALARIS® PUMP", "alaris pump", "Alaris™  Pump"):
+    for name in ("ALARIS® PUMP", "alaris pump", "Alaris™  Pump", "Alaris-Pump"):
         assert _load(store, brand_or_oem=name).entity.total_mdrs_as_of == 3
     assert _load(store, brand_or_oem="Trilogy 100™").entity.total_mdrs_as_of == 1
     assert store.name_scope("Philips®") == ("PHILIPS", True, [])
@@ -318,7 +318,34 @@ def test_a_product_filed_as_a_manufacturer_stays_a_product(store) -> None:
         ]
     )
     assert _load(store, brand_or_oem="980 Ventilator™").entity.total_mdrs_as_of == 1
+    assert _load(store, brand_or_oem="980-Ventilator").entity.total_mdrs_as_of == 1
     assert store.name_scope("Old Firm")[:2] == ("PHILIPS", True)
+
+
+def test_a_legal_name_is_its_firm_even_when_filed_as_a_brand(store) -> None:
+    unit = _device("8", "", "CBK", "HAMILTON MEDICAL AG")
+    unit.event.canonical_oem = "HAMILTON MEDICAL"
+    store.upsert_maude_batch([unit])
+    for name in ("Hamilton Medical", "HAMILTON MEDICAL AG", "Hamilton Medical, Inc."):
+        assert store.name_scope(name)[:2] == ("HAMILTON MEDICAL", True)
+
+
+def test_a_firm_has_the_recalls_it_issued_for_another_firms_device(store) -> None:
+    recall = _recall("Z-ISSUED", "SIGMA", "K999999")
+    recall.recalling_firm = "Philips North America"
+    store.upsert_recall_events([recall])
+    issued = {"Z-ISSUED": "Recalled by Philips North America"}
+    for name in ("Philips", "Philips North America"):
+        assert _linked(store, brand_or_oem=name) == issued
+    assert _linked(store, brand_or_oem="Trilogy") == {}
+
+
+def test_an_accented_product_name_matches_itself(store) -> None:
+    store.upsert_maude_batch([_device("8", "", "CBK", "BOMBA DE INFUSIÓN PLUM 360¿")])
+    for name in ("BOMBA DE INFUSIÓN PLUM 360¿", "infusión plum 360"):
+        assert _load(store, brand_or_oem=name).entity.total_mdrs_as_of == 1
+    with pytest.raises(LookupError):
+        _load(store, brand_or_oem="泵 Plum 360")
 
 
 def test_punctuation_does_not_change_the_manufacturer(store) -> None:
@@ -377,6 +404,18 @@ def test_a_filing_firm_covers_devices_another_firm_cleared(store) -> None:
         assert evidence.entity.total_mdrs_as_of == len(evidence.recent_events) == 3
         assert note in [row["detail"] for row in evidence.entity.provenance]
         assert _linked(store, brand_or_oem=name) == {"Z-EMV": "Names clearance K100008"}
+    # A firm that is credited with nothing is still known by the first word of its name.
+    store.upsert_oem_aliases(
+        [
+            OemAliasRecord(
+                alias_norm="vyaire inc", raw_name="VYAIRE INC", canonical_oem="VYAIRE MEDICAL"
+            )
+        ]
+    )
+    lone = _device("6", "K100008", "CBK", "LTV")
+    lone.event.raw_manufacturer, lone.event.canonical_oem = "VYAIRE INC", "IMPACT"
+    store.upsert_maude_batch([lone])
+    assert store.name_scope("Vyaire") == ("VYAIRE MEDICAL", True, ["VYAIRE INC"])
     # "Medical" is part of the filing name, but nobody files as "Medical".
     details = [row["detail"] for row in _load(store, brand_or_oem="Medical").entity.provenance]
     assert not any("were filed by" in detail for detail in details)

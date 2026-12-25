@@ -7,6 +7,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from revamp.ingest.entity_resolution import canonicalize_oem_name
 from revamp.models import LinkedRecallSummary, TimelineBucket
 
 # Words that say what a product is or does, not which one it is.
@@ -95,8 +96,11 @@ def _link_reason(row: Mapping[str, Any], scope: RecallScope) -> str:
     if shared := [k for k in listed if k in wanted]:
         return f"Names clearance {', '.join(shared)}"
     maker = row["canonical_oem"].strip().lower()
-    if maker and maker == scope.manufacturer.strip().lower():
-        return f"Recalled by {row['canonical_oem']}"
+    # A firm can recall a device another firm cleared, as Baxter did with SIGMA's pumps.
+    if scope.manufacturer and scope.manufacturer in (
+        row["canonical_oem"], canonicalize_oem_name(row["recalling_firm"])
+    ):
+        return f"Recalled by {row['recalling_firm'].strip() or scope.manufacturer}"
     if not listed:
         names = [name for name, owner in scope.devices if owner.strip().lower() == maker]
         about = row["product_description"]

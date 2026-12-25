@@ -82,8 +82,8 @@ def escape_like(text: str) -> str:
 
 
 # Words that end a firm's name without telling it apart.
-_COMPANY_WORDS = frozenset(
-    {"ag", "co", "company", "corp", "corporation", "gmbh", "inc", "kgaa", "llc", "ltd", "medical"}
+_LEGAL_FORMS = frozenset(
+    {"ag", "co", "company", "corp", "corporation", "gmbh", "inc", "kgaa", "llc", "ltd"}
 )
 
 
@@ -92,13 +92,13 @@ def _alias_key(text: str) -> str:
 
 
 def _plain(column: str) -> str:
-    """Return SQL for a lowercase name without trademark signs, so "CADD®-Solis" is "cadd-solis".
+    """Return SQL for a lowercase name without signs or hyphens: "CADD®-Solis" is "cadd solis".
 
     FDA's files also hold such signs as a stray "¿".
     """
     for mark in _MARKS:
         column = f"REPLACE({column}, '{mark}', '')"
-    return f"LOWER(REPLACE({column}, '  ', ' '))"
+    return f"LOWER(REPLACE(REPLACE({column}, '-', ' '), '  ', ' '))"
 
 
 def one_of(column: str, values: Sequence[Any]) -> str:
@@ -479,11 +479,17 @@ class Repository(ABC):
                 "canonical_oem", "brand_name", "raw_manufacturer", "model_number", "catalog_number"
             )
             matches = [f"{_plain(f'e.{c}')} LIKE ? ESCAPE '\\'" for c in columns]
-            name = " ".join(_MARKS_RE.sub("", filters.brand_or_oem).split())
+            name = " ".join(_MARKS_RE.sub("", filters.brand_or_oem).replace("-", " ").split())
             if filters.filed_as:
                 matches.append(one_of("e.raw_manufacturer", filters.filed_as))
             clauses.append(f"({' OR '.join(matches)})")
-            params += [f"%{escape_like(name)}%"] * len(columns)
+            # SQLite cannot lowercase accented capitals, so any one character may stand there.
+            pattern = "".join(
+                "_" if not char.isascii() and char.isalpha() and char.upper() != char.lower()
+                else char
+                for char in escape_like(name)
+            )
+            params += [f"%{pattern}%"] * len(columns)
             params += filters.filed_as
         if event_types := unique(map(clean, filters.event_types)):
             clauses.append(one_of("e.event_type", event_types))
@@ -623,41 +629,43 @@ class Repository(ABC):
             return NameScope(name)
         # "Dräger", "Draeger" and "Drager" shorten a manufacturer's one-word name. Only the whole
         # input may name it: "Dräger Evita V300" is a product.
-        words = [word for word in key.split() if word not in _COMPANY_WORDS]
+        words = [word for word in key.split() if word not in _LEGAL_FORMS]
+        plain = " ".join(words)  # "Hamilton Medical AG" is Hamilton Medical.
+        words = [word for word in words if word != "medical"]
         short = words[0] if len(words) == 1 and len(words[0]) > 4 else ""
         owner = _alias_key(canonicalize_oem_name(short)) if short else ""
         with self._session() as session:
-            credited = session.rows("SELECT DISTINCT canonical_oem FROM maude_events")
+            rows = session.rows("SELECT DISTINCT canonical_oem, raw_manufacturer FROM maude_events")
+            filers = self._known_makers(session, unique(row["raw_manufacturer"] for row in rows))
+            firms = sorted({row["canonical_oem"] for row in rows} | set(filers.values()))
             makers = [
-                row
-                for row in credited
-                if (maker := _alias_key(row["canonical_oem"]))
+                firm
+                for firm in firms
+                if (maker := _alias_key(firm))
                 and (
-                    f"{maker} ".startswith(f"{key} ")
+                    maker == plain
+                    or f"{maker} ".startswith(f"{key} ")
                     or maker == owner
                     and maker.replace("ae", "a").startswith(short.replace("ae", "a"))
                 )
             ]
             if len(makers) != 1:
-                makers = session.rows(
-                    "SELECT canonical_oem FROM oem_aliases WHERE alias_norm = ? LIMIT 1", [key]
-                )
+                makers = list(self._known_makers(session, [name]).values())
                 # A name that reports use as a brand is a product, even if it is an alias too:
                 # "980 VENTILATOR" was once filed as the manufacturer.
                 if makers:
                     brands = session.rows("SELECT DISTINCT brand_name FROM maude_events")
                     if any(_alias_key(row["brand_name"]) == key for row in brands):
                         makers = []
+            if not makers:  # Recalls hold more legal names, such as "Philips North America".
+                recallers = session.rows("SELECT DISTINCT recalling_firm FROM recall_events")
+                if any(_alias_key(row["recalling_firm"]) == key for row in recallers):
+                    makers = [firm for firm in firms if firm == canonicalize_oem_name(name)]
             if not makers:
                 return NameScope(name)
-            maker = makers[0]["canonical_oem"]
-            rows = session.rows(
-                "SELECT DISTINCT raw_manufacturer AS name FROM maude_events "
-                "WHERE canonical_oem != ? AND raw_manufacturer != '' ORDER BY name",
-                [maker],
-            )
-            known = self._known_makers(session, [row["name"] for row in rows])
-        return NameScope(maker, True, [raw for raw, owner in known.items() if owner == maker])
+        others = {row["raw_manufacturer"] for row in rows if row["canonical_oem"] != makers[0]}
+        filed_as = [raw for raw, firm in filers.items() if firm == makers[0] and raw in others]
+        return NameScope(makers[0], True, sorted(filed_as))
 
     @staticmethod
     def _known_makers(session: Session, raw_names: Sequence[str]) -> dict[str, str]:

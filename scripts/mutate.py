@@ -323,10 +323,28 @@ MUTANTS = [
         '                        pass\n',
     ),
     Mutant(
+        "scope: a legal name is a brand",
+        STORE,
+        '                    maker == plain\n                    or f',
+        '                    f',
+    ),
+    Mutant(
         "scope: a trademark sign hides reports",
         STORE,
         '    for mark in _MARKS:',
         '    for mark in ():',
+    ),
+    Mutant(
+        "recalls: a firm loses those it issued for another's device",
+        SHARED,
+        'canonicalize_oem_name(row["recalling_firm"])',
+        '""',
+    ),
+    Mutant(
+        "scope: a recalling firm's legal name is unknown",
+        STORE,
+        'if any(_alias_key(row["recalling_firm"]) == key for row in recallers):',
+        'if False:',
     ),
     # --- Date cutoff and watermark ---
     Mutant(

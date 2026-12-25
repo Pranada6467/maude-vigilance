@@ -245,6 +245,11 @@ export function App() {
     );
   };
 
+  // Choosing the device already on screen keeps its search, its address and its exports.
+  const isLoadedScope = (scope: ParsedDeviceScope): boolean =>
+    activeScope !== null && describeScope(activeScope) === describeScope(scope)
+    && activeScope.product_code === scope.product_code;
+
   const handleResolveSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const scope = parseDeviceInput(deviceInput);
@@ -253,10 +258,8 @@ export function App() {
       return;
     }
     setActiveScenarioId(null);
-    const sameScope = activeScope && describeScope(activeScope) === describeScope(scope)
-      && activeScope.product_code === scope.product_code;
     void loadEntity({ scope, asOfDate, jumpContext: null }, deviceInput.trim(),
-      { preserveSearch: Boolean(sameScope) });
+      { preserveSearch: isLoadedScope(scope) });
   };
 
   const handleQuickPick = (item: TopEntityItem) => {
@@ -268,7 +271,8 @@ export function App() {
         };
     const label = item.k_number || item.canonical_oem || item.product_code;
     setActiveScenarioId(null);
-    void loadEntity({ scope, asOfDate, jumpContext: null }, label);
+    void loadEntity({ scope, asOfDate, jumpContext: null }, label,
+      { preserveSearch: isLoadedScope(scope) });
   };
 
   const handleCutoffChange = (nextDate: string) => {

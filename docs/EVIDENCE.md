@@ -135,7 +135,7 @@ The last row is mostly ages, dates, ranges and quantities, so being harder to fi
 | | Caught |
 | --- | --- |
 | Audit's 23 breaks, before | 16 |
-| All 182 breaks now | 182 |
+| All 185 breaks now | 185 |
 
 The audit's breaks are all covered. Two were in precursor code that has been deleted. Several separate cutoff breaks are now one, because the rule is written once. Two breaks turned out to change nothing, so the redundant code behind them was deleted instead: a recall phrase already covered by `recall`, and a second merge of excluded words. The PostgreSQL connection code is not covered by this script, because it needs a server.
 
@@ -205,6 +205,8 @@ for a pump are left out of that pump's page
 A manufacturer's reports now include those it filed on a device another firm cleared, such as the
 seven that Covidien filed on a Newport ventilator. The page says so
 (`test_a_filing_firm_covers_devices_another_firm_cleared`).
+Its recalls include those it issued for such a device: "Baxter" had missed 12 of the 40 it issued
+(`test_a_firm_has_the_recalls_it_issued_for_another_firms_device`).
 
 The first review also found two story reports that the workbench's own cutoff hides, and an
 "Overheating" group whose reports described patient burns. Both are fixed.
