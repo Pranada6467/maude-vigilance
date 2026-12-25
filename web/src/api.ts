@@ -36,22 +36,28 @@ export function parseDeviceInput(raw: string): ParsedDeviceScope {
   return { brand_or_oem: trimmed };
 }
 
+/** This app's own "nothing matches". A host that is down also answers 404, but without a reason. */
+export class NotFoundError extends Error {}
+
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   const resp = await fetch(url, init);
   if (!resp.ok) {
     let detail = `HTTP ${resp.status}`;
+    let notFound = false;
     try {
       const body = (await resp.json()) as {
         detail?: string | { loc?: (string | number)[]; msg: string }[];
       };
-      if (typeof body.detail === "string") detail = body.detail;
-      else if (Array.isArray(body.detail)) {
+      if (typeof body.detail === "string") {
+        detail = body.detail;
+        notFound = resp.status === 404;
+      } else if (Array.isArray(body.detail)) {
         detail = body.detail.map(({ loc, msg }) => `${loc?.at(-1) ?? "input"}: ${msg}`).join("; ");
       }
     } catch {
       // keep status text
     }
-    throw new Error(detail);
+    throw notFound ? new NotFoundError(detail) : new Error(detail);
   }
   return (await resp.json()) as T;
 }
