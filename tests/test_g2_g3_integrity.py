@@ -35,6 +35,9 @@ from test_eval_integrity import VENT_K, _events, _received, _seed_recall
         ("NEWPORT MEDICAL INSTRUMENT, INC.", "NEWPORT MEDICAL INSTRUMENTS"),
         ("NEWPORT MEDICAL INSTRUMENTS, INC.", "NEWPORT MEDICAL INSTRUMENTS"),
         ("ACME PUMPS D/B/A FASTFLOW", "ACME PUMPS"),
+        ("Sigma Intl.", "BAXTER"),
+        ("Sigma Intl. General Medical Apparatus, Inc.", "BAXTER"),
+        ("Cardinal Health 303,Inc.", "BECTON DICKINSON"),
     ],
 )
 def test_entity_specific_names(raw: str, expected: str) -> None:
@@ -45,6 +48,8 @@ def test_entity_specific_names(raw: str, expected: str) -> None:
     ("raw", "wrong_parent"),
     [
         ("CARDINAL HEALTH, INC.", "BECTON DICKINSON"),
+        ("Cardinal Health 200, LLC", "BECTON DICKINSON"),
+        ("Sigma Chemical Co.", "BAXTER"),
         ("ABBOTT LABORATORIES", "ICU MEDICAL"),
         ("MALLINCKRODT, INC.", "MEDTRONIC"),
     ],

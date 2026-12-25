@@ -62,10 +62,12 @@ _CORP_SUFFIX_RE = re.compile(
 # Deterministic MedTech M&A and corporate division parent mappings.
 # Evaluated against the punctuation-normalized, suffix-stripped uppercase string.
 _PARENT_RULES: tuple[tuple[re.Pattern[str], str], ...] = (
-    # Becton Dickinson (CareFusion / Alaris / Pyxis)
+    # Becton Dickinson (CareFusion / Alaris / Pyxis). Cardinal Health 303 made the Alaris pumps and
+    # became CareFusion 303. The rest of Cardinal Health is another firm.
     (
         re.compile(
-            r"\b(?:BECTON\s+DICKINSON|CAREFUSION|ALARIS|PYXIS|BD\s+MEDICAL|BD\s+ALARIS)\b|^BD$"
+            r"\b(?:BECTON\s+DICKINSON|CAREFUSION|ALARIS|PYXIS|BD\s+MEDICAL|BD\s+ALARIS|"
+            r"CARDINAL\s+HEALTH\s+303)\b|^BD$"
         ),
         "BECTON DICKINSON",
     ),
@@ -116,9 +118,9 @@ _PARENT_RULES: tuple[tuple[re.Pattern[str], str], ...] = (
         re.compile(r"\b(?:DRAEGERWERK|DRAEGER)\b"),
         "DRAEGERWERK",
     ),
-    # Baxter (Baxter Healthcare / Sigma)
+    # Baxter (Baxter Healthcare / Sigma International). "Sigma" alone is also a chemical company.
     (
-        re.compile(r"\b(?:BAXTER|SIGMA\s+INTERNATIONAL)\b"),
+        re.compile(r"\b(?:BAXTER|SIGMA\s+(?:INTERNATIONAL|INTL))\b"),
         "BAXTER",
     ),
     # ICU Medical (Hospira / Plum / LifeCare)
