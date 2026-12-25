@@ -13,8 +13,9 @@ reports on the app's three device codes.
 - **Query:** the recall's stated reason, over every searchable report on that device code and with
   no cutoff date.
 - **Pool:** the first ten different narratives from each of five methods: the current search, the
-  hybrid it replaced, keywords, meaning, and newest first. Up to three reports whose hidden
-  paperwork names the recall are added, to check the grader.
+  hybrid it replaced, keywords, meaning, and newest first. Up to eight reports whose hidden
+  paperwork names the recall are added, to check the grader. (It was three. Only seven recalls have
+  such reports, so it was raised after the first pool was drawn and before anything was graded.)
 - **Grading:** the reports are shuffled and nothing says which method found them.
   - **2, same fault:** the same part or function fails in the way the recall describes.
   - **1, related:** the same symptom, but the text does not show it is this fault, or only part of

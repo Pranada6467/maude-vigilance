@@ -10,17 +10,20 @@ protocol. The sheet never says which method found a report.
 
 from __future__ import annotations
 
+import gzip
 import hashlib
 import json
 import sys
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Iterable, Sequence
+from concurrent.futures import ProcessPoolExecutor
+from functools import cache
 from pathlib import Path
 from statistics import fmean
 from typing import Any
 
-from build_benchmark import _codes_by_recall, load_recalls
-from fetch_benchmark_data import APP_CODES
+from build_benchmark import Linker, _codes_by_recall, load_recalls
+from fetch_benchmark_data import APP_CODES, BENCH_DIR
 from score_benchmark import by_firm, previous_hybrid
 
 from revamp.db.sqlite_store import SQLiteRepository
@@ -32,7 +35,8 @@ KEY = Path("docs/answer-key.json")
 PER_CODE = 16
 PER_FIRM = 4
 DEPTH = 10
-PLANTED = 3
+PLANTED = 8
+WORKERS = 4
 MODES = ("hybrid", "previous", "bm25", "dense", "newest")
 # Left out after reading the recall's own text, before any search ran.
 SCREENED_OUT = {
@@ -115,15 +119,43 @@ def rankings(retriever: HybridRetriever, recall: dict[str, Any]) -> dict[str, li
     return {mode: distinct(repo, keys[mode])[:DEPTH] for mode in MODES}
 
 
+@cache
+def _linker() -> Linker:
+    return Linker(load_recalls())
+
+
+def _named_in(part: Path) -> list[tuple[str, str]]:
+    found = []
+    with gzip.open(part, "rt", encoding="utf-8") as lines:
+        for line in lines:
+            raw = json.loads(line)
+            if box_h9 := raw.get("removal_correction_number", ""):
+                found += [(rid, raw["mdr_report_key"]) for rid in _linker()(box_h9)]
+    return found
+
+
+def reports_naming_a_recall() -> dict[str, list[str]]:
+    """Read every saved report's hidden Box H9, which search never sees."""
+    named: dict[str, list[str]] = defaultdict(list)
+    with ProcessPoolExecutor(WORKERS) as workers:
+        for found in workers.map(_named_in, sorted((BENCH_DIR / "parts").glob("*.jsonl.gz"))):
+            for rid, key in found:
+                named[rid].append(key)
+    return named
+
+
 def pool(database: str, sheet: str) -> None:
     repo = SQLiteRepository(database)
     retriever = HybridRetriever(repo)
     key = json.loads(KEY.read_text(encoding="utf-8"))
-    rows, planted = [], {}
+    rows, planted, h9 = [], {}, reports_naming_a_recall()
     for recall in key["recalls"]:
         found = {sha: k for ranked in rankings(retriever, recall).values() for sha, k in ranked}
         # Reports whose hidden paperwork names this recall, to check the grader against.
-        named = distinct(repo, sorted(repo.get_h9_positives_for_recall(recall["id"]), key=order))
+        events = repo.fetch_events_by_keys(h9.get(recall["id"], []))
+        same_code = [k for k, e in events.items() if e.product_code == recall["product_code"]]
+        keys = sorted(same_code, key=order)
+        named = distinct(repo, keys)
         planted[recall["id"]] = [sha for sha, _ in named[:PLANTED]]
         found = {**dict(named[:PLANTED]), **found}
         events = repo.fetch_events_by_keys(list(found.values()))
