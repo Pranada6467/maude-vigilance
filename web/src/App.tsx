@@ -42,6 +42,12 @@ interface DemoScenario {
 const SEARCH_MODES: RetrievalMode[] = ["hybrid", "bm25", "exact_code", "dense"];
 const DEMO_SCENARIOS = demos as DemoScenario[];
 
+interface Searched {
+  query: string;
+  mode: RetrievalMode;
+  compare: boolean;
+}
+
 interface EntityRequest {
   scope: ParsedDeviceScope;
   asOfDate: string;
@@ -82,18 +88,18 @@ export function App() {
   const [resolveError, setResolveError] = useState<string | null>(null);
   const [activeScenarioId, setActiveScenarioId] = useState<string | null>(null);
   // The search that ran, which exports repeat. Comparing shows every method, so it exports hybrid.
-  const [searched, setSearched] = useState<{ query: string; mode: RetrievalMode }>(() => {
-    const mode = new URLSearchParams(window.location.search).get("mode");
-    return { query: "", mode: SEARCH_MODES.find((known) => known === mode) ?? "hybrid" };
+  const [searched, setSearched] = useState<Searched>(() => {
+    const params = new URLSearchParams(window.location.search);
+    return {
+      query: "",
+      mode: SEARCH_MODES.find((known) => known === params.get("mode")) ?? "hybrid",
+      compare: ["1", "true"].includes(params.get("compare") ?? ""),
+    };
   });
   const [injectedCodeQuery, setInjectedCodeQuery] = useState<{ query: string; seq: number }>();
   const injectQuery = (query: string) =>
     setInjectedCodeQuery((prev) => ({ query, seq: (prev?.seq ?? 0) + 1 }));
   const [compareModeTrigger, setCompareModeTrigger] = useState(0);
-  const [initialCompareMode] = useState<boolean>(() => {
-    const params = new URLSearchParams(window.location.search);
-    return params.get("compare") === "1" || params.get("compare") === "true";
-  });
   const [evalOpen, setEvalOpen] = useState(false);
   const closeEval = useCallback(() => setEvalOpen(false), []);
 
@@ -156,7 +162,7 @@ export function App() {
             asOfDate: effectiveCutoff,
             jumpContext: null,
             followUp: paramQuery
-              ? { query: paramQuery, openCompare: initialCompareMode }
+              ? { query: paramQuery, openCompare: searched.compare }
               : undefined,
           },
           paramDevice,
@@ -219,7 +225,7 @@ export function App() {
       if (!ticket.isLatest()) return;
       setLoaded(null);
       setPending(null);
-      setSearched({ query: "", mode: "hybrid" });
+      setSearched({ query: "", mode: "hybrid", compare: false });
       setCompareModeTrigger(0);  // The search panel closes, so its last comparison is over.
       setResolveError(err instanceof Error ? err.message : "Unable to resolve device entity.");
     }
@@ -227,7 +233,7 @@ export function App() {
 
   // Exports and the address both follow the search that ran, not a draft in the box.
   const showSearch = (query: string, compare: boolean, mode: RetrievalMode) => {
-    setSearched({ query, mode: compare ? "hybrid" : mode });
+    setSearched({ query, mode: compare ? "hybrid" : mode, compare });
     const url = new URL(window.location.href);
     if (query) url.searchParams.set("q", query);
     else url.searchParams.delete("q");
@@ -742,7 +748,7 @@ export function App() {
               asOfDate={loadedAsOf}
               inviteCode={inviteCode}
               externalQuery={injectedCodeQuery}
-              initialCompareMode={initialCompareMode}
+              initialCompareMode={searched.compare}
               initialMode={searched.mode}
               compareModeTrigger={compareModeTrigger}
               suggestedQueries={suggestedQueries}

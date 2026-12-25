@@ -406,6 +406,30 @@ MUTANTS = [
         'search_mode=mode,',
         'search_mode="hybrid",',
     ),
+    Mutant(
+        "recalls: a listed part number is ignored",
+        SHARED,
+        'return f"Lists the number',
+        'continue; return f"Lists the number',
+    ),
+    Mutant(
+        "recalls: a part number crosses product codes",
+        SHARED,
+        'if product_code != row["product_code"]:',
+        'if False:',
+    ),
+    Mutant(
+        "recalls: another firm's short number counts",
+        SHARED,
+        'if short and owner.strip().lower() != maker:',
+        'if False:',
+    ),
+    Mutant(
+        "recalls: a longer part number counts",
+        SHARED,
+        "(?![A-Za-z0-9]|[-.]\\d|-[A-Za-z])",
+        "",
+    ),
     # --- Date cutoff and watermark ---
     Mutant(
         "cutoff: < to <=",

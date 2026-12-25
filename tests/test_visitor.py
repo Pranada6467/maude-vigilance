@@ -341,6 +341,39 @@ def test_a_firm_has_the_recalls_it_issued_for_another_firms_device(store) -> Non
     assert _linked(store, brand_or_oem="Trilogy") == {}
 
 
+def test_a_searched_part_number_has_the_recalls_that_list_it(store) -> None:
+    unit, short = _device("8", "", "CBK", "PUMP"), _device("9", "K100009", "CBK", "PUMP TWO")
+    unit.event.catalog_number, short.event.model_number = "21-2120-0100-02", "8100"
+    store.upsert_maude_batch([unit, short])
+    rows = {
+        "Z-LISTED": ("RIVAL", "Pump, REF 21-2120-0100-02"),
+        "Z-JOINED": ("RIVAL", "Pump 21 2120 0100 02."),
+        "Z-LONGER": ("RIVAL", "Pumps 21-2120-0100-02-51 and 121-2120-0100-02L"),
+        "Z-SHORT": ("PHILIPS", "Pump Module, Model 8100"),
+        "Z-RIVAL": ("RIVAL", "8100 units"),
+        "Z-OTHER": ("PHILIPS", "Imaging 21-2120-0100-02 and 8100"),
+        "Z-LOTS": ("PHILIPS", "Pump"),
+    }
+    recalls = [_recall(key, maker, "K999999", about=about) for key, (maker, about) in rows.items()]
+    recalls[5].product_code = "OWB"
+    recalls[6].code_info = "Lots 8100; Material 21-2120-0100-02"
+    store.upsert_recall_events(recalls)
+    listed = {key: "Lists the number 21-2120-0100-02" for key in ("Z-LISTED", "Z-LOTS")}
+    listed["Z-JOINED"] = "Lists the number 21 2120 0100 02"
+    assert _linked(store, brand_or_oem="21-2120-0100-02") == listed
+    assert _linked(store, brand_or_oem="8100") == {"Z-SHORT": "Lists the number 8100"}
+    assert _linked(store, brand_or_oem="PUMP TWO") == _linked(store, k_number="K100009") == {}
+
+
+def test_a_release_shows_the_recalls_that_list_a_searched_part(released) -> None:
+    day = date(2025, 12, 31)
+    for number, expected in (
+        ("21-2120-0100-02", {"Z-0222-2025", "Z-1668-2025"}),
+        ("21-2120-0105-02L", {"Z-0107-2022", "Z-0222-2025", "Z-1668-2025"}),
+    ):
+        assert set(_linked(released, brand_or_oem=number, as_of_date=day)) == expected
+
+
 def test_an_accented_product_name_matches_itself(store) -> None:
     store.upsert_maude_batch([_device("8", "", "CBK", "BOMBA DE INFUSIÓN PLUM 360¿")])
     for name in ("BOMBA DE INFUSIÓN PLUM 360¿", "infusión plum 360"):

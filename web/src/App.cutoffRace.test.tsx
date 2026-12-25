@@ -327,6 +327,22 @@ describe("search evidence under a changed cutoff", () => {
     expect(window.location.search).toContain("q=alarm");
   });
 
+  it("does not turn comparing back on after a failed lookup", async () => {
+    await openAt("2023-06-01", "&q=alarm&compare=1");
+    fireEvent.click(screen.getByRole("button", { name: /Compare Modes/ }));
+    const choose = (name: string) => {
+      const device = screen.getByLabelText(/Device Target/);
+      fireEvent.change(device, {target: {value: name}});
+      fireEvent.submit(device.closest("form")!);
+    };
+    choose("Plum Solo");
+    await lastCall(RESOLVE).respond({detail: "No matching device"}, 404);
+    choose("K083526");
+    await lastCall(RESOLVE).respond(entityBody("2023-06-01"));
+    const toggle = screen.getByRole("button", { name: /Compare Modes/ });
+    expect(toggle.getAttribute("aria-pressed")).toBe("false");
+  });
+
   it("drops a search made on the old device while the next one loads", async () => {
     await openAt("2023-06-01");
     const device = screen.getByLabelText(/Device Target/);

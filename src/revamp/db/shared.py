@@ -60,6 +60,8 @@ class RecallScope:
     # only count for a recall that lists no clearance.
     devices: Sequence[tuple[str, str]] = ()
     typed: str = ""
+    # The searched model or catalog number, with the product code and maker of its reports.
+    numbers: Sequence[tuple[str, str, str]] = ()
 
 
 def match_linked_recalls(
@@ -101,6 +103,16 @@ def _link_reason(row: Mapping[str, Any], scope: RecallScope) -> str:
         row["canonical_oem"], canonicalize_oem_name(row["recalling_firm"])
     ):
         return f"Recalled by {row['recalling_firm'].strip() or scope.manufacturer}"
+    for number, product_code, owner in scope.numbers:
+        if product_code != row["product_code"]:
+            continue
+        # A short number such as 8100 could be a quantity or another firm's model.
+        short = sum(map(str.isalnum, number)) < 5
+        if short and owner.strip().lower() != maker:
+            continue
+        for text in (row["product_description"], "" if short else row["code_info"]):
+            if found := _number_pattern(number).search(text or ""):
+                return f"Lists the number {found[0]}"
     if not listed:
         names = [name for name, owner in scope.devices if owner.strip().lower() == maker]
         about = row["product_description"]
@@ -113,6 +125,12 @@ def _link_reason(row: Mapping[str, Any], scope: RecallScope) -> str:
                 shown = re.search("[^a-z0-9]+".join(found.split()) + r"s?\+?", about, re.I)
                 return f"Names {shown[0] if shown else found}, with no clearance listed"
     return ""
+
+
+def _number_pattern(number: str) -> re.Pattern[str]:
+    """Match a whole part number, however its groups are joined, but not a longer number."""
+    groups = "[-./ ]?".join(re.findall("[A-Za-z0-9]+", number))
+    return re.compile(rf"(?<![A-Za-z0-9-]){groups}(?![A-Za-z0-9]|[-.]\d|-[A-Za-z])", re.IGNORECASE)
 
 
 def _device_named(name: list[str], text: list[str], maker: list[str], typed: bool) -> str:

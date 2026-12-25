@@ -935,7 +935,8 @@ class Repository(ABC):
             where, params = self._matching(session, filters)
             rows = session.rows(
                 "SELECT DISTINCT e.pma_pmn_number AS k, e.brand_name AS brand, "
-                "e.model_number AS model, e.catalog_number AS catalog, e.canonical_oem AS maker "
+                "e.model_number AS model, e.catalog_number AS catalog, e.canonical_oem AS maker, "
+                "e.product_code AS code "
                 f"FROM maude_events e WHERE {where} ORDER BY brand, k, maker, model, catalog",
                 params,
             )
@@ -963,11 +964,19 @@ class Repository(ABC):
                 or key in (_alias_key(row["model"]), _alias_key(row["catalog"]))
             )
         }
+        numbers = {
+            (number, row["code"], row["maker"])
+            for row in rows
+            for number in (row["model"], row["catalog"])
+            if key and not k_number and not manufacturer
+            and _alias_key(number) == key and any(map(str.isdigit, number))
+        }
         return RecallScope(
             k_numbers=[k_number] if k_number else unique(row["k"] for row in rows),
             manufacturer=manufacturer,
             devices=sorted(names),
             typed=typed,
+            numbers=sorted(numbers),
         )
 
     def get_linked_recalls(

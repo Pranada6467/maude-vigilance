@@ -129,6 +129,9 @@ Every searchable code with a digit was then searched on both copies, with the sa
 
 The last row is mostly ages, dates, ranges and quantities, so being harder to find is intended. A few are real strings: `316-BLOWER` is now stored as `316`, and `5-FU` is a drug. Some new entries are not device codes either, such as the spine level `L3-4`. Hybrid still misses short bare numbers such as `240`, which a query does not treat as codes.
 
+A report in capitals can hold `LED` as a verb. "THIS ALSO LED TO A DELAY" is stored as the code
+`LED`, so a search for `LED` can show it as an exact match. This is an open fault.
+
 ## Do the tests notice a broken rule?
 
 `scripts/mutate.py` breaks one rule at a time in a copy of the project and runs the tests. A break counts as caught only when a test fails, not when a file cannot be imported.
@@ -208,6 +211,11 @@ seven that Covidien filed on a Newport ventilator. The page says so
 (`test_a_filing_firm_covers_devices_another_firm_cleared`).
 Its recalls include those it issued for such a device: "Baxter" had missed 12 of the 40 it issued
 (`test_a_firm_has_the_recalls_it_issued_for_another_firms_device`).
+
+A search for a model or catalog number also shows the recalls that list that very number, whatever
+clearance they cite: `21-2120-0105-02L` had missed three. A number under five characters, such as
+8100, also needs the same manufacturer
+(`test_a_searched_part_number_has_the_recalls_that_list_it`).
 
 Every brand and firm name in the database is now looked up as it is stored, and must find every
 report that carries it (`test_every_released_name_finds_every_report_that_carries_it`).
