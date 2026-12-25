@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import sqlite3
 import threading
-from collections import defaultdict
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
+from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
@@ -22,8 +23,6 @@ from revamp.db.repository import (
     Row,
     Scores,
     Session,
-    chunks,
-    one_of,
     unique,
 )
 from revamp.db.shared import rank_scores
@@ -36,6 +35,10 @@ _FTS_BM25_WEIGHTS_SQL = ", ".join(
     str(weight) for weight in (0.0, *(weight for _, weight in LEXICAL_FIELD_WEIGHTS))
 )
 _FTS_COLUMNS = ("mdr_report_key", *(column for column, _ in LEXICAL_FIELD_WEIGHTS))
+# A search that matches no more reports than this reads them all to rank them by meaning.
+_FEW_REPORTS = 20_000
+# Otherwise it goes through the narratives best first, starting with this many.
+_FIRST_NARRATIVES = 100
 # Stored as text in a column whose name carries this suffix.
 _JSON_SUFFIX = "_json"
 _JSON_COLUMNS = frozenset(
@@ -195,6 +198,13 @@ CREATE INDEX IF NOT EXISTS idx_maude_events_earliest_text_key
     ON maude_events (earliest_text_key);
 CREATE INDEX IF NOT EXISTS idx_maude_events_desc_sha256
     ON maude_events (earliest_description_sha256);
+-- Everything a device page filters, groups or counts by, for the reports a reader may see. In the
+-- table itself, long narratives and the many hidden reports are in the way.
+CREATE INDEX IF NOT EXISTS idx_maude_events_visible ON maude_events (
+    product_code, date_received, earliest_text_key, canonical_oem, raw_manufacturer, brand_name,
+    model_number, catalog_number, pma_pmn_number, event_type, mdr_report_key,
+    earliest_description_sha256, leakage_flagged
+) WHERE leakage_flagged = FALSE;
 
 CREATE VIRTUAL TABLE IF NOT EXISTS maude_events_fts USING fts5(
     mdr_report_key UNINDEXED,
@@ -327,6 +337,40 @@ def _has_code(code: str, *fields: str | None) -> int:
     return count_codes([field for field in fields if field], [code])
 
 
+@dataclass(frozen=True, slots=True)
+class _VectorIndex:
+    """The unit vector of each distinct narrative, one matrix row each, kept in memory.
+
+    Copies of a narrative share its vector, so this grows with what reports say, not with how many
+    there are: about 1.5 KB for each narrative.
+    """
+
+    revision: int
+    dim: int
+    hashes: list[str]
+    position: dict[str, int]
+    matrix: np.ndarray
+
+    @classmethod
+    def load(cls, conn: sqlite3.Connection, revision: int, dim: int) -> _VectorIndex:
+        size = (dim * 4,)
+        [count] = conn.execute(
+            "SELECT COUNT(*) FROM text_embeddings WHERE LENGTH(embedding) = ?", size
+        ).fetchone()
+        matrix = np.empty((count, dim), dtype=np.float32)
+        hashes: list[str] = []
+        for sha, blob in conn.execute(
+            "SELECT text_sha256, embedding FROM text_embeddings WHERE LENGTH(embedding) = ?", size
+        ):
+            vector = np.frombuffer(blob, dtype=np.float32)
+            norm = float(np.linalg.norm(vector))
+            if np.isfinite(norm) and norm > 0.0:
+                matrix[len(hashes)] = vector / norm
+                hashes.append(sha)
+        position = {sha: i for i, sha in enumerate(hashes)}
+        return cls(revision, dim, hashes, position, matrix[: len(hashes)])
+
+
 class SQLiteRepository(Repository):
     """One connection behind a lock, shared by every thread."""
 
@@ -335,6 +379,7 @@ class SQLiteRepository(Repository):
         if self._db_path != ":memory:":
             Path(self._db_path).parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.RLock()
+        self._vector_index: _VectorIndex | None = None
         self._conn = sqlite3.connect(self._db_path, check_same_thread=False)
         self._conn.create_function("has_code", -1, _has_code, deterministic=True)
         self._conn.execute("PRAGMA foreign_keys = ON;")
@@ -362,9 +407,12 @@ class SQLiteRepository(Repository):
         return name + _JSON_SUFFIX if name in _JSON_COLUMNS else name
 
     def _index_text(self, session: Session, events: Sequence[Row]) -> None:
+        # FTS5 cannot look a report up by key, so each DELETE reads the whole index. One statement
+        # per batch keeps loading linear in the number of reports.
         session.write(
-            "DELETE FROM maude_events_fts WHERE mdr_report_key = ?",
-            [(event["mdr_report_key"],) for event in events],
+            "DELETE FROM maude_events_fts "
+            "WHERE mdr_report_key IN (SELECT value FROM json_each(?))",
+            [([event["mdr_report_key"] for event in events],)],
         )
         session.write(
             f"INSERT INTO maude_events_fts ({', '.join(_FTS_COLUMNS)}) "
@@ -400,30 +448,30 @@ class SQLiteRepository(Repository):
                 ],
             )
 
-    def _load_embeddings(
-        self, session: Session, hashes: Sequence[str], dim: int
-    ) -> dict[str, np.ndarray]:
-        """Return the unit vectors of the stored embeddings that are usable."""
-        found: dict[str, np.ndarray] = {}
-        for chunk in chunks(hashes):
-            for row in session.rows(
-                "SELECT text_sha256, embedding FROM text_embeddings "
-                f"WHERE {one_of('text_sha256', chunk)} AND LENGTH(embedding) = ?",
-                [*chunk, dim * 4],
-            ):
-                vector = np.frombuffer(row["embedding"], dtype=np.float32)
-                norm = float(np.linalg.norm(vector))
-                if np.isfinite(norm) and norm > 0.0:
-                    found[row["text_sha256"]] = vector / norm
-        return found
+    def _vectors(self, dim: int) -> _VectorIndex:
+        """Return every usable stored embedding, read once and again only after the data changed.
+
+        Call it inside a session, so that the vectors and the reports are of the same moment.
+        """
+        row = self._conn.execute("SELECT revision FROM data_revision").fetchone()
+        revision = row[0] if row else 0
+        index = self._vector_index
+        if index is None or (index.revision, index.dim) != (revision, dim):
+            index = self._vector_index = _VectorIndex.load(self._conn, revision, dim)
+        return index
 
     def get_usable_embedding_hashes(self, text_sha256s: Sequence[str], dim: int) -> set[str]:
-        with self._session() as session:
-            return set(self._load_embeddings(session, unique(text_sha256s), dim))
+        with self._session():
+            return set(text_sha256s) & self._vectors(dim).position.keys()
 
     def get_embeddings(self, text_sha256s: Sequence[str], dim: int) -> dict[str, np.ndarray]:
-        with self._session() as session:
-            return self._load_embeddings(session, unique(text_sha256s), dim)
+        with self._session():
+            index = self._vectors(dim)
+            return {
+                sha: index.matrix[index.position[sha]]
+                for sha in unique(text_sha256s)
+                if sha in index.position
+            }
 
     def search_bm25(self, filters: SearchFilters, limit: int = 100) -> Scores:
         terms = query_terms(filters.query_text)
@@ -449,7 +497,17 @@ class SQLiteRepository(Repository):
 
     def _code_match(self, codes: Sequence[str]) -> tuple[str, list[Any], str, list[Any]]:
         columns = "e.extracted_codes_text, e.earliest_description, e.model_number, e.catalog_number"
-        return " + ".join(f"has_code(?, {columns})" for _ in codes), [*codes], "1 = 1", []
+        # The keyword index splits text where a code may start or end, so it finds every candidate.
+        phrases = [" ".join(re.findall(r"[^\W_]+", code)) for code in codes]
+        if not all(phrases):
+            return " + ".join(f"has_code(?, {columns})" for _ in codes), [*codes], "1 = 1", []
+        return (
+            " + ".join(f"has_code(?, {columns})" for _ in codes),
+            [*codes],
+            "e.mdr_report_key IN "
+            "(SELECT mdr_report_key FROM maude_events_fts WHERE maude_events_fts MATCH ?)",
+            [" OR ".join(f'"{phrase}"' for phrase in phrases)],
+        )
 
     def search_dense(
         self,
@@ -457,7 +515,7 @@ class SQLiteRepository(Repository):
         query_vector: Sequence[float],
         limit: int = 100,
         *,
-        exact: bool = False,  # SQLite scores every matching row either way.
+        exact: bool = False,  # SQLite always returns the true best.
     ) -> Scores:
         query = np.asarray(query_vector, dtype=np.float32)
         norm = float(np.linalg.norm(query))
@@ -465,25 +523,55 @@ class SQLiteRepository(Repository):
             return []
         with self._session() as session:
             where, params = self._matching(session, filters)
-            reports: dict[str, list[str]] = defaultdict(list)
-            for row in session.rows(
+            index = self._vectors(query.size)
+            similarities = index.matrix @ (query / norm)
+            select = (
                 "SELECT e.mdr_report_key, e.earliest_description_sha256 AS sha "
-                f"FROM maude_events e WHERE {where}",
-                params,
-            ):
-                reports[row["sha"]].append(row["mdr_report_key"])
-            vectors = self._load_embeddings(session, list(reports), query.size)
-        if not vectors:
-            return []
-        similarities = (np.vstack(list(vectors.values())) @ (query / norm)).tolist()
+                f"FROM maude_events e WHERE {where}"
+            )
+            rows = session.rows(f"{select} LIMIT ?", [*params, _FEW_REPORTS + 1])
+            if len(rows) > _FEW_REPORTS:
+                rows = self._most_similar(session, select, params, index, similarities, limit)
         return rank_scores(
             (
-                (key, similarity)
-                for sha, similarity in zip(vectors, similarities, strict=True)
-                for key in reports[sha]
+                (row["mdr_report_key"], similarities[index.position[row["sha"]]])
+                for row in rows
+                if row["sha"] in index.position
             ),
             limit,
         )
+
+    @staticmethod
+    def _most_similar(
+        session: Session,
+        select: str,
+        params: Sequence[Any],
+        index: _VectorIndex,
+        similarities: np.ndarray,
+        limit: int,
+    ) -> list[Row]:
+        """Return the reports of the most similar narratives, at least the best `limit` of them.
+
+        Reading every matching report to rank it would take most of a search. Going through the
+        narratives best first finds the same reports and can stop early.
+        """
+        order = np.argsort(-similarities, kind="stable")
+        rows: list[Row] = []
+        start, size = 0, max(limit, _FIRST_NARRATIVES)
+        while start < len(order):
+            stop = min(start + size, len(order))
+            # Scores are compared to six decimals, so narratives that tie at the edge belong too.
+            edge = similarities[order[stop - 1]] - 2e-6
+            stop = max(stop, int(np.searchsorted(-similarities[order], -edge, side="right")))
+            hashes = [index.hashes[i] for i in order[start:stop]]
+            rows += session.rows(
+                f"{select} AND e.earliest_description_sha256 IN (SELECT value FROM json_each(?))",
+                [*params, hashes],
+            )
+            if len(rows) >= limit:
+                break
+            start, size = stop, size * 4
+        return rows
 
     def data_sha256(self) -> str:
         digest = hashlib.sha256()

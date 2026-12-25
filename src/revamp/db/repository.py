@@ -139,6 +139,9 @@ class Repository(ABC):
     quarantined reports and, when a cutoff date is given, those that were not on file by then.
     """
 
+    # The distinct stored names, by the columns they come from, and the revision they were read at.
+    _names_read: tuple[int, dict[tuple[str, ...], list[Row]]] = (-1, {})
+
     # --- What a backend supplies ---
 
     @abstractmethod
@@ -215,7 +218,11 @@ class Repository(ABC):
     def data_version(self) -> int:
         """Return how often fingerprinted data was written, a cheap sign that it may differ."""
         with self._session() as session:
-            rows = session.rows("SELECT revision FROM data_revision")
+            return self._revision(session)
+
+    @staticmethod
+    def _revision(session: Session) -> int:
+        rows = session.rows("SELECT revision FROM data_revision")
         return rows[0]["revision"] if rows else 0
 
     @abstractmethod
@@ -520,15 +527,28 @@ class Repository(ABC):
                 params += found
         return f"({' OR '.join(matches or ['1 = 0'])})"
 
-    @staticmethod
-    def _names_with(session: Session, part: str) -> dict[str, list[str]]:
+    def _distinct(self, session: Session, *columns: str) -> list[Row]:
+        """Return the distinct values of `columns` over all reports.
+
+        Finding them reads every report and one page asks many times, so they are kept until the
+        data changes. There are few: names repeat far more than reports do.
+        """
+        revision = self._revision(session)
+        if self._names_read[0] != revision:
+            self._names_read = (revision, {})
+        names = self._names_read[1]
+        if columns not in names:
+            names[columns] = session.rows(f"SELECT DISTINCT {', '.join(columns)} FROM maude_events")
+        return names[columns]
+
+    def _names_with(self, session: Session, part: str) -> dict[str, list[str]]:
         """Return the stored names that contain `part`, by column."""
         wanted = _plain(part)
         return {
             column: [
-                row["value"]
-                for row in session.rows(f"SELECT DISTINCT {column} AS value FROM maude_events")
-                if wanted in _stored_plain(row["value"] or "")
+                row[column]
+                for row in self._distinct(session, column)
+                if wanted in _stored_plain(row[column] or "")
             ]
             for column in _NAME_COLUMNS
         }
@@ -692,7 +712,7 @@ class Repository(ABC):
         short = words[0] if len(words) == 1 and len(words[0]) > 4 else ""
         owner = _alias_key(canonicalize_oem_name(short)) if short else ""
         with self._session() as session:
-            rows = session.rows("SELECT DISTINCT canonical_oem, raw_manufacturer FROM maude_events")
+            rows = self._distinct(session, "canonical_oem", "raw_manufacturer")
             filers = self._known_makers(session, unique(row["raw_manufacturer"] for row in rows))
             firms = sorted({row["canonical_oem"] for row in rows} | set(filers.values()))
             makers = [
@@ -719,7 +739,7 @@ class Repository(ABC):
                 # A name that reports use as a brand is a product, even if it is an alias too:
                 # "980 VENTILATOR" was once filed as the manufacturer.
                 if makers:
-                    brands = session.rows("SELECT DISTINCT brand_name FROM maude_events")
+                    brands = self._distinct(session, "brand_name")
                     if any(_alias_key(row["brand_name"]) in (key, plain) for row in brands):
                         return NameScope(name if key == plain else plain)
             if not makers:  # Recalls hold more legal names, such as "Philips North America".

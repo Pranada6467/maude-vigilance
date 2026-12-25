@@ -741,6 +741,8 @@ def _break_embedding(repo: Repository, key: str, defect: str) -> None:
     sha = repo.fetch_events_by_keys([key])[key].earliest_description_sha256
     if defect == "missing":
         _execute(repo, "DELETE FROM text_embeddings WHERE text_sha256 = %s", sha)
+        with repo._session() as session:  # As every writer does, so that readers look again.
+            repo.mark_changed(session)
     else:
         repo.upsert_embeddings({sha: [0.0] * 384})
 
@@ -912,7 +914,8 @@ def test_truncated_sqlite_embedding_blob_does_not_crash_g3(tmp_path: Any) -> Non
             ")",
             (b"\x00" * 1535,),
         )
-        store._conn.commit()
+        with store._session() as session:
+            store.mark_changed(session)
 
         g1 = evaluate_g1_dataset_integrity(dataset, store)
         assert g1.passed is False
