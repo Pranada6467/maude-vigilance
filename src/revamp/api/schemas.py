@@ -32,6 +32,10 @@ class HealthResponse(BaseModel):
     chrome_available: bool
     latest_eval_summary: dict[str, Any] | None = None
     top_entity_count: int = 0
+    # Totals for all dates. A hidden count for one device or date would hint at a coming recall.
+    searchable_reports: int = 0
+    hidden_reports: int = 0
+    complete_years: list[int] | None = None
 
 
 class TopEntityItem(BaseModel):

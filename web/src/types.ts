@@ -13,6 +13,9 @@ export interface HealthResponse {
     gates: Record<string, GateOutcome>;
   } | null;
   top_entity_count: number;
+  searchable_reports: number;
+  hidden_reports: number;
+  complete_years: [number, number] | null;
 }
 
 export interface TopEntityItem {

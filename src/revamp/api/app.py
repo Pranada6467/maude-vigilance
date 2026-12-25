@@ -48,8 +48,9 @@ def create_app(
         title="MAUDE Vigilance API",
         version="0.1.0",
         description=(
-            "Search a recall-selected sample of public FDA MAUDE reports as they stood on a chosen "
-            "date, alongside 510(k) and recall records (FRN · CBK · OWB)."
+            "Search public FDA MAUDE reports as they stood on a chosen date, alongside 510(k) and "
+            "recall records (FRN · CBK · OWB). Unless `/api/health` gives `complete_years`, the "
+            "reports are a recall-selected sample."
         ),
         lifespan=lifespan,
     )

@@ -284,6 +284,14 @@ CREATE TABLE IF NOT EXISTS data_revision (
     revision INTEGER NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS data_summary (
+    id INTEGER PRIMARY KEY,
+    revision INTEGER NOT NULL,
+    fingerprint TEXT NOT NULL,
+    searchable INTEGER NOT NULL,
+    hidden INTEGER NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS usage_events (
     event_id TEXT PRIMARY KEY,
     created_at TEXT NOT NULL,

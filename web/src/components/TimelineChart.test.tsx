@@ -34,3 +34,11 @@ it("spaces its month labels evenly and always labels the last month", () => {
   const positions = labels.map(label => months.findIndex(month => month.period === label));
   expect(positions).toEqual([1, 4, 7, 10, 13, 16, 19]);
 });
+
+it("calls the reports a sample unless every report is stored", () => {
+  const { container, rerender } = render(<TimelineChart timeline={timeline} recalls={[]} />);
+  expect(container.textContent).toContain("The sample favours recalled devices");
+  rerender(<TimelineChart timeline={timeline} recalls={[]} complete />);
+  expect(container.textContent).not.toContain("sample");
+  expect(container.textContent).toContain("are hidden");
+});

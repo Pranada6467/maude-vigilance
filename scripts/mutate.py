@@ -53,6 +53,7 @@ LEAKAGE = "src/revamp/ingest/leakage.py"
 MAUDE = "src/revamp/ingest/maude.py"
 BENCHMARK = "scripts/build_benchmark.py"
 FETCH = "scripts/fetch_benchmark_data.py"
+FULL = "scripts/build_full_database.py"
 RECALLS = "src/revamp/ingest/recalls.py"
 LINKAGE = "src/revamp/ingest/linkage.py"
 LABELS = "src/revamp/retrieval/labels.py"
@@ -282,9 +283,9 @@ MUTANTS = [
     ),
     Mutant(
         "report: outlives the data it scored",
-        ROUTES,
-        'getattr(state, "data_mark", ("", ""))[0] != version',
-        'not hasattr(state, "data_mark")',
+        STORE,
+        "hidden FROM data_summary WHERE revision = ?",
+        "hidden FROM data_summary WHERE ? >= 0",
     ),
     Mutant(
         "privacy: visits without a code are stored",
@@ -1015,9 +1016,45 @@ MUTANTS = [
         "passed=unverified_quotes == 0",
     ),
     Mutant(
+        "summary: hidden and searchable are swapped",
+        STORE,
+        "FILTER (WHERE leakage_flagged = FALSE) AS indexed",
+        "FILTER (WHERE leakage_flagged = TRUE) AS indexed",
+    ),
+    Mutant(
+        "complete: an unfinished load counts",
+        STORE,
+        "WHERE source = ? AND status = ? ORDER BY",
+        "WHERE source = ? AND status != 'x' || ? ORDER BY",
+    ),
+    Mutant(
+        "complete: any load counts",
+        STORE,
+        "WHERE source = ? AND status = ? ORDER BY",
+        "WHERE source != 'x' || ? AND status = ? ORDER BY",
+    ),
+    Mutant(
+        "complete: the dossier still says sample",
+        RENDERER,
+        "if years := repo.complete_years():",
+        "if (years := repo.complete_years()) and False:",
+    ),
+    Mutant(
+        "full: contact names are stored",
+        FULL,
+        'for key in ("mdr_report_key", *_FILED) if key in raw}',
+        "for key in raw}",
+    ),
+    Mutant(
+        "full: a device without its own code is dropped",
+        FULL,
+        'if not first_str(device.get("device_report_product_code")) and',
+        "if False and",
+    ),
+    Mutant(
         "report: another database's run is served",
         ROUTES,
-        "if run.db_sha256 == state.data_mark[1]",
+        "if run.db_sha256 == served",
         "if run.db_sha256",
     ),
     Mutant(
