@@ -270,6 +270,7 @@ def test_a_recall_is_linked_only_if_it_concerns_the_device(store) -> None:
         ("HOSPIRA PLUM A+ PUMP, MODEL 1", "Plum Infusion Systems: Plum A+", "plum a"),
         ("PLUM DUO", "Plum Infusion Systems: Plum 360", ""),
         ("MEDFUSION 4000 PUMP", "Medfusion PLUNGER PLATE, used on infusion pump", "medfusion"),
+        ("Plum Solo™ Precision IV Pump", "ICU Medical Plum Solos, Item 1", "plum solo"),
         ("PLUM SOLO PUMP", "Infusion Pump, Plum Microbore Infusion Sets", ""),
         ("EVITA V300", "Critical Care Ventilator: Evita V600", ""),
         ("CRITICAL CARE VENTILATOR", "Critical Care Ventilator: Evita V600", ""),
@@ -295,10 +296,29 @@ def test_an_accented_name_finds_its_manufacturer(store) -> None:
 
 
 def test_a_trademark_sign_is_optional(store) -> None:
-    store.upsert_maude_batch([_device("8", "", "CBK", "ALARIS® PUMP")])
-    assert store.name_scope("ALARIS® PUMP") == ("ALARIS® PUMP", False, [])
-    assert store.name_scope("Trilogy 100™") == ("Trilogy 100", False, [])
+    store.upsert_maude_batch(
+        [
+            _device("7", "", "CBK", "ALARIS® PUMP"),
+            _device("8", "", "CBK", "ALARIS ¿ PUMP"),
+            _device("9", "", "CBK", "Alaris Pump"),
+        ]
+    )
+    for name in ("ALARIS® PUMP", "alaris pump", "Alaris™  Pump"):
+        assert _load(store, brand_or_oem=name).entity.total_mdrs_as_of == 3
+    assert _load(store, brand_or_oem="Trilogy 100™").entity.total_mdrs_as_of == 1
     assert store.name_scope("Philips®") == ("PHILIPS", True, [])
+
+
+def test_a_product_filed_as_a_manufacturer_stays_a_product(store) -> None:
+    store.upsert_maude_batch([_device("8", "", "CBK", "980 VENTILATOR")])
+    store.upsert_oem_aliases(
+        [
+            OemAliasRecord(alias_norm=key, raw_name=key, canonical_oem="PHILIPS")
+            for key in ("980 ventilator", "old firm")
+        ]
+    )
+    assert _load(store, brand_or_oem="980 Ventilator™").entity.total_mdrs_as_of == 1
+    assert store.name_scope("Old Firm")[:2] == ("PHILIPS", True)
 
 
 def test_punctuation_does_not_change_the_manufacturer(store) -> None:

@@ -273,10 +273,20 @@ describe("search evidence under a changed cutoff", () => {
     expect(notices()).toBe("Keywords only.The explicit date was kept.");
   });
 
-  it("keeps a comparison link in the address after it loads", async () => {
-    await openAt("2023-06-01", "&q=alarm&compare=1");
-    expect(new URLSearchParams(window.location.search).get("compare")).toBe("1");
+  it("keeps the address in step with the search on screen", async () => {
+    const shown = () => {
+      const params = new URLSearchParams(window.location.search);
+      return [params.get("q"), params.get("compare")];
+    };
+    await openAt("2023-06-01", "&q=alarm&compare=true");
+    expect(shown()).toEqual(["alarm", "1"]);
     expect(callsTo(COMPARE)).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole("button", { name: /Compare Modes/ }));
+    expect(shown()).toEqual(["alarm", null]);
+    fireEvent.change(screen.getByLabelText("Search event descriptions"), {target: {value: "boot"}});
+    fireEvent.click(screen.getByRole("button", { name: /Compare Modes/ }));
+    expect(shown()).toEqual(["boot", "1"]);
   });
 
   it("discards a late compare from the previous cutoff", async () => {

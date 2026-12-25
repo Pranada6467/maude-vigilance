@@ -22,6 +22,8 @@ interface SearchPanelProps {
   compareModeTrigger?: number;
   suggestedQueries?: string[];
   onQueryChange: (query: string) => void;
+  /** Reports each search as it starts, so the address can describe what is on screen. */
+  onSearch?: (query: string, compare: boolean) => void;
 }
 
 const MODES: { id: RetrievalMode; label: string }[] = [
@@ -181,6 +183,7 @@ export function SearchPanel({
   compareModeTrigger = 0,
   suggestedQueries = [],
   onQueryChange,
+  onSearch,
 }: SearchPanelProps) {
   const [queryText, setQueryText] = useState("");
   const [mode, setMode] = useState<RetrievalMode>("hybrid");
@@ -219,7 +222,8 @@ export function SearchPanel({
     return merged.slice(0, 6);
   }, [suggestedQueries]);
 
-  const beginSearch = (targetQuery: string) => {
+  const beginSearch = (targetQuery: string, compare: boolean) => {
+    onSearch?.(targetQuery.trim(), compare);
     const ticket = searchRequests.begin();
     setResponse(null);
     setCompareResponse(null);
@@ -240,7 +244,7 @@ export function SearchPanel({
     targetMode: RetrievalMode,
     targetAsOf: string = asOfDate
   ) => {
-    const ticket = beginSearch(targetQuery);
+    const ticket = beginSearch(targetQuery, false);
     if (!ticket) return;
     try {
       const res = await runScopedSearch(
@@ -272,7 +276,7 @@ export function SearchPanel({
     targetQuery: string,
     targetAsOf: string = asOfDate
   ) => {
-    const ticket = beginSearch(targetQuery);
+    const ticket = beginSearch(targetQuery, true);
     if (!ticket) return;
     try {
       const res = await runCompareSearch(
@@ -388,6 +392,7 @@ export function SearchPanel({
       setResponse(null);
       setCompareResponse(null);
       setError(null);
+      onSearch?.("", next);
       return;
     }
     if (next) {

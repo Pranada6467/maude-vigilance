@@ -106,7 +106,7 @@ def _link_reason(row: Mapping[str, Any], scope: RecallScope) -> str:
         # The searched name first, so the reason repeats the visitor's own word.
         for name in sorted(names, key=lambda name: name != scope.typed):
             if found := _device_named(_words(name), text, _words(maker), name == scope.typed):
-                shown = re.search("[^a-z0-9]+".join(found.split()) + r"\+?", about, re.I)
+                shown = re.search("[^a-z0-9]+".join(found.split()) + r"s?\+?", about, re.I)
                 return f"Names {shown[0] if shown else found}, with no clearance listed"
     return ""
 
@@ -140,7 +140,11 @@ def _pairs(words: list[str], size: int) -> set[tuple[str, ...]]:
 
 
 def _words(text: str) -> list[str]:
-    return re.findall(r"[a-z0-9]+", text.lower())
+    """Split into words, reading a plural such as "Solos" as its singular."""
+    return [
+        word[:-1] if re.fullmatch(r"[a-z]{3,}[^siu]s", word) else word
+        for word in re.findall(r"[a-z0-9]+", text.lower())
+    ]
 
 
 def rank_scores(scores: Iterable[tuple[str, float]], limit: int) -> list[tuple[str, float]]:

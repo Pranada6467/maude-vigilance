@@ -316,6 +316,18 @@ MUTANTS = [
         ' - _ACCESSORY_WORDS',
         '',
     ),
+    Mutant(
+        "scope: a product filed as a firm is that firm",
+        STORE,
+        '                        makers = []\n',
+        '                        pass\n',
+    ),
+    Mutant(
+        "scope: a trademark sign hides reports",
+        STORE,
+        '    for mark in _MARKS:',
+        '    for mark in ():',
+    ),
     # --- Date cutoff and watermark ---
     Mutant(
         "cutoff: < to <=",

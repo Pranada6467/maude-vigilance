@@ -150,7 +150,7 @@ export function App() {
             asOfDate: effectiveCutoff,
             jumpContext: null,
             followUp: paramQuery
-              ? { query: paramQuery, openCompare: params.get("compare") === "1" }
+              ? { query: paramQuery, openCompare: initialCompareMode }
               : undefined,
           },
           paramDevice,
@@ -218,6 +218,15 @@ export function App() {
       setPending(null);
       setResolveError(err instanceof Error ? err.message : "Unable to resolve device entity.");
     }
+  };
+
+  const showSearchInAddress = (query: string, compare: boolean) => {
+    const url = new URL(window.location.href);
+    if (query) url.searchParams.set("q", query);
+    else url.searchParams.delete("q");
+    if (compare) url.searchParams.set("compare", "1");
+    else url.searchParams.delete("compare");
+    window.history.replaceState(window.history.state, "", url);
   };
 
   /** Re-request the current device, including one whose first load has not finished yet. */
@@ -702,6 +711,7 @@ export function App() {
               compareModeTrigger={compareModeTrigger}
               suggestedQueries={suggestedQueries}
               onQueryChange={setSearchQuery}
+              onSearch={showSearchInAddress}
             /></div>
             {cases}
           </div>

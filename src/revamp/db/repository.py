@@ -47,7 +47,8 @@ _EVENT_COLUMNS = (
     "generic_name", "model_number", "catalog_number", "lot_number", "earliest_text_key",
     "earliest_description", "earliest_description_sha256", "extracted_codes", "content_sha256",
 )
-_MARKS_RE = re.compile("[®™©]")
+_MARKS = "®™©¿"
+_MARKS_RE = re.compile(f"[{_MARKS}]")
 
 Row = Mapping[str, Any]
 Scores = list[tuple[str, float]]
@@ -88,6 +89,16 @@ _COMPANY_WORDS = frozenset(
 
 def _alias_key(text: str) -> str:
     return normalize_alias_key(_MARKS_RE.sub(" ", clean(text)))
+
+
+def _plain(column: str) -> str:
+    """Return SQL for a lowercase name without trademark signs, so "CADD®-Solis" is "cadd-solis".
+
+    FDA's files also hold such signs as a stray "¿".
+    """
+    for mark in _MARKS:
+        column = f"REPLACE({column}, '{mark}', '')"
+    return f"LOWER(REPLACE({column}, '  ', ' '))"
 
 
 def one_of(column: str, values: Sequence[Any]) -> str:
@@ -467,11 +478,12 @@ class Repository(ABC):
             columns = (
                 "canonical_oem", "brand_name", "raw_manufacturer", "model_number", "catalog_number"
             )
-            matches = [f"LOWER(e.{c}) LIKE ? ESCAPE '\\'" for c in columns]
+            matches = [f"{_plain(f'e.{c}')} LIKE ? ESCAPE '\\'" for c in columns]
+            name = " ".join(_MARKS_RE.sub("", filters.brand_or_oem).split())
             if filters.filed_as:
                 matches.append(one_of("e.raw_manufacturer", filters.filed_as))
             clauses.append(f"({' OR '.join(matches)})")
-            params += [f"%{escape_like(filters.brand_or_oem)}%"] * len(columns)
+            params += [f"%{escape_like(name)}%"] * len(columns)
             params += filters.filed_as
         if event_types := unique(map(clean, filters.event_types)):
             clauses.append(one_of("e.event_type", event_types))
@@ -630,14 +642,13 @@ class Repository(ABC):
                 makers = session.rows(
                     "SELECT canonical_oem FROM oem_aliases WHERE alias_norm = ? LIMIT 1", [key]
                 )
+                # A name that reports use as a brand is a product, even if it is an alias too:
+                # "980 VENTILATOR" was once filed as the manufacturer.
+                if makers:
+                    brands = session.rows("SELECT DISTINCT brand_name FROM maude_events")
+                    if any(_alias_key(row["brand_name"]) == key for row in brands):
+                        makers = []
             if not makers:
-                plain = " ".join(_MARKS_RE.sub(" ", name).split())
-                if plain != name and not session.rows(  # "Trilogy 100™" is filed without the mark.
-                    "SELECT 1 AS found FROM maude_events e "
-                    "WHERE LOWER(e.brand_name) LIKE ? ESCAPE '\\' LIMIT 1",
-                    [f"%{escape_like(name)}%"],
-                ):
-                    name = plain
                 return NameScope(name)
             maker = makers[0]["canonical_oem"]
             rows = session.rows(
