@@ -281,7 +281,7 @@ export function App() {
   const handleWholeManufacturer = (name: string) => {
     setActiveScenarioId(null);
     void loadEntity(
-      { scope: { ...activeScope, brand_or_oem: name }, asOfDate: loadedAsOf, jumpContext: null },
+      { scope: { brand_or_oem: name }, asOfDate: loadedAsOf, jumpContext: null },
       name
     );
   };
@@ -612,7 +612,7 @@ export function App() {
                 <details className="identity"><summary>Device identifiers and sources</summary>
                 <div className="entity-meta-grid">
                   <div>
-                    <div className="meta-cell-label">Merged OEM Aliases</div>
+                    <div className="meta-cell-label">Company names on file</div>
                     <div className="pill-list">
                       {resolved.entity.oem_aliases.length > 0 ? (
                         <>

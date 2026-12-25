@@ -171,7 +171,7 @@ def _dossier_metadata(payload: DossierPayload) -> dict[str, Any]:
     if ent.k_numbers:
         prov_parts.append(f"{len(ent.k_numbers)} 510(k)/PMA")
     if ent.oem_aliases:
-        prov_parts.append(f"{len(ent.oem_aliases)} OEM aliases")
+        prov_parts.append(f"{len(ent.oem_aliases)} company names on file")
     if prov_sources:
         prov_parts.append(f"sources: {', '.join(prov_sources[:3])}")
     provenance_summary = " · ".join(prov_parts) if prov_parts else "Direct FDA entity scope"
@@ -232,7 +232,7 @@ def render_markdown(payload: DossierPayload) -> str:
             f"| Brand Names | {_md_escape(', '.join(ent.brand_names[:10])) or '—'} |",
             f"| Model Numbers | {_md_escape(', '.join(ent.model_numbers[:12])) or '—'} |",
             f"| Catalog Numbers | {_md_escape(', '.join(ent.catalog_numbers[:12])) or '—'} |",
-            f"| Merged OEM Aliases | {_md_escape(', '.join(ent.oem_aliases[:12])) or '—'} |",
+            f"| Company names on file | {_md_escape(', '.join(ent.oem_aliases[:12])) or '—'} |",
             f"| Reports In This Sample | {ent.total_mdrs_as_of:,} |",
             "",
         ]

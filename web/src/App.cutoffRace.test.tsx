@@ -313,7 +313,7 @@ describe("search evidence under a changed cutoff", () => {
   });
 
   it("says when a name is only part of a manufacturer and opens the whole", async () => {
-    window.history.replaceState(null, "", "/?device=Respironics&as_of=2023-06-01");
+    window.history.replaceState(null, "", "/?device=Respironics&product=CBK&as_of=2023-06-01");
     render(<App />);
     const body = entityBody("2023-06-01", "PHILIPS");
     Object.assign(body.entity, {partial_name: "Respironics", whole_manufacturer: "PHILIPS"});
@@ -322,6 +322,7 @@ describe("search evidence under a changed cutoff", () => {
     fireEvent.click(screen.getByText("Show all PHILIPS reports"));
     await lastCall(RESOLVE).respond(entityBody("2023-06-01", "PHILIPS"));
     expect(window.location.search).toContain("device=PHILIPS");
+    expect(window.location.search).not.toContain("product=");
     expect(screen.queryByText(/Only reports with/)).toBeNull();
   });
 
