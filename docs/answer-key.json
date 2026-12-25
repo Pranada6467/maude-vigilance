@@ -1,0 +1,388 @@
+{
+ "recalls": [
+  {
+   "id": "87483",
+   "product_code": "FRN",
+   "firm": "PACIFIC MEDICAL GROUP",
+   "began": "2021-03-24",
+   "query": "Aftermarket front bezel components were installed during service/repair, not by the original manufacturer, within infusion pump modules. Over time, the posts on the front bezel component may crack or separate. Separation of one or more bezel posts could lead to free flow, over infusion, under infusion, or interruption of infusion.",
+   "grades": {}
+  },
+  {
+   "id": "96721",
+   "product_code": "FRN",
+   "firm": "BAXTER",
+   "began": "2025-04-24",
+   "query": "There is a potential for the Novum IQ LVP due to the potential for underinfusion following use of the \"standby mode\" feature or if the device is powered off with the set loaded.",
+   "grades": {}
+  },
+  {
+   "id": "88701",
+   "product_code": "FRN",
+   "firm": "SMITHS MEDICAL",
+   "began": "2020-03-24",
+   "query": "Specific Pumps may exhibit intermittent performance in the AILD (Air in Line Detector) function. If an AILD does not sufficiently discern fluid from air in line, an air in line event may not be recognized by the pump and may not alarm to notify the clinician.",
+   "grades": {}
+  },
+  {
+   "id": "94937",
+   "product_code": "FRN",
+   "firm": "BECTON DICKINSON",
+   "began": "2024-08-15",
+   "query": "Due to affected devices that may have bent female IUI connector and may not be operable and potentially cause delays in the start of the infusion or monitoring.",
+   "grades": {}
+  },
+  {
+   "id": "92978",
+   "product_code": "FRN",
+   "firm": "B BRAUN",
+   "began": "2023-09-21",
+   "query": "Upstream occlusion alarm may sound when no occlusion exists, and the device will stop pumping. Interruption to the infusion of high-risk medications may lead to hemodynamic instability requiring medical intervention to prevent permanent impairment to body structures or body functions. In some cases, this may be life-threatening or may lead to death.",
+   "grades": {}
+  },
+  {
+   "id": "97871",
+   "product_code": "FRN",
+   "firm": "BECTON DICKINSON",
+   "began": "2025-11-06",
+   "query": "Due to a number of modules flashed with a date and time associated with the daylight savings time (DST) adjustment that may cause connectivity issue with hospital networks. This issue only affects the Interoperability workflow for devices with a DST invalid timestamp, impacting connectivity of the PCU to the hospital network",
+   "grades": {}
+  },
+  {
+   "id": "82997",
+   "product_code": "FRN",
+   "firm": "INFUTRONIX",
+   "began": "2019-05-28",
+   "query": "Potential for tube leakage",
+   "grades": {}
+  },
+  {
+   "id": "82864",
+   "product_code": "FRN",
+   "firm": "MOOG",
+   "began": "2019-02-27",
+   "query": "Administration sets leaked at the filter.",
+   "grades": {}
+  },
+  {
+   "id": "94451",
+   "product_code": "FRN",
+   "firm": "BAXTER",
+   "began": "2024-04-09",
+   "query": "There is a potential for cracks on the mount of the front panel of the device.",
+   "grades": {}
+  },
+  {
+   "id": "96822",
+   "product_code": "FRN",
+   "firm": "BAXTER",
+   "began": "2025-05-12",
+   "query": "Baxter has identified a design issue which may cause the pump to detect the presence of a syringe flange when no syringe is loaded. When this issue occurs, the pumps 'user interface becomes stuck on the \"Remove Syringe\" screen when an infusion is complete, and the syringe is unloaded. A System Error 21502 (Flange Sensor Failure) may occur. Please note this issue only affects a subset of Novum IQ syringe pumps manufactured or repaired after July 4, 2023.",
+   "grades": {}
+  },
+  {
+   "id": "85912",
+   "product_code": "FRN",
+   "firm": "SMITHS MEDICAL",
+   "began": "2020-06-26",
+   "query": "Inaccurate delivery can occur following an interrupted Bolus or Loading dose, if a specific sequence of events occurs.",
+   "grades": {}
+  },
+  {
+   "id": "95287",
+   "product_code": "FRN",
+   "firm": "SMITHS MEDICAL",
+   "began": "2024-07-16",
+   "query": "Damage to the battery pack may have caused a short to a capacitor within the battery pack. While the battery encasement is designed to be flame retardant, a short to the capacitor could lead to melting of the battery pack case. If this issue occurs, the battery pack charging circuit may become inoperable.",
+   "grades": {}
+  },
+  {
+   "id": "85915",
+   "product_code": "FRN",
+   "firm": "BECTON DICKINSON",
+   "began": "2020-06-30",
+   "query": "If one or more screws or washers are loose or missing causing the battery not to be properly secured to the PC Unit, that is running on battery power, the system may experience a power loss with a prolonged, non-silenceable alarm. Power loss may result in an interruption of patient therapy or monitoring.",
+   "grades": {}
+  },
+  {
+   "id": "84985",
+   "product_code": "FRN",
+   "firm": "CME",
+   "began": "2019-09-16",
+   "query": "When using a specific tubing set with infusion pump system, may result in under deliver of fluids.",
+   "grades": {}
+  },
+  {
+   "id": "85033",
+   "product_code": "FRN",
+   "firm": "CME",
+   "began": "2020-01-07",
+   "query": "Infusion Pump Systems may have a delivery inaccuracy of up to 13%, which may result in 1) faster than expected drug delivery when infusing at a very low rate (0.1 mL/h), or 2) slower than expected drug delivery when infusing at high flow rates (greater-than 500 mL/h)",
+   "grades": {}
+  },
+  {
+   "id": "96777",
+   "product_code": "FRN",
+   "firm": "ICU MEDICAL",
+   "began": "2025-04-22",
+   "query": "Internal testing found that Plum Duo pumps with software version 1.1.1 have a workflow that may result in bypassing the Maximum Dose Limit alert. The Maximum Dose Limit is set in the LifeShield Drug Library Manager (DLM) within the LifeShield Medication Management Safety Software and specifies the highest dose at which the pump can be programmed for weight or BSA (body surface area) based medication rulesets. The limit can be configured for Dose, Loading Dose, and Bolus Dose.",
+   "grades": {}
+  },
+  {
+   "id": "93476",
+   "product_code": "CBK",
+   "firm": "PERCUSSIONAIRE",
+   "began": "2023-12-12",
+   "query": "Due to an assembly error within the breathing circuit, their pressure output of the breathing circuit kit can be affected and have severe impact to the end user",
+   "grades": {}
+  },
+  {
+   "id": "89820",
+   "product_code": "CBK",
+   "firm": "MEDTRONIC",
+   "began": "2022-03-25",
+   "query": "The audible alarm may not sound and/or the omni-directional LED visual alarm may not display during alarm states. Delayed awareness of alarm states may lead to delayed response or a delay of treatment, potentially resulting in hypoxia, dyspnea, cardiac arrest, or death.",
+   "grades": {}
+  },
+  {
+   "id": "89366",
+   "product_code": "CBK",
+   "firm": "VYAIRE MEDICAL",
+   "began": "2021-12-20",
+   "query": "Potential cessation in ventilation can occur under specific conditions.",
+   "grades": {}
+  },
+  {
+   "id": "84406",
+   "product_code": "CBK",
+   "firm": "PHILIPS",
+   "began": "2019-11-19",
+   "query": "Software defect in the Trilogy EVO and Trilogy EVO Universal Ventilator, versions SW 1.00.05, SW 1.01.09.00, SW 1.01.10.00, and SW 1.01.11.00, causing inoperative and loss of all power alarms. This defect causes an incorrect or unexpected result failing requirements TSRS1298 and PRD439.",
+   "grades": {}
+  },
+  {
+   "id": "90076",
+   "product_code": "CBK",
+   "firm": "GE HEALTHCARE",
+   "began": "2022-04-18",
+   "query": "Insufficient battery backup power resulting in premature shutdown of the ventilator when not connected to AC mains power supply.",
+   "grades": {}
+  },
+  {
+   "id": "86643",
+   "product_code": "CBK",
+   "firm": "MEDTRONIC",
+   "began": "2020-10-16",
+   "query": "In-house lab observations and customer reports of overheating and/or thermal damage to the battery pack, create the risk of exposure to smoke or hazardous materials, which may result in burns and/or bronchospasm,",
+   "grades": {}
+  },
+  {
+   "id": "88987",
+   "product_code": "CBK",
+   "firm": "MEDTRONIC",
+   "began": "2021-11-04",
+   "query": "Manufacturing assembly error where a capacitor within the ventilator was assembled incorrectly, which may cause the device to become inoperable during use.",
+   "grades": {}
+  },
+  {
+   "id": "94671",
+   "product_code": "CBK",
+   "firm": "HAMILTON MEDICAL",
+   "began": "2024-05-15",
+   "query": "Ventilator may enter sensor fail mode, ventilation may not re-initiate, after patient is reconnected, which may cause hypoxia, if this sequence occurs: 1)User presses O2 enrichment, 2)User disconnects endotracheal tube for open suctioning, 3)Sensor error initiated, sensor fail mode occurs, 4)Patient is re-connected with sensor fail mode active, 5) Ventilation is not re-initiated by the ventilator.",
+   "grades": {}
+  },
+  {
+   "id": "92873",
+   "product_code": "CBK",
+   "firm": "HAMILTON MEDICAL",
+   "began": "2023-07-26",
+   "query": "Degrading capacitors on the control board of ventilators and spare parts may leak electrolyte onto the control board causing a short circuit on the board and/or the capacitor to lose function and lead to interruption of ventilation.",
+   "grades": {}
+  },
+  {
+   "id": "95398",
+   "product_code": "CBK",
+   "firm": "BAXTER",
+   "began": "2024-09-12",
+   "query": "The Life2000 ventilator may fail to initiate the Low Gas Pressure alarm if the pressure gas source (Life2000 compressor, oxygen cylinder or wall source) is not supplied to the ventilator before initiating therapy.",
+   "grades": {}
+  },
+  {
+   "id": "91832",
+   "product_code": "CBK",
+   "firm": "PHILIPS",
+   "began": "2023-03-01",
+   "query": "The accuracy of delivered oxygen may deviate below the required tolerance of 5% from setpoint when providing high concentration oxygen therapy. Additionally, if equipped, the internal FiO2 sensor may indicate a value higher than the device is actually delivering. This may lead to under delivery of oxygen.",
+   "grades": {}
+  },
+  {
+   "id": "88333",
+   "product_code": "CBK",
+   "firm": "PHILIPS",
+   "began": "2021-07-26",
+   "query": "Two software issues have been identified related to pressure increase in the device: The first issue is described as \"Infant/Pediatric EFS Calibration Pressure Increase\" and the second issue is described as \"Pressure Drift (Continuous Usage).",
+   "grades": {}
+  },
+  {
+   "id": "93648",
+   "product_code": "CBK",
+   "firm": "PERCUSSIONAIRE",
+   "began": "2023-03-28",
+   "query": "Breathing circuit reservoir bag may be assembled at the wrong attachment point, which will result in less than optimal therapy.",
+   "grades": {}
+  },
+  {
+   "id": "93192",
+   "product_code": "CBK",
+   "firm": "PERCUSSIONAIRE",
+   "began": "2020-09-14",
+   "query": "Note this recall occurred in 2020 and 2021. Reports of screen freeze on visual displays of waveform analyzers that are paired with ventilators. Subsequently, waveform analyzers were serviced to install PAL microprocessor chips and firmware.",
+   "grades": {}
+  },
+  {
+   "id": "88635",
+   "product_code": "CBK",
+   "firm": "DRAEGERWERK",
+   "began": "2021-09-10",
+   "query": "Software 2.51 and Lower with Installed CO2 Measurement Option, may result in Restart of the Ventilator, brief cessation of ventilation can occur and loss of PEEP for approx. 8 seconds",
+   "grades": {}
+  },
+  {
+   "id": "92482",
+   "product_code": "CBK",
+   "firm": "HAMILTON MEDICAL",
+   "began": "2023-06-15",
+   "query": "Due to a software anomaly after approximately 91 days of cumulative use, the ventilator may stop and enter the ambient mode without prior notice.",
+   "grades": {}
+  },
+  {
+   "id": "97135",
+   "product_code": "OWB",
+   "firm": "SIEMENS HEALTHINEERS",
+   "began": "2025-05-15",
+   "query": "In very rare situations, communication between the sensor measuring dose applied to the area and the corresponding software fails. As a result of the failure, the system may incorrectly report an application of a high dose.",
+   "grades": {}
+  },
+  {
+   "id": "96962",
+   "product_code": "OWB",
+   "firm": "PHILIPS",
+   "began": "2025-05-28",
+   "query": "A software issue was identified in the internal communication process between the system software and the X-ray generator firmware. Loss of imaging (X-ray) functionality caused by the software issue in either of the two situations identified could result in a delay of therapy. The potential delay may result in serious adverse health outcomes, including the possibility of death, especially when the system is used with patients undergoing complex and/or urgent interventions for potentially life-threatening conditions (e.g., acute ischemic stroke, ST-segment elevation myocardial ischemia, life-threatening bleedings).",
+   "grades": {}
+  },
+  {
+   "id": "83477",
+   "product_code": "OWB",
+   "firm": "PHILIPS",
+   "began": "2019-07-16",
+   "query": "The cold restart of Azurion R1.2 systems may take up to 7 minutes if the system is connected to the mains power supply for more than 50 days, may result in a delay of treatment.",
+   "grades": {}
+  },
+  {
+   "id": "87039",
+   "product_code": "OWB",
+   "firm": "PHILIPS",
+   "began": "2020-12-08",
+   "query": "After the user selects the Lock-in command, the kV and mA values are not locked immediately and can adjust if the collimator shutter position is changed directly after the Lock-in command.",
+   "grades": {}
+  },
+  {
+   "id": "91383",
+   "product_code": "OWB",
+   "firm": "SIEMENS HEALTHINEERS",
+   "began": "2022-12-09",
+   "query": "There is potential for the footrest to detach from the patient table during use. Device intended to visualize anatomical structures by converting an Xray pattern into a visible image. The system has medical applications ranging from gastrointestinal examinations to cranial, skeletal, thoracic and lung exposures as well as examinations of the urogenital tract. The unit may also be used in emergency applications, lymphography, endoscopy, myelography, venography, arthrography, interventional radiology, digital angiography, and digital subtraction angiography (DSA). The system may be used on pediatric, adult, and bariatric patients. These devices are not for mammography examinations.",
+   "grades": {}
+  },
+  {
+   "id": "97045",
+   "product_code": "OWB",
+   "firm": "MEDTRONIC",
+   "began": "2025-05-27",
+   "query": "A mechanical component that supports the O2 gantry to the support structure in affected devices may have been damaged during manufacture.",
+   "grades": {}
+  },
+  {
+   "id": "94566",
+   "product_code": "OWB",
+   "firm": "MEDTRONIC",
+   "began": "2024-04-26",
+   "query": "Potential for an electrical component of the O-arm\" O2 Imaging System to intermittently shut off,failure can cause the potential for surgical delay, additional imaging, cancellation and rescheduling of surgery, or completion of surgery without the benefit of image guidance.",
+   "grades": {}
+  },
+  {
+   "id": "97589",
+   "product_code": "OWB",
+   "firm": "CANON MEDICAL",
+   "began": "2025-09-02",
+   "query": "It has been found that when SPOT Fluoro is first turned on, the default ROI is selected and the collimator blades move to the boundary of the ROI, and the static image is overlayed around the ROI, covering the collimated area. If the customer changes the ROI, the collimator blades and static images are adjusted accordingly. However, when the acquisition program is changed, the collimator returns to the default ROI position which may be larger than the specified one, leaving the X-ray area partially covered by the static image. This is a software problem with the SPOT Fluoro program and will not occur if the function is not used.",
+   "grades": {}
+  },
+  {
+   "id": "89253",
+   "product_code": "OWB",
+   "firm": "SHIMADZU",
+   "began": "2021-12-16",
+   "query": "Due to the inadequate adjusting criteria in installation, the system generator on two Digital Angiography Systems, the irradiated x-ray may exceed the x-ray radiation dose rate in fluoroscopic mode.",
+   "grades": {}
+  },
+  {
+   "id": "92230",
+   "product_code": "OWB",
+   "firm": "NRT X RAY A S",
+   "began": "2023-04-27",
+   "query": "There is a potential that the drive shaft in the detector up/down (IDE) movement of the X-Ray machine may break which causes the detector to move until it is stopped by the movement end-stop.",
+   "grades": {}
+  },
+  {
+   "id": "85416",
+   "product_code": "OWB",
+   "firm": "SHIMADZU",
+   "began": "2019-11-04",
+   "query": "The DAP meters were found to be outside of tolerance.",
+   "grades": {}
+  },
+  {
+   "id": "86846",
+   "product_code": "OWB",
+   "firm": "SHIMADZU",
+   "began": "2020-11-18",
+   "query": "The firm has identified a problem with the control software for the celling arm of the X-Ray System . This software issue could cause the ceiling arm of the device to move after the operator has released the movement lever. This could result in possible collision or harm to the patient or system operator.",
+   "grades": {}
+  },
+  {
+   "id": "92504",
+   "product_code": "OWB",
+   "firm": "GE HEALTHCARE",
+   "began": "2023-05-15",
+   "query": "Image intensifiers on systems, used to provide fluoroscopic/digital spot images can become detached if the systems encounter a large impact force when moved, which may result in the image intensifier falling, which could lead to injuries such as fractures, hematoma, contusion, bruise, pain.",
+   "grades": {}
+  },
+  {
+   "id": "89673",
+   "product_code": "OWB",
+   "firm": "VOLCANO",
+   "began": "2022-01-19",
+   "query": "If FFR measurement(s) are made prior to an iFR/FFR co-registration/pullback in the same procedural session, this could result in incorrect iFR/FFR Co-Registration results to be displayed, that may cause users to mistakenly use incorrect measurements, leading to inappropriate patient treatment. Image acquisition and processing system operators manual to be updated to include workflow alternatives.",
+   "grades": {}
+  },
+  {
+   "id": "87322",
+   "product_code": "OWB",
+   "firm": "CANON MEDICAL",
+   "began": "2020-12-08",
+   "query": "System table may tilt because the bolts that fasten the vertical column and the table top tilting drive unit may become loose.",
+   "grades": {}
+  },
+  {
+   "id": "94305",
+   "product_code": "OWB",
+   "firm": "GE HEALTHCARE",
+   "began": "2024-03-18",
+   "query": "GE HealthCare has become aware of the potential that adhesive material might not have been applied to some bolts of certain Innova IGS, Discovery IGS, Interact IGS, Allia IGS and Allia Pulse IGS products. This could result in a potential fall of the Detector/Elevator or X-ray tube of the frontal Gantry assembly.",
+   "grades": {}
+  }
+ ]
+}
