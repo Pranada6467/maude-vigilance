@@ -48,6 +48,9 @@ export interface ResolvedEntityProfile {
   catalog_numbers: string[];
   provenance: ProvenanceEntry[];
   total_mdrs_as_of: number;
+  /** Set when the name matched inside stored names and is not a whole manufacturer. */
+  partial_name?: string;
+  whole_manufacturer?: string;
 }
 
 export interface TimelineBucket {

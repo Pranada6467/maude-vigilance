@@ -210,6 +210,13 @@ Its recalls include those it issued for such a device: "Baxter" had missed 12 of
 
 Every brand and firm name in the database is now looked up as it is stored, and must find every
 report that carries it (`test_every_released_name_finds_every_report_that_carries_it`).
+"Respironics" is part of several names, while "Respironics, Inc." is all of Philips, so a page
+opened by part of a name says so and links to the whole manufacturer
+(`test_a_part_of_a_name_is_not_presented_as_the_whole_manufacturer`).
+
+A result had also stated a reporting firm as fact when it was only judged from the reporting site.
+It now says how the firm was judged and what name was filed, if any
+(`test_the_note_separates_the_reporting_firm_from_the_clearance_holder`).
 
 The first review also found two story reports that the workbench's own cutoff hides, and an
 "Overheating" group whose reports described patient burns. Both are fixed.

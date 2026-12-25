@@ -289,6 +289,42 @@ describe("search evidence under a changed cutoff", () => {
     expect(shown()).toEqual(["boot", "1"]);
   });
 
+  it("exports the search that ran and not a draft", async () => {
+    await openAt("2023-06-01", "&q=alarm");
+    await lastCall(SEARCH).respond(searchBody("2023-06-01"));
+    const box = screen.getByLabelText("Search event descriptions");
+    fireEvent.change(box, {target: {value: "battery"}});
+    expect(dossierHref()).toContain("query_text=alarm");
+    expect(dossierHref()).not.toContain("battery");
+    fireEvent.click(screen.getByText("Run Search"));
+    expect(dossierHref()).toContain("query_text=battery");
+  });
+
+  it("drops a search made on the old device while the next one loads", async () => {
+    await openAt("2023-06-01");
+    const device = screen.getByLabelText(/Device Target/);
+    fireEvent.change(device, {target: {value: "FRN"}});
+    fireEvent.submit(device.closest("form")!);
+    fireEvent.change(screen.getByLabelText("Search event descriptions"), {target: {value: "alarm"}});
+    fireEvent.click(screen.getByText("Run Search"));
+    await lastCall(RESOLVE).respond(entityBody("2023-06-01"));
+    expect(dossierHref()).not.toContain("alarm");
+    expect(window.location.search).not.toContain("alarm");
+  });
+
+  it("says when a name is only part of a manufacturer and opens the whole", async () => {
+    window.history.replaceState(null, "", "/?device=Respironics&as_of=2023-06-01");
+    render(<App />);
+    const body = entityBody("2023-06-01", "PHILIPS");
+    Object.assign(body.entity, {partial_name: "Respironics", whole_manufacturer: "PHILIPS"});
+    await lastCall(RESOLVE).respond(body);
+    expect(screen.getByText(/Only reports with “Respironics”/)).toBeTruthy();
+    fireEvent.click(screen.getByText("Show all PHILIPS reports"));
+    await lastCall(RESOLVE).respond(entityBody("2023-06-01", "PHILIPS"));
+    expect(window.location.search).toContain("device=PHILIPS");
+    expect(screen.queryByText(/Only reports with/)).toBeNull();
+  });
+
   it("discards a late compare from the previous cutoff", async () => {
     await openAt("2023-06-01", "&q=alarm&compare=1");
     const lateCompare = lastCall(COMPARE, "2023-06-01");

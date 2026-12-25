@@ -120,16 +120,19 @@ class ManufacturerLinker:
         """Say in words what a reader could otherwise get wrong, or '' when nothing is unclear."""
         reporter = self.reporting(fields.manufacturer, fields.report_number)
         filed = fields.manufacturer.strip()
+        who = f"Reported by {reporter.name}."
+        if reporter.basis == "reporting site":
+            wrote = f"the name was filed as “{filed}”" if filed else "no name was filed"
+            who = f"Reported by {reporter.name}, judging by its reporting site; {wrote}."
         if _PREMARKET_NUMBER.fullmatch(cited_number.strip()):
             if not reporter.name or reporter.name == canonical_oem:
                 return ""
-            confirmed = reporter.basis != "unconfirmed"
-            who = f"Reported by {reporter.name}." if confirmed else f"Filed as “{filed}”."
+            if reporter.basis == "unconfirmed":
+                who = f"Filed as “{filed}”."
             return f"{who} The clearance was granted to {canonical_oem}."
         notes = ["No valid clearance number."]
         if reporter.basis == "reporting site":
-            wrote = f"the name was filed as “{filed}”" if filed else "no name was filed"
-            notes.append(f"Reported by {reporter.name}, judging by its reporting site; {wrote}.")
+            notes.append(who)
         elif reporter.basis == "unconfirmed":
             notes.append("The manufacturer could not be confirmed.")
         holder = self.clearance_holder(fields)

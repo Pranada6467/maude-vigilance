@@ -221,7 +221,9 @@ export function App() {
     }
   };
 
-  const showSearchInAddress = (query: string, compare: boolean) => {
+  // Exports and the address both follow the search that ran, not a draft in the box.
+  const showSearch = (query: string, compare: boolean) => {
+    setSearchQuery(query);
     const url = new URL(window.location.href);
     if (query) url.searchParams.set("q", query);
     else url.searchParams.delete("q");
@@ -274,6 +276,14 @@ export function App() {
     setActiveScenarioId(null);
     void loadEntity({ scope, asOfDate, jumpContext: null }, label,
       { preserveSearch: isLoadedScope(scope) });
+  };
+
+  const handleWholeManufacturer = (name: string) => {
+    setActiveScenarioId(null);
+    void loadEntity(
+      { scope: { ...activeScope, brand_or_oem: name }, asOfDate: loadedAsOf, jumpContext: null },
+      name
+    );
   };
 
   const handleCutoffChange = (nextDate: string) => {
@@ -533,6 +543,17 @@ export function App() {
                         </span>
                       )}
                     </div>
+                    {resolved.entity.partial_name && (
+                      <p className="muted-note">
+                        Only reports with “{resolved.entity.partial_name}” in a device, model or company name.{" "}
+                        {resolved.entity.whole_manufacturer && (
+                          <button type="button" className="report-link" disabled={resolving}
+                            onClick={() => handleWholeManufacturer(resolved.entity.whole_manufacturer!)}>
+                            Show all {resolved.entity.whole_manufacturer} reports
+                          </button>
+                        )}
+                      </p>
+                    )}
                   </div>
 
                   <div className="entity-kpi-row">
@@ -715,8 +736,7 @@ export function App() {
               initialCompareMode={initialCompareMode}
               compareModeTrigger={compareModeTrigger}
               suggestedQueries={suggestedQueries}
-              onQueryChange={setSearchQuery}
-              onSearch={showSearchInAddress}
+              onSearch={showSearch}
             /></div>
             {cases}
           </div>

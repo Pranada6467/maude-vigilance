@@ -10,7 +10,7 @@ from revamp.api.app import create_app
 from revamp.api.routes import narrative_groups
 from revamp.config import Settings
 from revamp.db import create_repository
-from revamp.db.repository import Repository
+from revamp.db.repository import Repository, _stored_plain
 from revamp.db.shared import _device_named, _words
 from revamp.evidence import load_device_evidence
 from revamp.models import (
@@ -522,7 +522,9 @@ def test_a_raw_query_of_filters_equals_the_filters(client, raw: str, filters: di
     assert all(keys and not notices for keys, notices in results(filters))
 
 
-@pytest.mark.parametrize("raw", ["brand: ?", "boot failure, oem=", "brand: GE, brand: ?"])
+@pytest.mark.parametrize(
+    "raw", ["brand: ?", 'brand: "?"', "boot failure, oem=", "brand: GE, brand: ?"]
+)
 def test_a_brand_filter_without_a_name_is_refused(client, raw: str) -> None:
     assert client.post("/api/search", json={"raw_query": raw}).status_code == 422
 
@@ -534,6 +536,11 @@ def test_a_brand_filter_without_a_name_is_refused(client, raw: str) -> None:
         ("oem: B. Braun before 2024", "B. Braun", ""),
         ("mfr: Acme Inc. alarm failure", "Acme Inc", "alarm failure"),
         ("alarm, brand: \"Plum 360\", boot", "Plum 360", "alarm, , boot"),
+        ('brand: "B. Braun Medical, Inc."', "B. Braun Medical, Inc.", ""),
+        ("mfr: 'Dräger AG & Co. KGaA' alarm", "Dräger AG & Co. KGaA", "alarm"),
+        ('brand: "Only Deaths before 2024: FRN"', "Only Deaths before 2024: FRN", ""),
+        ("oem: Smiths Medical ASD, Inc. alarm", "Smiths Medical ASD, Inc.", "alarm"),
+        ("oem: Smiths Medical, incorrect rate", "Smiths Medical", "incorrect rate"),
     ],
 )
 def test_a_brand_filter_keeps_its_punctuation(raw: str, name: str, words: str) -> None:
@@ -653,6 +660,36 @@ def test_a_legal_form_does_not_change_the_manufacturer(store) -> None:
     alias = OemAliasRecord(alias_norm="trilogy 100 inc", raw_name="x", canonical_oem="TRILOGY")
     store.upsert_oem_aliases([alias])
     assert store.name_scope("Trilogy 100, Inc.") == ("trilogy 100", False, [])
+
+
+def test_a_part_of_a_name_is_not_presented_as_the_whole_manufacturer(client) -> None:
+    def shown(name: str, **more: str) -> tuple[str, str]:
+        params = {"brand_or_oem": name, **more}
+        entity = client.get("/api/entities/resolve", params=params).json()["entity"]
+        told = any(f"“{name}”" in link["detail"] for link in entity["provenance"])
+        assert told == bool(entity["partial_name"])
+        return entity["partial_name"], entity["whole_manufacturer"]
+
+    assert shown("Trilogy") == ("Trilogy", "PHILIPS")
+    assert shown("PHG") == shown("Philips") == ("", "")
+    assert shown("Trilogy", k_number="K100001") == ("", "")
+
+
+def test_a_name_with_several_makers_offers_none_of_them(client, store) -> None:
+    rival = _device("8", "K100008", "CBK", "TRILOGY 100")
+    rival.event.canonical_oem = "RIVAL"
+    store.upsert_maude_batch([rival])
+    reply = client.get("/api/entities/resolve", params={"brand_or_oem": "Trilogy"}).json()
+    entity = reply["entity"]
+    assert (entity["partial_name"], entity["whole_manufacturer"]) == ("Trilogy", "")
+
+
+def test_a_name_a_visitor_types_is_not_kept(store) -> None:
+    store.name_scope("Trilogy")
+    _load(store, brand_or_oem="Trilogy")
+    kept = _stored_plain.cache_info().currsize
+    assert store.resolve_entity(brand_or_oem="Someone's private note") is None
+    assert _stored_plain.cache_info().currsize == kept
 
 
 @pytest.fixture

@@ -134,12 +134,14 @@ def _note(name: str, cited: str, oem: str, brand: str = "") -> str:
 
 def test_the_note_separates_the_reporting_firm_from_the_clearance_holder() -> None:
     assert _note("SMITHS MEDICAL ASD", "K111386", "SMITHS MEDICAL") == ""
-    assert _note("ST PAUL", "K111386", "MEDEX") == (
+    assert _note("SMITHS MEDICAL ASD", "K111386", "MEDEX") == (
         "Reported by SMITHS MEDICAL. The clearance was granted to MEDEX."
     )
-    assert _note("BRONX PUMPS LLC", "K111386", "MEDEX", brand="X") == (
-        "Reported by SMITHS MEDICAL. The clearance was granted to MEDEX."
-    )
+    for name, wrote in (("ST PAUL", "the name was filed as “ST PAUL”"), ("", "no name was filed")):
+        assert _note(name, "K111386", "MEDEX") == (
+            f"Reported by SMITHS MEDICAL, judging by its reporting site; {wrote}. "
+            "The clearance was granted to MEDEX."
+        )
     repaired = _note("ST PAUL", "", "SMITHS MEDICAL")
     assert "judging by its reporting site; the name was filed as “ST PAUL”" in repaired
     assert "No valid clearance number." in repaired

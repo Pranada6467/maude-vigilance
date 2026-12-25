@@ -95,6 +95,12 @@ _OEM_PREFIX_RE = re.compile(
     r"except|product\s+code)\b)",
     re.IGNORECASE,
 )
+_QUOTED_OEM_RE = re.compile(
+    r"\b(?:oem|brand|manufacturer|mfr)\s*[:=]\s*"
+    r"(?:\"([^\"]*[^\W_][^\"]*)\"|'([^']*[^\W_][^']*)'(?!\w))",
+    re.IGNORECASE,
+)
+_LEGAL_TAIL_RE = re.compile(r"\s*,\s*(?:inc|llc|ltd|corp|co|gmbh)\b\.?", re.IGNORECASE)
 _OEM_CLAUSE_RE = re.compile(r"\b(?:oem|brand|manufacturer|mfr)\s*[:=]", re.IGNORECASE)
 _EVENT_TYPE_RE = re.compile(
     r"\b(?:event\s+type\s*[:=]?\s*|only\s+)(deaths?|injur(?:y|ies)|malfunctions?)\b",
@@ -444,6 +450,10 @@ def parse_query_deterministic(
     if not text:
         return base
 
+    # 0. A quoted brand is taken whole, before its punctuation or words can mean anything else.
+    quoted_oem = _QUOTED_OEM_RE.search(text)
+    if quoted_oem:
+        text = f"{text[: quoted_oem.start()]} {text[quoted_oem.end() :]}"
     cleaned = text
 
     # 1. K-number
@@ -484,10 +494,14 @@ def parse_query_deterministic(
 
     # 5. Brand / OEM extraction
     brand_or_oem = base.brand_or_oem
-    oem_m = _OEM_PREFIX_RE.search(cleaned)
-    if oem_m:
-        brand_or_oem = oem_m.group(1).strip()
-        cleaned = _OEM_PREFIX_RE.sub(" ", cleaned, count=1)
+    oem_m = quoted_oem or _OEM_PREFIX_RE.search(cleaned)
+    if quoted_oem:
+        brand_or_oem = (quoted_oem[1] or quoted_oem[2]).strip()
+    elif oem_m:
+        brand_or_oem, end = oem_m[1].strip(), oem_m.end()
+        if tail := _LEGAL_TAIL_RE.match(cleaned, end):  # "Acme, Inc." is one name.
+            brand_or_oem, end = brand_or_oem + tail[0], tail.end()
+        cleaned = f"{cleaned[: oem_m.start()]} {cleaned[end:]}"
     if _OEM_CLAUSE_RE.search(cleaned):
         raise ValueError("Give one brand or manufacturer, with a letter or a digit in it.")
     if not oem_m and not brand_or_oem:

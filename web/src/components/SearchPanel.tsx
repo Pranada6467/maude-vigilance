@@ -21,7 +21,6 @@ interface SearchPanelProps {
   initialCompareMode?: boolean;
   compareModeTrigger?: number;
   suggestedQueries?: string[];
-  onQueryChange: (query: string) => void;
   /** Reports each search as it starts, so the address can describe what is on screen. */
   onSearch?: (query: string, compare: boolean) => void;
 }
@@ -182,7 +181,6 @@ export function SearchPanel({
   initialCompareMode = false,
   compareModeTrigger = 0,
   suggestedQueries = [],
-  onQueryChange,
   onSearch,
 }: SearchPanelProps) {
   const [queryText, setQueryText] = useState("");
@@ -322,7 +320,7 @@ export function SearchPanel({
     const queryInjected = externalQuery && externalQuery.seq !== prevExternalQueryRef.current;
     if (scopeChanged && !queryInjected) {
       setQueryText("");
-      onQueryChange("");
+      onSearch?.("", compareMode);
     }
     prevScopeKeyRef.current = scopeKey;
     prevAsOfRef.current = asOfDate;
@@ -345,7 +343,6 @@ export function SearchPanel({
       setCompareMode(nextCompare);
       if (q) {
         setQueryText(q);
-        onQueryChange(q);
       }
       runActiveQuery(q, nextCompare, mode);
       return;
@@ -371,7 +368,6 @@ export function SearchPanel({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    onQueryChange(queryText);
     runActiveQuery(queryText, compareMode, mode);
   };
 
@@ -404,7 +400,6 @@ export function SearchPanel({
 
   const handleQuickQuery = (q: string) => {
     setQueryText(q);
-    onQueryChange(q);
     runActiveQuery(q, compareMode, mode);
   };
 
@@ -515,7 +510,6 @@ export function SearchPanel({
             onChange={(e) => {
               setError(null);
               setQueryText(e.target.value);
-              onQueryChange(e.target.value);
             }}
           />
           <button type="submit" className="btn btn-primary" disabled={loading}>

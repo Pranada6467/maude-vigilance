@@ -358,6 +358,36 @@ MUTANTS = [
         'if any(_firm(row["recalling_firm"]) == plain for row in recallers):',
         'if False:',
     ),
+    Mutant(
+        "scope: part of a name passes for the manufacturer",
+        STORE,
+        'partial = bool(name and',
+        'partial = bool(False and',
+    ),
+    Mutant(
+        "scope: one of several makers is offered as the whole",
+        STORE,
+        'if partial and len(whole) == 1',
+        'if partial and whole',
+    ),
+    Mutant(
+        "scope: typed names are kept in memory",
+        STORE,
+        'wanted = _plain(name)',
+        'wanted = _stored_plain(name)',
+    ),
+    Mutant(
+        "scope: a quoted brand ends at its comma",
+        PARSER,
+        'quoted_oem = _QUOTED_OEM_RE.search(text)',
+        'quoted_oem = None',
+    ),
+    Mutant(
+        "linkage: a firm guessed from its site is stated as fact",
+        LINKAGE,
+        'if reporter.basis == "reporting site":\n            wrote',
+        'if False:\n            wrote',
+    ),
     # --- Date cutoff and watermark ---
     Mutant(
         "cutoff: < to <=",

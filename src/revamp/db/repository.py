@@ -93,11 +93,14 @@ def _alias_key(text: str) -> str:
     return normalize_alias_key(_MARKS_RE.sub(" ", clean(text)))
 
 
-@lru_cache(maxsize=50_000)
 def _plain(text: str) -> str:
     """Return a name without case, signs or hyphens, so "CADD®-Solis" is "cadd solis"."""
     text = _MARKS_RE.sub("", unicodedata.normalize("NFC", text)).casefold()
     return " ".join(text.replace("-", " ").split())
+
+
+# For stored names only, so what a visitor types is never kept.
+_stored_plain = lru_cache(maxsize=50_000)(_plain)
 
 
 def _firm(text: str) -> str:
@@ -504,7 +507,7 @@ class Repository(ABC):
                 column: [
                     row["value"]
                     for row in session.rows(f"SELECT DISTINCT {column} AS value FROM maude_events")
-                    if wanted in _plain(row["value"] or "")
+                    if wanted in _stored_plain(row["value"] or "")
                 ]
                 for column in (
                     "canonical_oem", "brand_name", "raw_manufacturer", "model_number",
@@ -805,6 +808,12 @@ class Repository(ABC):
             # A model number can belong to several makers, so name each one the reports name.
             oem = " / ".join(row["name"] for row in makers if row["name"])
         total = sum(row["n"] for row in makers)
+        # "Respironics" is part of several names, while "Respironics, Inc." is all of Philips.
+        partial = bool(name and not is_maker and not k_number and total)
+        if partial:
+            detail = f"Only reports with “{name}” in a device, model or company name"
+            note("maude_events", name, detail)
+        whole = [row["name"] for row in makers if row["name"]]
         filed = [
             row
             for row in filings
@@ -841,6 +850,8 @@ class Repository(ABC):
             catalog_numbers=unique(names["catalog_numbers"])[:30],
             provenance=provenance[:20],
             total_mdrs_as_of=total,
+            partial_name=name if partial else "",
+            whole_manufacturer=whole[0] if partial and len(whole) == 1 else "",
         )
 
     @staticmethod

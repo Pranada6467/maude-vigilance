@@ -275,6 +275,9 @@ class ResolvedEntityProfile(BaseModel):
     catalog_numbers: list[str] = Field(default_factory=list)
     provenance: list[dict[str, str]] = Field(default_factory=list)
     total_mdrs_as_of: int = 0
+    # Set when a name matched inside stored names and does not stand for a whole manufacturer.
+    partial_name: str = ""
+    whole_manufacturer: str = ""
 
 
 class DossierPayload(BaseModel):
