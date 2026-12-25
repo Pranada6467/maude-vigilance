@@ -240,7 +240,11 @@ def _build_search_filters(
     # Last, so a name inside `raw_query` means the same as one given on its own.
     named = repo.name_scope(_usable_name(base_filters.brand_or_oem) or "")
     return base_filters.model_copy(
-        update={"brand_or_oem": named.text or None, "filed_as": named.filed_as}
+        update={
+            "brand_or_oem": named.text or None,
+            "filed_as": named.filed_as,
+            "is_manufacturer": named.is_manufacturer,
+        }
     )
 
 

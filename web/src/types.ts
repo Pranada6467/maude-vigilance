@@ -100,6 +100,7 @@ export interface SearchFilters {
   product_code: ProductCode | null;
   brand_or_oem: string | null;
   filed_as: string[];
+  is_manufacturer: boolean;
   as_of_date: string | null;
   query_text: string;
   exact_codes: string[];

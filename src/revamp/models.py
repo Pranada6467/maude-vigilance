@@ -163,6 +163,10 @@ class SearchFilters(BaseModel):
         default_factory=list,
         description="Names `brand_or_oem` files under, for its reports on others' clearances.",
     )
+    is_manufacturer: bool = Field(
+        default=False,
+        description="Whether `brand_or_oem` is a manufacturer's exact name, not part of a name.",
+    )
     as_of_date: date | None = None
     query_text: str = ""
     exact_codes: list[str] = Field(default_factory=list)

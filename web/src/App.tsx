@@ -216,6 +216,7 @@ export function App() {
       if (!ticket.isLatest()) return;
       setLoaded(null);
       setPending(null);
+      setCompareModeTrigger(0);  // The search panel closes, so its last comparison is over.
       setResolveError(err instanceof Error ? err.message : "Unable to resolve device entity.");
     }
   };

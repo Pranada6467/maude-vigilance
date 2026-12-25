@@ -64,6 +64,7 @@ def load_device_evidence(
         product_code=product_code,
         brand_or_oem=named.text or None,
         filed_as=named.filed_as,
+        is_manufacturer=named.is_manufacturer,
         as_of_date=as_of_date,
     )
     recent_events = repo.get_asof_events(scope, limit=CLUSTERED_REPORT_LIMIT)

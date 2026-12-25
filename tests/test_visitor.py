@@ -344,8 +344,9 @@ def test_an_accented_product_name_matches_itself(store) -> None:
     store.upsert_maude_batch([_device("8", "", "CBK", "BOMBA DE INFUSIÓN PLUM 360¿")])
     for name in ("BOMBA DE INFUSIÓN PLUM 360¿", "infusión plum 360"):
         assert _load(store, brand_or_oem=name).entity.total_mdrs_as_of == 1
-    with pytest.raises(LookupError):
-        _load(store, brand_or_oem="泵 Plum 360")
+    for name in ("泵 Plum 360", "infusien"):
+        with pytest.raises(LookupError):
+            _load(store, brand_or_oem=name)
 
 
 def test_punctuation_does_not_change_the_manufacturer(store) -> None:
@@ -620,17 +621,74 @@ def test_logging_usage_leaves_the_data_version(store) -> None:
     assert store.data_version() == before
 
 
-def test_the_stories_show_what_the_workbench_shows() -> None:
-    web = Path(__file__).parents[1] / "web" / "src"
+@pytest.mark.parametrize(
+    "stored",
+    ["INFINITY ACS - EVITA V300", " ALARIS®  PUMP -MODULE", "INFUSIÓN 360¿", "100% PUMP_1", "A\\B"],
+)
+def test_a_name_copied_from_the_page_finds_its_reports(store, stored: str) -> None:
+    store.upsert_maude_batch([_device("8", "", "CBK", stored)])
+    for name in (stored, stored.lower(), stored.replace("-", " ")):
+        events = _load(store, brand_or_oem=name).recent_events
+        assert [event.mdr_report_key for event in events] == ["8"]
+
+
+def test_a_manufacturer_leaves_out_products_that_only_mention_it(store) -> None:
+    rival = _device("8", "K100008", "CBK", "PHILIPS ADAPTER")
+    rival.event.canonical_oem = rival.event.raw_manufacturer = "RIVAL"
+    store.upsert_maude_batch([rival])
+    evidence = _load(store, brand_or_oem="Philips")
+    assert {event.mdr_report_key for event in evidence.recent_events} == {"1", "2"}
+
+
+def test_a_legal_form_does_not_change_the_manufacturer(store) -> None:
+    key = "respironics medical asd inc"
+    alias = OemAliasRecord(alias_norm=key, raw_name=key, canonical_oem="PHILIPS")
+    store.upsert_oem_aliases([alias])
+    for name in ("Respironics Medical ASD", "Respironics Medical ASD, Inc."):
+        assert store.name_scope(name)[:2] == ("PHILIPS", True)
+    alias = OemAliasRecord(alias_norm="respironics inc", raw_name="x", canonical_oem="PHILIPS")
+    store.upsert_oem_aliases([alias])
+    assert not store.name_scope("Respironics")[1]  # One word alone may be a product.
+    # A former firm whose name lives on as a brand.
+    alias = OemAliasRecord(alias_norm="trilogy 100 inc", raw_name="x", canonical_oem="TRILOGY")
+    store.upsert_oem_aliases([alias])
+    assert store.name_scope("Trilogy 100, Inc.") == ("trilogy 100", False, [])
+
+
+@pytest.fixture
+def released():
     database = Path(__file__).parents[1] / "data" / "revamp.db"
     if not database.is_file():
         pytest.skip("needs the released database")
-    stories = json.loads((web / "stories.json").read_text())
     repo = create_repository(f"sqlite:///{database}")
+    yield repo
+    repo.close()
+
+
+def test_every_released_name_finds_every_report_that_carries_it(released) -> None:
+    reports = released.get_asof_events(SearchFilters(), limit=100_000)
+    for field in ("brand_name", "raw_manufacturer", "canonical_oem"):
+        carrying: dict[str, set[str]] = {}
+        for report in reports:
+            carrying.setdefault(getattr(report, field), set()).add(report.mdr_report_key)
+        for name, keys in carrying.items():
+            if name.strip():
+                scope = released.name_scope(name)
+                filters = SearchFilters(
+                    brand_or_oem=scope.text,
+                    filed_as=scope.filed_as,
+                    is_manufacturer=scope.is_manufacturer,
+                )
+                found = released.get_asof_events(filters, limit=100_000)
+                assert keys <= {report.mdr_report_key for report in found}, name
+
+
+def test_the_stories_show_what_the_workbench_shows(released) -> None:
+    web = Path(__file__).parents[1] / "web" / "src"
+    stories = json.loads((web / "stories.json").read_text())
     for demo in json.loads((web / "demos.json").read_text()):
         key = demo["scope"]["k_number"]
-        events = repo.get_asof_events(
+        events = released.get_asof_events(
             SearchFilters(k_number=key, as_of_date=demo["asOfDate"]), limit=10_000
         )
         assert {row["id"] for row in stories[key]["rows"]} == {e.mdr_report_key for e in events}
-    repo.close()

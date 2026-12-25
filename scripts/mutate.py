@@ -186,8 +186,8 @@ MUTANTS = [
     Mutant(
         "scope: reports under another firm's clearance are lost",
         STORE,
-        '            if filters.filed_as:\n',
-        '            if False:\n',
+        '"raw_manufacturer": filters.filed_as}',
+        '"raw_manufacturer": []}',
     ),
     Mutant(
         "scope: the title's firm files everything it matches",
@@ -240,7 +240,7 @@ MUTANTS = [
     Mutant(
         "scope: a name in raw text is not resolved",
         ROUTES,
-        '"brand_or_oem": named.text or None, ',
+        '            "brand_or_oem": named.text or None,\n',
         '',
     ),
     Mutant(
@@ -319,20 +319,32 @@ MUTANTS = [
     Mutant(
         "scope: a product filed as a firm is that firm",
         STORE,
-        '                        makers = []\n',
-        '                        pass\n',
+        ' in (key, plain) for row in brands)',
+        ' == "" for row in brands)',
     ),
     Mutant(
         "scope: a legal name is a brand",
         STORE,
-        '                    maker == plain\n                    or f',
-        '                    f',
+        '{plain or key}',
+        '{key}',
     ),
     Mutant(
         "scope: a trademark sign hides reports",
         STORE,
-        '    for mark in _MARKS:',
-        '    for mark in ():',
+        '_MARKS_RE.sub("", unicodedata',
+        'str(unicodedata',
+    ),
+    Mutant(
+        "scope: a manufacturer includes names that mention it",
+        STORE,
+        '        if filters.is_manufacturer:\n',
+        '        if False:\n',
+    ),
+    Mutant(
+        "scope: a one-word product is an alias's firm",
+        STORE,
+        'if not makers and " " in plain:',
+        'if not makers:',
     ),
     Mutant(
         "recalls: a firm loses those it issued for another's device",
@@ -343,7 +355,7 @@ MUTANTS = [
     Mutant(
         "scope: a recalling firm's legal name is unknown",
         STORE,
-        'if any(_alias_key(row["recalling_firm"]) == key for row in recallers):',
+        'if any(_firm(row["recalling_firm"]) == plain for row in recallers):',
         'if False:',
     ),
     # --- Date cutoff and watermark ---
@@ -409,9 +421,9 @@ MUTANTS = [
     Mutant(
         "cutoff: dossier evidence ignores it",
         EVIDENCE,
-        """        filed_as=named.filed_as,
+        """        is_manufacturer=named.is_manufacturer,
         as_of_date=as_of_date,""",
-        """        filed_as=named.filed_as,
+        """        is_manufacturer=named.is_manufacturer,
         as_of_date=None,""",
     ),
     Mutant(

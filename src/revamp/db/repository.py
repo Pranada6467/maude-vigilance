@@ -7,12 +7,14 @@ for parameters and stay inside the SQL that both engines read the same way.
 from __future__ import annotations
 
 import re
+import unicodedata
 import uuid
 from abc import ABC, abstractmethod
 from collections import defaultdict
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from contextlib import AbstractContextManager
 from datetime import UTC, date, datetime, timedelta
+from functools import lru_cache
 from typing import Any, NamedTuple, Protocol
 
 import numpy as np
@@ -47,8 +49,8 @@ _EVENT_COLUMNS = (
     "generic_name", "model_number", "catalog_number", "lot_number", "earliest_text_key",
     "earliest_description", "earliest_description_sha256", "extracted_codes", "content_sha256",
 )
-_MARKS = "®™©¿"
-_MARKS_RE = re.compile(f"[{_MARKS}]")
+# FDA's files also hold trademark signs as a stray "¿".
+_MARKS_RE = re.compile("[®™©¿]")
 
 Row = Mapping[str, Any]
 Scores = list[tuple[str, float]]
@@ -91,14 +93,16 @@ def _alias_key(text: str) -> str:
     return normalize_alias_key(_MARKS_RE.sub(" ", clean(text)))
 
 
-def _plain(column: str) -> str:
-    """Return SQL for a lowercase name without signs or hyphens: "CADD®-Solis" is "cadd solis".
+@lru_cache(maxsize=50_000)
+def _plain(text: str) -> str:
+    """Return a name without case, signs or hyphens, so "CADD®-Solis" is "cadd solis"."""
+    text = _MARKS_RE.sub("", unicodedata.normalize("NFC", text)).casefold()
+    return " ".join(text.replace("-", " ").split())
 
-    FDA's files also hold such signs as a stray "¿".
-    """
-    for mark in _MARKS:
-        column = f"REPLACE({column}, '{mark}', '')"
-    return f"LOWER(REPLACE(REPLACE({column}, '-', ' '), '  ', ' '))"
+
+def _firm(text: str) -> str:
+    """Return a firm's name without its legal form: "Hamilton Medical AG" is Hamilton Medical."""
+    return " ".join(word for word in _alias_key(text).split() if word not in _LEGAL_FORMS)
 
 
 def one_of(column: str, values: Sequence[Any]) -> str:
@@ -475,22 +479,7 @@ class Repository(ABC):
         if filters.brand_or_oem and not _alias_key(filters.brand_or_oem):
             clauses.append("1 = 0")
         elif filters.brand_or_oem:
-            columns = (
-                "canonical_oem", "brand_name", "raw_manufacturer", "model_number", "catalog_number"
-            )
-            matches = [f"{_plain(f'e.{c}')} LIKE ? ESCAPE '\\'" for c in columns]
-            name = " ".join(_MARKS_RE.sub("", filters.brand_or_oem).replace("-", " ").split())
-            if filters.filed_as:
-                matches.append(one_of("e.raw_manufacturer", filters.filed_as))
-            clauses.append(f"({' OR '.join(matches)})")
-            # SQLite cannot lowercase accented capitals, so any one character may stand there.
-            pattern = "".join(
-                "_" if not char.isascii() and char.isalpha() and char.upper() != char.lower()
-                else char
-                for char in escape_like(name)
-            )
-            params += [f"%{pattern}%"] * len(columns)
-            params += filters.filed_as
+            clauses.append(self._named(session, filters, params))
         if event_types := unique(map(clean, filters.event_types)):
             clauses.append(one_of("e.event_type", event_types))
             params += event_types
@@ -498,6 +487,35 @@ class Repository(ABC):
             clauses.append("LOWER(e.earliest_description) NOT LIKE ? ESCAPE '\\'")
             params.append(f"%{escape_like(term)}%")
         return " AND ".join(clauses), params
+
+    def _named(self, session: Session, filters: SearchFilters, params: list[Any]) -> str:
+        """Return the condition for reports of `filters.brand_or_oem`, adding to `params`.
+
+        A manufacturer has the reports credited to it and those it filed. Any other name matches
+        inside a stored name. Names are compared here, so both databases follow one rule.
+        """
+        name = clean(filters.brand_or_oem)
+        matches: list[str] = []
+        if filters.is_manufacturer:
+            values = {"canonical_oem": [name], "raw_manufacturer": filters.filed_as}
+        else:
+            wanted = _plain(name)
+            values = {
+                column: [
+                    row["value"]
+                    for row in session.rows(f"SELECT DISTINCT {column} AS value FROM maude_events")
+                    if wanted in _plain(row["value"] or "")
+                ]
+                for column in (
+                    "canonical_oem", "brand_name", "raw_manufacturer", "model_number",
+                    "catalog_number",
+                )
+            }
+        for column, found in values.items():
+            if found:
+                matches.append(one_of(f"e.{column}", found))
+                params += found
+        return f"({' OR '.join(matches or ['1 = 0'])})"
 
     def _events(
         self, session: Session, rows: Sequence[Row], as_of_date: date | None
@@ -629,9 +647,8 @@ class Repository(ABC):
             return NameScope(name)
         # "Dräger", "Draeger" and "Drager" shorten a manufacturer's one-word name. Only the whole
         # input may name it: "Dräger Evita V300" is a product.
-        words = [word for word in key.split() if word not in _LEGAL_FORMS]
-        plain = " ".join(words)  # "Hamilton Medical AG" is Hamilton Medical.
-        words = [word for word in words if word != "medical"]
+        plain = _firm(name)
+        words = [word for word in plain.split() if word != "medical"]
         short = words[0] if len(words) == 1 and len(words[0]) > 4 else ""
         owner = _alias_key(canonicalize_oem_name(short)) if short else ""
         with self._session() as session:
@@ -643,23 +660,31 @@ class Repository(ABC):
                 for firm in firms
                 if (maker := _alias_key(firm))
                 and (
-                    maker == plain
-                    or f"{maker} ".startswith(f"{key} ")
+                    f"{maker} ".startswith(f"{plain or key} ")
                     or maker == owner
                     and maker.replace("ae", "a").startswith(short.replace("ae", "a"))
                 )
             ]
             if len(makers) != 1:
                 makers = list(self._known_makers(session, [name]).values())
+                if not makers and " " in plain:  # "Smiths Medical ASD" is filed with an "Inc."
+                    longer = session.rows(
+                        "SELECT alias_norm, canonical_oem FROM oem_aliases WHERE alias_norm LIKE ?",
+                        [f"{plain} %"],
+                    )
+                    owners = {
+                        row["canonical_oem"] for row in longer if _firm(row["alias_norm"]) == plain
+                    }
+                    makers = list(owners & set(firms)) if len(owners) == 1 else []
                 # A name that reports use as a brand is a product, even if it is an alias too:
                 # "980 VENTILATOR" was once filed as the manufacturer.
                 if makers:
                     brands = session.rows("SELECT DISTINCT brand_name FROM maude_events")
-                    if any(_alias_key(row["brand_name"]) == key for row in brands):
-                        makers = []
+                    if any(_alias_key(row["brand_name"]) in (key, plain) for row in brands):
+                        return NameScope(name if key == plain else plain)
             if not makers:  # Recalls hold more legal names, such as "Philips North America".
                 recallers = session.rows("SELECT DISTINCT recalling_firm FROM recall_events")
-                if any(_alias_key(row["recalling_firm"]) == key for row in recallers):
+                if any(_firm(row["recalling_firm"]) == plain for row in recallers):
                     makers = [firm for firm in firms if firm == canonicalize_oem_name(name)]
             if not makers:
                 return NameScope(name)
@@ -707,6 +732,7 @@ class Repository(ABC):
             as_of_date=as_of_date,
             brand_or_oem=name or None,
             filed_as=filed_as,
+            is_manufacturer=is_maker,
         )
         with self._session() as session:
             if k_number:
