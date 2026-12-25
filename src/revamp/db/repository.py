@@ -964,13 +964,28 @@ class Repository(ABC):
                 or key in (_alias_key(row["model"]), _alias_key(row["catalog"]))
             )
         }
-        numbers = {
-            (number, row["code"], row["maker"])
-            for row in rows
-            for number in (row["model"], row["catalog"])
-            if key and not k_number and not manufacturer
-            and _alias_key(number) == key and any(map(str.isdigit, number))
-        }
+        numbers: set[tuple[str, str, str]] = set()
+        if key and not k_number and not manufacturer:
+            carried = [{row["model"], row["catalog"]} for row in rows]
+            # "Artis icono biplane" is also 11327600, because both find the same reports. "980" is
+            # not another name for one of its variants, because it finds more.
+            total = self.count_asof_events(filters)
+            names_it = {
+                number
+                for number in set().union(*carried)
+                if _alias_key(number) == key or (
+                    all(number in pair for pair in carried)
+                    and total == self.count_asof_events(
+                        filters.model_copy(update={"brand_or_oem": number})
+                    )
+                )
+            }
+            numbers = {
+                (number, row["code"], row["maker"])
+                for row in rows
+                for number in names_it & {row["model"], row["catalog"]}
+                if any(map(str.isdigit, number))
+            }
         return RecallScope(
             k_numbers=[k_number] if k_number else unique(row["k"] for row in rows),
             manufacturer=manufacturer,

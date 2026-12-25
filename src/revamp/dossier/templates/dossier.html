@@ -544,7 +544,7 @@
   </section>
 
   <section>
-    <h2>2. Linked FDA Class I / II Recalls</h2>
+    <h2>2. Linked FDA Recalls</h2>
     {% if payload.linked_recalls %}
       {% for rec in payload.linked_recalls %}
       {% set is_cls1 = ("I" in rec.classification and "II" not in rec.classification) %}
@@ -579,7 +579,7 @@
       </div>
       {% endfor %}
     {% else %}
-      <div class="empty-note">No linked FDA Class I/II recalls matched this device scope as of the cutoff date.</div>
+      <div class="empty-note">No linked FDA recalls matched this device scope as of the cutoff date.</div>
     {% endif %}
   </section>
 

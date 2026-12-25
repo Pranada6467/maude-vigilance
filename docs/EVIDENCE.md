@@ -212,8 +212,9 @@ seven that Covidien filed on a Newport ventilator. The page says so
 Its recalls include those it issued for such a device: "Baxter" had missed 12 of the 40 it issued
 (`test_a_firm_has_the_recalls_it_issued_for_another_firms_device`).
 
-A search for a model or catalog number also shows the recalls that list that very number, whatever
-clearance they cite: `21-2120-0105-02L` had missed three. A number under five characters, such as
+A search for a model or catalog number also shows the recalls that list that very number, however
+it is spaced and whatever clearance they cite: `21-2120-0105-02L` had missed three. So does a name
+that finds exactly the same reports as a number. A number under five characters, such as
 8100, also needs the same manufacturer
 (`test_a_searched_part_number_has_the_recalls_that_list_it`).
 

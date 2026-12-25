@@ -60,7 +60,7 @@ class RecallScope:
     # only count for a recall that lists no clearance.
     devices: Sequence[tuple[str, str]] = ()
     typed: str = ""
-    # The searched model or catalog number, with the product code and maker of its reports.
+    # The model and catalog numbers of a searched device, each with a product code and maker.
     numbers: Sequence[tuple[str, str, str]] = ()
 
 
@@ -128,9 +128,15 @@ def _link_reason(row: Mapping[str, Any], scope: RecallScope) -> str:
 
 
 def _number_pattern(number: str) -> re.Pattern[str]:
-    """Match a whole part number, however its groups are joined, but not a longer number."""
-    groups = "[-./ ]?".join(re.findall("[A-Za-z0-9]+", number))
-    return re.compile(rf"(?<![A-Za-z0-9-]){groups}(?![A-Za-z0-9]|[-.]\d|-[A-Za-z])", re.IGNORECASE)
+    """Match a whole part number, however it is spaced, but not a longer number.
+
+    "AZURION 5M20" is also "Azurion 5 M20", "BI70002000" is also "BI-700-02000", and in
+    "Azurion 3M12 -722063" the hyphen is a dash.
+    """
+    parts = re.findall(r"[A-Za-z]+|\d+", number)
+    groups = "[^A-Za-z0-9,;]{0,3}".join("-?".join(part) for part in parts)
+    before = r"(?<![A-Za-z0-9])(?<![A-Za-z0-9]-)"
+    return re.compile(rf"{before}{groups}(?![A-Za-z0-9]|[-.]\d|-[A-Za-z])", re.IGNORECASE)
 
 
 def _device_named(name: list[str], text: list[str], maker: list[str], typed: bool) -> str:

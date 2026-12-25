@@ -430,6 +430,24 @@ MUTANTS = [
         "(?![A-Za-z0-9]|[-.]\\d|-[A-Za-z])",
         "",
     ),
+    Mutant(
+        "recalls: a name and its only part number disagree",
+        STORE,
+        'all(number in pair for pair in carried)',
+        'False',
+    ),
+    Mutant(
+        "recalls: a variant has the recalls of its whole family",
+        STORE,
+        'and total == self.count_asof_events(',
+        'and total <= self.count_asof_events(',
+    ),
+    Mutant(
+        "recalls: a dash before a part number hides it",
+        SHARED,
+        '(?<![A-Za-z0-9]-)',
+        '(?<!-)',
+    ),
     # --- Date cutoff and watermark ---
     Mutant(
         "cutoff: < to <=",

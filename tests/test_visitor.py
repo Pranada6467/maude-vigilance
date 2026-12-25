@@ -11,7 +11,7 @@ from revamp.api.routes import narrative_groups
 from revamp.config import Settings
 from revamp.db import create_repository
 from revamp.db.repository import Repository, _stored_plain
-from revamp.db.shared import _device_named, _words
+from revamp.db.shared import _device_named, _number_pattern, _words
 from revamp.evidence import load_device_evidence
 from revamp.ingest.codes import query_codes
 from revamp.models import (
@@ -362,7 +362,16 @@ def test_a_searched_part_number_has_the_recalls_that_list_it(store) -> None:
     listed["Z-JOINED"] = "Lists the number 21 2120 0100 02"
     assert _linked(store, brand_or_oem="21-2120-0100-02") == listed
     assert _linked(store, brand_or_oem="8100") == {"Z-SHORT": "Lists the number 8100"}
-    assert _linked(store, brand_or_oem="PUMP TWO") == _linked(store, k_number="K100009") == {}
+    assert _linked(store, k_number="K100009") == {}
+    # Every report of a name carries one number, so both find the same recalls.
+    assert _linked(store, brand_or_oem="PUMP TWO") == {"Z-SHORT": "Lists the number 8100"}
+    assert _linked(store, brand_or_oem="PUMP") == {}
+    variant = _device("10", "K100009", "CBK", "PUMP THREE")
+    variant.event.model_number, variant.event.catalog_number = "8100", "8100X1-LONG"
+    store.upsert_maude_batch([variant])  # Now 8100 is a family, not another name for PUMP TWO.
+    for name in ("PUMP TWO", "PUMP THREE", "8100X1-LONG"):
+        assert _linked(store, brand_or_oem=name) == {}
+    assert _linked(store, brand_or_oem="8100") == {"Z-SHORT": "Lists the number 8100"}
 
 
 def test_a_release_shows_the_recalls_that_list_a_searched_part(released) -> None:
@@ -372,6 +381,30 @@ def test_a_release_shows_the_recalls_that_list_a_searched_part(released) -> None
         ("21-2120-0105-02L", {"Z-0107-2022", "Z-0222-2025", "Z-1668-2025"}),
     ):
         assert set(_linked(released, brand_or_oem=number, as_of_date=day)) == expected
+    for number, listed in (
+        ("722063", "Z-0835-2024"),  # "Azurion 3M12 -722063, 722221"
+        ("AZURION 5M20", "Z-0471-2022"),  # "722228 Azurion 5 M20"
+        ("BI70002000", "Z-0767-2020"),  # "BI-700-02000"
+        ("INTEGRIS ALLURA 15 & 12 MONOPLANE", "Z-0558-2024"),  # "15 & 12 (monoplane)"
+    ):
+        assert listed in _linked(released, brand_or_oem=number, as_of_date=day)
+
+
+@pytest.mark.parametrize(
+    ("number", "text", "listed"),
+    [
+        ("722063", "Azurion 3M12 -722063, 722221", True),
+        ("722063", "ABC-722063 or 722063-51 or 722063A", False),
+        ("722063", "Units 722, 063 and 72 2063", False),
+        ("5M20", "Azurion 5 M20", True),
+        ("5M20", "Azurion 15M20, 5M200", False),
+        ("BI70002000", "BI-700-02000", True),
+        ("35700BAX", "35700BAX2 and 40700BAXUS", False),
+        ("3500-500", "Lots 3500, 500", False),
+    ],
+)
+def test_a_part_number_is_found_whole_in_any_spacing(number: str, text: str, listed: bool) -> None:
+    assert bool(_number_pattern(number).search(text)) == listed
 
 
 def test_an_accented_product_name_matches_itself(store) -> None:

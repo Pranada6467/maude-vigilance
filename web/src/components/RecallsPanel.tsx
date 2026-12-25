@@ -37,7 +37,7 @@ export function RecallsPanel({
             <span className="badge mono">{recalls.length}</span>
           </h2>
           <div className="panel-subtitle">
-            Class I and II recalls available at the selected date
+            FDA recalls of any class, public by the selected date
           </div>
         </div>
       </div>
@@ -45,7 +45,7 @@ export function RecallsPanel({
       <div className="panel-body">
         {recalls.length === 0 ? (
           <div className="muted-note">
-            No linked Class I or Class II FDA recalls matched this device scope before{" "}
+            No linked FDA recalls matched this device scope before{" "}
             <span className="mono">{activeAsOfDate || "latest"}</span>.
             {isHistoricalCutoff && (
               <>

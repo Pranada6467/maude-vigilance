@@ -271,8 +271,8 @@ def render_markdown(payload: DossierPayload) -> str:
             lines.append(f"| `{src}` | `{ref}` | {detail} |")
         lines.append("")
 
-    # 2. Linked Class I / II Recalls
-    lines.extend(["## 2. Linked FDA Class I / II Recalls", ""])
+    # 2. Linked FDA Recalls
+    lines.extend(["## 2. Linked FDA Recalls", ""])
     if payload.linked_recalls:
         lines.extend(
             [
@@ -299,7 +299,7 @@ def render_markdown(payload: DossierPayload) -> str:
     else:
         lines.extend(
             [
-                "_No linked FDA Class I/II recalls matched this device scope as of cutoff._",
+                "_No linked FDA recalls matched this device scope as of cutoff._",
                 "",
             ]
         )
