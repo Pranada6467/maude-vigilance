@@ -144,8 +144,20 @@ Built and measured on one laptop on 2026-12-25. `scripts/build_full_database.py 
 | No contact names are stored | Every stored raw record, and `test_the_slim_copy_keeps_what_the_evaluation_reads_and_no_contact` | Holds. |
 | The first page does not read the whole database | `test_the_summary_is_worked_out_once_until_the_data_changes`, `test_a_write_during_the_count_is_not_missed` | Holds. It took 32 seconds and now takes under 0.01. |
 | The app says whether its reports are a sample | `test_only_a_finished_full_load_makes_the_database_complete`, `test_the_app_and_dossier_say_whether_the_reports_are_a_sample` | Holds. |
-| A search takes under a second | 384 searches: recall notices and short queries, each in eight scopes | 94.5%, with a median of 0.47 seconds and a worst of 1.6. The slowest are long notices about one kind of device, searched among another kind. |
+| A search takes under a second | 384 searches: recall notices and short queries, each in eight scopes | 98.4%, with a median of 0.32 seconds and a worst of 1.3. The slowest are long notices about one kind of device, searched among another kind. |
 | Search quality is as it was on the test copy | [ANSWER-KEY.md](ANSWER-KEY.md) | The same scores exactly. |
+
+### On a cloud host
+
+`modal_full.py` runs the full database as a private site, apart from the demo. Every request needs a password (`test_nothing_is_served_without_the_password`). Measured on 2026-12-25 over the internet from India to a host in the eastern US, with two processor cores:
+
+| | Current demo | Full database |
+| --- | ---: | ---: |
+| Ten short searches, twice each, median | 0.79 s | 0.83 s |
+| Device page, median | 1.28 s | 1.91 s |
+| 76 searches, mostly long recall notices, median | not measured | 1.20 s |
+
+After the site has slept, the first page takes 8 seconds and the first device page another 8. Twice the processor cores did not reliably help. The first ten results matched the laptop's on 76 of 77 searches. The one difference is expected, because processors round the model's numbers differently.
 
 ## Do the tests notice a broken rule?
 

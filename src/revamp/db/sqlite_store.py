@@ -377,20 +377,26 @@ class _VectorIndex:
         ).fetchone()
         matrix = np.empty((count, dim), dtype=np.float32)
         hashes: list[str] = []
-        for sha, blob in conn.execute(
+        stored = conn.execute(
             "SELECT text_sha256, embedding FROM text_embeddings WHERE LENGTH(embedding) = ?", size
-        ):
-            vector = np.frombuffer(blob, dtype=np.float32)
-            norm = float(np.linalg.norm(vector))
-            if np.isfinite(norm) and norm > 0.0:
-                matrix[len(hashes)] = vector / norm
-                hashes.append(sha)
+        )
+        while rows := stored.fetchmany(10_000):
+            vectors = np.frombuffer(b"".join([blob for _, blob in rows]), dtype=np.float32)
+            vectors = vectors.reshape(-1, dim)
+            norms = np.sqrt(np.array([vector.dot(vector) for vector in vectors]))
+            usable = np.isfinite(norms) & (norms > 0.0)
+            start = len(hashes)
+            hashes += [sha for (sha, _), use in zip(rows, usable, strict=True) if use]
+            matrix[start : len(hashes)] = vectors[usable] / norms[usable, None]
         position = {sha: i for i, sha in enumerate(hashes)}
         return cls(revision, dim, hashes, position, matrix[: len(hashes)])
 
 
 class SQLiteRepository(Repository):
-    """One connection behind a lock, shared by every thread."""
+    """One connection behind a lock, shared by every thread.
+
+    A database file has a second connection for keyword search, so it can run beside the rest.
+    """
 
     def __init__(self, db_path: str | Path) -> None:
         self._db_path = str(db_path)
@@ -398,12 +404,25 @@ class SQLiteRepository(Repository):
             Path(self._db_path).parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.RLock()
         self._vector_index: _VectorIndex | None = None
-        self._conn = sqlite3.connect(self._db_path, check_same_thread=False)
-        self._conn.create_function("has_code", -1, _has_code, deterministic=True)
-        self._conn.execute("PRAGMA foreign_keys = ON;")
+        self._vector_lock = threading.Lock()
+        self._conn = self._connect()
+        self._keyword_lock, self._keyword_conn = self._lock, self._conn
         if self._db_path != ":memory:":
-            self._conn.execute("PRAGMA journal_mode = WAL;")
-            self._conn.execute("PRAGMA synchronous = NORMAL;")
+            self._keyword_lock, self._keyword_conn = threading.RLock(), self._connect()
+
+    def _connect(self) -> sqlite3.Connection:
+        conn = sqlite3.connect(self._db_path, check_same_thread=False)
+        conn.create_function("has_code", -1, _has_code, deterministic=True)
+        conn.execute("PRAGMA foreign_keys = ON;")
+        if self._db_path != ":memory:":
+            conn.execute("PRAGMA journal_mode = WAL;")
+            conn.execute("PRAGMA synchronous = NORMAL;")
+            # Up to 256 MB of cache, and the file read as memory. A search of the full database
+            # reads thousands of pages, and on a cloud host each separate read is slow.
+            conn.execute("PRAGMA cache_size = -262144;")
+            conn.execute(f"PRAGMA mmap_size = {8 << 30};")
+            conn.execute("PRAGMA temp_store = MEMORY;")
+        return conn
 
     def backend_name(self) -> str:
         return "sqlite"
@@ -418,6 +437,8 @@ class SQLiteRepository(Repository):
             self._conn.execute("ANALYZE")
 
     def close(self) -> None:
+        with self._keyword_lock:
+            self._keyword_conn.close()
         with self._lock:
             self._conn.close()
 
@@ -425,6 +446,12 @@ class SQLiteRepository(Repository):
     def _session(self) -> Iterator[Session]:
         with self._lock, self._conn:  # The connection commits, or rolls back on an error.
             yield _SqliteSession(self._conn)
+
+    @contextmanager
+    def _keyword_session(self) -> Iterator[Session]:
+        """A session that only reads. It sees everything committed before it began."""
+        with self._keyword_lock, self._keyword_conn:
+            yield _SqliteSession(self._keyword_conn)
 
     def _column(self, name: str) -> str:
         return name + _JSON_SUFFIX if name in _JSON_COLUMNS else name
@@ -483,6 +510,23 @@ class SQLiteRepository(Repository):
             index = self._vector_index = _VectorIndex.load(self._conn, revision, dim)
         return index
 
+    def _load_vectors_ahead(self, dim: int) -> None:
+        """Read the vectors of a large database without holding up everyone else.
+
+        `_vectors` still checks them inside the session, and reads them again if data changed.
+        """
+        if self._db_path == ":memory:":
+            return
+        with self._vector_lock:
+            revision = self.data_version()
+            index = self._vector_index
+            if index is None or (index.revision, index.dim) != (revision, dim):
+                conn = self._connect()
+                try:
+                    self._vector_index = _VectorIndex.load(conn, revision, dim)
+                finally:
+                    conn.close()
+
     def get_usable_embedding_hashes(self, text_sha256s: Sequence[str], dim: int) -> set[str]:
         with self._session():
             return set(text_sha256s) & self._vectors(dim).position.keys()
@@ -501,7 +545,7 @@ class SQLiteRepository(Repository):
         if not terms:
             return []
         match = " OR ".join(f'"{term}"' for term in terms)
-        with self._session() as session:
+        with self._keyword_session() as session:
             where, params = self._matching(session, filters)
             rows = self._best_keyword_matches(session, match, where, params, limit)
             if rows is None:
@@ -622,6 +666,7 @@ class SQLiteRepository(Repository):
         norm = float(np.linalg.norm(query))
         if norm == 0.0:
             return []
+        self._load_vectors_ahead(query.size)
         with self._session() as session:
             where, params = self._matching(session, filters)
             index = self._vectors(query.size)

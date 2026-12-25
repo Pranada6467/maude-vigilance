@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -224,3 +226,44 @@ def test_a_small_scope_is_ranked_once(repo: SQLiteRepository) -> None:
     assert len(repo.search_bm25(filters, limit=10)) == 3
     repo._conn.set_trace_callback(None)
     assert sum("bm25(" in sql for sql in statements) == 1
+
+
+def _file_store(path: Path) -> SQLiteRepository:
+    store = SQLiteRepository(path)
+    store.init_schema()
+    store.upsert_maude_batch([_bundle(1, "battery failed")])
+    backfill_embeddings(store, DeterministicHashEmbedder())
+    return store
+
+
+def test_both_connections_see_a_report_as_soon_as_it_is_stored(tmp_path: Path) -> None:
+    store = _file_store(tmp_path / "a.db")
+    embedder = DeterministicHashEmbedder()
+    battery = SearchFilters(query_text="battery")
+    assert [key for key, _ in store.search_bm25(battery)] == ["1"]
+    vector = embedder.embed_query("battery failed again")
+    assert [key for key, _ in store.search_dense(battery, vector)] == ["1"]
+    store.upsert_maude_batch(
+        [_bundle(2, "battery failed again"), _bundle(3, "battery", hidden=True)]
+    )
+    backfill_embeddings(store, embedder)
+    assert {key for key, _ in store.search_bm25(battery)} == {"1", "2"}
+    assert [key for key, _ in store.search_dense(battery, vector)][0] == "2"
+    store.close()
+
+
+def test_keyword_search_does_not_wait_for_the_other_connection(tmp_path: Path) -> None:
+    store = _file_store(tmp_path / "a.db")
+    with store._session(), ThreadPoolExecutor(1) as other:
+        found = other.submit(store.search_bm25, SearchFilters(query_text="battery"))
+        assert [key for key, _ in found.result(timeout=10)] == ["1"]
+    store.close()
+
+
+def test_vectors_that_cannot_be_compared_are_left_out(tmp_path: Path) -> None:
+    store = _file_store(tmp_path / "a.db")
+    store.upsert_embeddings({"zero": [0.0, 0.0], "nan": [float("nan"), 1.0], "good": [3.0, 4.0]})
+    index = store._vectors(2)
+    assert index.hashes == ["good"]
+    assert index.matrix.tolist() == [pytest.approx([0.6, 0.8])]
+    store.close()

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from time import perf_counter
 
 import numpy as np
@@ -147,21 +148,24 @@ class HybridRetriever:
     ) -> dict[str, list[tuple[str, float]]]:
         filters = response.filters
         channels: dict[str, list[tuple[str, float]]] = {}
-        if mode in ("bm25", "hybrid") and query:
-            channels["bm25"] = self.repo.search_bm25(filters, limit=depth)
-        if mode in ("exact_code", "hybrid") and codes:
-            channels["exact_code"] = self.repo.search_exact_code(filters, codes, limit=depth)
-        if mode in ("dense", "hybrid") and query:
-            try:
-                vector = self._query_vector(query, with_failure_wording=mode == "hybrid")
-            except EmbedderUnavailable:
-                response.notices.append(NO_MODEL_NOTICE)
-                if mode == "hybrid":
-                    response.retrieval_mode = "keyword_only"
-            else:
-                channels["dense"] = self.repo.search_dense(
-                    filters, vector, limit=depth, exact=exact
-                )
+        with ThreadPoolExecutor(1) as beside:  # Keywords take longest, so they run on their own.
+            if mode in ("bm25", "hybrid") and query:
+                keywords = beside.submit(self.repo.search_bm25, filters, limit=depth)
+            if mode in ("exact_code", "hybrid") and codes:
+                channels["exact_code"] = self.repo.search_exact_code(filters, codes, limit=depth)
+            if mode in ("dense", "hybrid") and query:
+                try:
+                    vector = self._query_vector(query, with_failure_wording=mode == "hybrid")
+                except EmbedderUnavailable:
+                    response.notices.append(NO_MODEL_NOTICE)
+                    if mode == "hybrid":
+                        response.retrieval_mode = "keyword_only"
+                else:
+                    channels["dense"] = self.repo.search_dense(
+                        filters, vector, limit=depth, exact=exact
+                    )
+            if mode in ("bm25", "hybrid") and query:
+                channels = {"bm25": keywords.result(), **channels}
         return channels
 
     def _query_vector(self, query: str, *, with_failure_wording: bool) -> list[float]:

@@ -1109,7 +1109,7 @@ MUTANTS = [
     Mutant(
         "codes: a missing model is silent",
         HYBRID,
-        "                response.notices.append(NO_MODEL_NOTICE)\n",
+        "                    response.notices.append(NO_MODEL_NOTICE)\n",
         "",
     ),
     Mutant(

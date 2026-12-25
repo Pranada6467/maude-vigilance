@@ -109,6 +109,8 @@ uv run python scripts/build_full_database.py check data/fda/events data/full.db
 DATABASE_URL="sqlite:///data/full.db" uv run revamp-api
 ```
 
+To try it as a private site on Modal, see `modal_full.py`. It needs a volume that holds the database and a secret with `SITE_PASSWORD`, both named `maude-vigilance-full-test`.
+
 ### 2. Production Database (ParadeDB v0.28.3-pg18: `pg_search` + `pgvector` + `pg_trgm`)
 
 ```bash

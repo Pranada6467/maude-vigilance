@@ -59,7 +59,7 @@ The page shows how many reports are hidden in total, never for one device or dat
 
 `src/revamp/db/repository.py` holds every rule and query once. Two backends inherit it and add only a connection, keyword search, vector search and a data fingerprint:
 
-- **SQLite** (`sqlite_store.py`): FTS5 and NumPy. This is what the demo and the published evaluation use.
+- **SQLite** (`sqlite_store.py`): FTS5 and NumPy. Keyword search has its own connection, so it runs beside the search by meaning. This is what the demo and the published evaluation use.
 - **ParadeDB/PostgreSQL** (`postgres.py`, `db/migrations/001_schema.sql`): `pg_search`, `pgvector` and `pg_trgm`. CI tests it on synthetic data.
 
 `DATABASE_URL` picks the backend.
