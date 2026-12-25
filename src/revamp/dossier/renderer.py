@@ -48,6 +48,15 @@ _jinja_env = Environment(
 )
 
 
+_MODE_NAMES = {
+    "hybrid": "hybrid search",
+    "bm25": "keywords, BM25",
+    "exact_code": "exact codes",
+    "dense": "meaning, dense",
+    "keyword_only": "keywords and exact codes",
+}
+
+
 def parse_device_query(query: str) -> tuple[str | None, ProductCode | None, str | None]:
     """Read one free-text device query as `(k_number, product_code, brand_or_oem)`."""
     text = query.strip()
@@ -67,6 +76,7 @@ def build_dossier_payload(
     brand_or_oem: str | None = None,
     as_of_date: date | None = None,
     search_query: str | None = None,
+    search_mode: str = "hybrid",
     retriever: HybridRetriever | None = None,
     sample_limit: int = 20,
 ) -> DossierPayload:
@@ -89,8 +99,10 @@ def build_dossier_payload(
         if retriever is None:
             raise ValueError("A dossier with a search query needs a retriever.")
         found = retriever.search(
-            evidence.scope.model_copy(update={"query_text": clean_query, "limit": sample_limit})
+            evidence.scope.model_copy(update={"query_text": clean_query, "limit": sample_limit}),
+            search_mode,
         )
+        search_mode = found.retrieval_mode  # Hybrid falls back to keywords without its model.
         sample_hits = found.hits
         caveats += found.notices
     else:
@@ -108,6 +120,7 @@ def build_dossier_payload(
         linked_recalls=evidence.linked_recalls,
         sample_hits=sample_hits,
         search_query=clean_query,
+        search_mode=search_mode,
         data_caveats=caveats,
     )
 
@@ -151,7 +164,7 @@ def _dossier_metadata(payload: DossierPayload) -> dict[str, Any]:
     date_part = (payload.as_of_date or payload.generated_at.date()).strftime("%Y%m%d")
     digest_seed = (
         f"{ent.query_input}|{ent.canonical_oem}|{date_part}|"
-        f"{ent.total_mdrs_as_of}|{watermark}|{payload.search_query}"
+        f"{ent.total_mdrs_as_of}|{watermark}|{payload.search_query}|{payload.search_mode}"
     )
     short_hash = hashlib.sha256(digest_seed.encode("utf-8")).hexdigest()[:8].upper()
     doc_id = f"MAUDE-VIGILANCE-{slug}-{date_part}-{short_hash}"
@@ -192,6 +205,7 @@ def _dossier_metadata(payload: DossierPayload) -> dict[str, Any]:
         "scope_label": _SCOPE_CODES_LABEL,
         "active_product_codes": ", ".join(ent.product_codes) if ent.product_codes else "All",
         "provenance_summary": provenance_summary,
+        "search_mode_name": _MODE_NAMES[payload.search_mode],
         "quote_check": quote_check,
     }
 
@@ -216,7 +230,10 @@ def render_markdown(payload: DossierPayload) -> str:
         "(a recall-selected sample, not an FDA total)",
     ]
     if payload.search_query:
-        lines.append(f"- **Scoped Evidence Query:** {_md_code(payload.search_query)}")
+        lines.append(
+            f"- **Scoped Evidence Query:** {_md_code(payload.search_query)} "
+            f"({_MODE_NAMES[payload.search_mode]})"
+        )
     lines.append("")
 
     # 1. Resolved Device Entity & Provenance

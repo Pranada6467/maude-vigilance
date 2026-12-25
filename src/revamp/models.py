@@ -292,6 +292,7 @@ class DossierPayload(BaseModel):
     linked_recalls: list[LinkedRecallSummary] = Field(default_factory=list)
     sample_hits: list[SearchHit] = Field(default_factory=list)
     search_query: str = ""
+    search_mode: str = "hybrid"
     data_caveats: list[str] = Field(default_factory=list)
 
 

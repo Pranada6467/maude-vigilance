@@ -8,6 +8,7 @@ import { App } from "./App";
 interface PendingCall {
   path: string;
   query?: string;
+  mode?: string;
   asOf: string | null;
   signal: AbortSignal | null | undefined;
   respond: (body: unknown, status?: number) => Promise<void>;
@@ -105,6 +106,7 @@ function fakeFetch(url: string, init?: RequestInit): Promise<Response> {
     calls.push({
       path: parsed.pathname,
       query: init?.body ? JSON.parse(String(init.body)).query_text : undefined,
+      mode: init?.body ? JSON.parse(String(init.body)).mode : undefined,
       asOf,
       signal: init?.signal,
       respond: (body, status = 200) =>
@@ -298,6 +300,31 @@ describe("search evidence under a changed cutoff", () => {
     expect(dossierHref()).not.toContain("battery");
     fireEvent.click(screen.getByText("Run Search"));
     expect(dossierHref()).toContain("query_text=battery");
+  });
+
+  it("keeps the search method in the address and the exports", async () => {
+    await openAt("2023-06-01", "&q=alarm&mode=bm25");
+    expect(lastCall(SEARCH).mode).toBe("bm25");
+    expect(dossierHref()).toContain("mode=bm25");
+    expect(window.location.search).toContain("mode=bm25");
+    fireEvent.click(screen.getByRole("button", { name: "Compare Modes" }));
+    expect(dossierHref()).not.toContain("mode=");
+    expect(window.location.search).not.toContain("mode=");
+  });
+
+  it("keeps the export when another device is chosen and the first is chosen again", async () => {
+    await openAt("2023-06-01", "&q=alarm");
+    const choose = (name: string) => {
+      const device = screen.getByLabelText(/Device Target/);
+      fireEvent.change(device, {target: {value: name}});
+      fireEvent.submit(device.closest("form")!);
+    };
+    choose("FRN");
+    expect(dossierHref()).toContain("query_text=alarm");
+    choose("K111275");
+    await lastCall(RESOLVE).respond(entityBody("2023-06-01"));
+    expect(dossierHref()).toContain("query_text=alarm");
+    expect(window.location.search).toContain("q=alarm");
   });
 
   it("drops a search made on the old device while the next one loads", async () => {

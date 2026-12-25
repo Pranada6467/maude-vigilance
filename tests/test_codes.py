@@ -88,7 +88,18 @@ def test_recall_numbers_are_never_stored_as_codes() -> None:
 
 def test_subsystem_names_are_indexed_in_capitals_only_and_searched_as_words() -> None:
     assert index_codes("The LED led to an IUI fault") == ["LED", "IUI"]
-    assert query_codes("IUI fault") == []
+    assert query_codes("IUI fault") == query_codes("led") == []
+
+
+@pytest.mark.parametrize("code", ["PCB", "LED", "HAMILTONC6", "VDR4"])
+def test_a_code_typed_alone_is_searched_as_a_code(code: str) -> None:
+    assert query_codes(code) == query_codes(f" {code} ") == [code]
+    assert query_codes(f"{code} was replaced") == []
+
+
+@pytest.mark.parametrize("text", ["COVID-19", "Z-0482-2025", "PUMP", "alarm", ""])
+def test_a_word_or_recall_number_typed_alone_is_not_a_code(text: str) -> None:
+    assert query_codes(text) == []
 
 
 @pytest.mark.parametrize(

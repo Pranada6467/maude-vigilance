@@ -454,6 +454,12 @@ def test_dossier_renderer_markdown_html_and_api_formats(seeded_env) -> None:
         search_query="240.4150 IFT disconnect",
         retriever=retriever,
     )
+    params = {"k_number": "K162877", "query_text": "alarm", "mode": "exact_code"}
+    shown = client.get("/api/dossier", params=params).json()
+    assert (shown["search_mode"], shown["sample_hits"]) == ("exact_code", [])
+    for style in ("markdown", "html"):
+        export = client.get("/api/dossier", params={**params, "format": style})
+        assert "(exact codes)" in export.text
     empty = payload.model_copy(update={"clusters": []})
     assert "**Exact-Quote Check:** No quotes shown" in render_markdown(empty)
     assert "match the cited report" not in render_html(empty)

@@ -19,10 +19,11 @@ interface SearchPanelProps {
   inviteCode: string;
   externalQuery?: { query: string; seq: number };
   initialCompareMode?: boolean;
+  initialMode?: RetrievalMode;
   compareModeTrigger?: number;
   suggestedQueries?: string[];
   /** Reports each search as it starts, so the address can describe what is on screen. */
-  onSearch?: (query: string, compare: boolean) => void;
+  onSearch?: (query: string, compare: boolean, mode: RetrievalMode) => void;
 }
 
 const MODES: { id: RetrievalMode; label: string }[] = [
@@ -179,12 +180,13 @@ export function SearchPanel({
   inviteCode,
   externalQuery,
   initialCompareMode = false,
+  initialMode = "hybrid",
   compareModeTrigger = 0,
   suggestedQueries = [],
   onSearch,
 }: SearchPanelProps) {
   const [queryText, setQueryText] = useState("");
-  const [mode, setMode] = useState<RetrievalMode>("hybrid");
+  const [mode, setMode] = useState<RetrievalMode>(initialMode);
   const [compareMode, setCompareMode] = useState(initialCompareMode);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -220,8 +222,8 @@ export function SearchPanel({
     return merged.slice(0, 6);
   }, [suggestedQueries]);
 
-  const beginSearch = (targetQuery: string, compare: boolean) => {
-    onSearch?.(targetQuery.trim(), compare);
+  const beginSearch = (targetQuery: string, compare: boolean, targetMode: RetrievalMode) => {
+    onSearch?.(targetQuery.trim(), compare, targetMode);
     const ticket = searchRequests.begin();
     setResponse(null);
     setCompareResponse(null);
@@ -242,7 +244,7 @@ export function SearchPanel({
     targetMode: RetrievalMode,
     targetAsOf: string = asOfDate
   ) => {
-    const ticket = beginSearch(targetQuery, false);
+    const ticket = beginSearch(targetQuery, false, targetMode);
     if (!ticket) return;
     try {
       const res = await runScopedSearch(
@@ -274,7 +276,7 @@ export function SearchPanel({
     targetQuery: string,
     targetAsOf: string = asOfDate
   ) => {
-    const ticket = beginSearch(targetQuery, true);
+    const ticket = beginSearch(targetQuery, true, mode);
     if (!ticket) return;
     try {
       const res = await runCompareSearch(
@@ -320,7 +322,7 @@ export function SearchPanel({
     const queryInjected = externalQuery && externalQuery.seq !== prevExternalQueryRef.current;
     if (scopeChanged && !queryInjected) {
       setQueryText("");
-      onSearch?.("", compareMode);
+      onSearch?.("", compareMode, mode);
     }
     prevScopeKeyRef.current = scopeKey;
     prevAsOfRef.current = asOfDate;
@@ -388,7 +390,7 @@ export function SearchPanel({
       setResponse(null);
       setCompareResponse(null);
       setError(null);
-      onSearch?.("", next);
+      onSearch?.("", next, mode);
       return;
     }
     if (next) {

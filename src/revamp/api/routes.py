@@ -393,6 +393,7 @@ def export_dossier(
     query: Annotated[str | None, Query(max_length=MAX_NAME_CHARS)] = None,
     as_of_date: Annotated[date | None, Query()] = None,
     query_text: Annotated[str | None, Query(max_length=MAX_QUERY_CHARS)] = None,
+    mode: Annotated[Literal["hybrid", "bm25", "exact_code", "dense"], Query()] = "hybrid",
     format: Annotated[Literal["json", "markdown", "html", "pdf"], Query()] = "json",
     download: Annotated[bool, Query()] = False,
     invite_code: Annotated[str, Query(max_length=MAX_NAME_CHARS)] = "",
@@ -413,6 +414,7 @@ def export_dossier(
             brand_or_oem=norm_oem,
             as_of_date=as_of_date,
             search_query=query_text,
+            search_mode=mode,
             retriever=retriever,
         )
     except LookupError as exc:

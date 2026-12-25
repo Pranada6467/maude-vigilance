@@ -811,7 +811,7 @@ class Repository(ABC):
         # "Respironics" is part of several names, while "Respironics, Inc." is all of Philips.
         partial = bool(name and not is_maker and not k_number and total)
         if partial:
-            detail = f"Only reports with “{name}” in a device, model or company name"
+            detail = f"Only reports with “{name}” in a brand, model, catalog number or company name"
             note("maude_events", name, detail)
         whole = [row["name"] for row in makers if row["name"]]
         filed = [

@@ -100,7 +100,9 @@ _QUOTED_OEM_RE = re.compile(
     r"(?:\"([^\"]*[^\W_][^\"]*)\"|'([^']*[^\W_][^']*)'(?!\w))",
     re.IGNORECASE,
 )
-_LEGAL_TAIL_RE = re.compile(r"\s*,\s*(?:inc|llc|ltd|corp|co|gmbh)\b\.?", re.IGNORECASE)
+_LEGAL_TAIL_RE = re.compile(
+    r"(?:\.?\s*,?\s*(?:inc|llc|ltd|corp|co|gmbh|kgaa)\b(?!-))+\.?", re.IGNORECASE
+)
 _OEM_CLAUSE_RE = re.compile(r"\b(?:oem|brand|manufacturer|mfr)\s*[:=]", re.IGNORECASE)
 _EVENT_TYPE_RE = re.compile(
     r"\b(?:event\s+type\s*[:=]?\s*|only\s+)(deaths?|injur(?:y|ies)|malfunctions?)\b",

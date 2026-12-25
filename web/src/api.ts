@@ -4,6 +4,7 @@ import type {
   HealthResponse,
   NoEvalRunsResponse,
   ProductCode,
+  RetrievalMode,
   SearchCompareRequestPayload,
   SearchCompareResponse,
   SearchRequestPayload,
@@ -127,6 +128,7 @@ export function buildDossierUrl(options: {
   scope: ParsedDeviceScope;
   asOfDate?: string;
   queryText?: string;
+  mode?: RetrievalMode;
   format: "pdf" | "markdown" | "html" | "json";
   inviteCode?: string;
 }): string {
@@ -137,6 +139,7 @@ export function buildDossierUrl(options: {
   if (options.asOfDate) params.set("as_of_date", options.asOfDate);
   if (options.queryText && options.queryText.trim()) {
     params.set("query_text", options.queryText.trim());
+    if (options.mode && options.mode !== "hybrid") params.set("mode", options.mode);
   }
   if (options.inviteCode && options.inviteCode.trim()) {
     params.set("invite_code", options.inviteCode.trim());

@@ -97,6 +97,7 @@ One extractor, `src/revamp/ingest/codes.py`, serves both reports and queries.
 | Rule | Check | Result |
 | --- | --- | --- |
 | A stored code is found by a search for it | `test_a_code_is_found_by_both_ingestion_and_search` | Holds. |
+| Every stored code can be searched on its own | `test_every_released_code_can_be_searched_on_its_own` | Holds. Nine of 481, such as `PCB` and `HAMILTONC6`, had failed. |
 | Part of a longer code does not match | `test_a_code_must_stand_on_its_own` | Holds. |
 | Quantities, dates and ages are not codes | `test_quantities_dates_and_ages_are_not_codes` | Holds for the forms listed. |
 | Recall numbers are never stored as codes | `test_recall_numbers_are_never_stored_as_codes` | Holds. |
@@ -111,7 +112,7 @@ The audit's test draws 120 codes from the released database, searches for each, 
 
 A new draw of 120 codes compared the ranking before and after score fusion: 0.969 and 0.967 on the first query, 0.768 and 0.787 on the second. Codes are found as before. A search takes about 0.13 seconds, up from 0.07.
 
-The rule that reads any mixed token after the word "code" as a code was added after seeing misses in this test, so the first row is partly fitted to it. The second row is the fairer figure, and there **hybrid is still worse than keywords alone**. The misses are mostly quantities and ages, such as `15KG` and `70YEAROLD`, that the original snapshot stored as codes. One is a real loss: the product name `HAMILTONC6`, typed without its space or hyphen.
+The rule that reads any mixed token after the word "code" as a code was added after seeing misses in this test, so the first row is partly fitted to it. The second row is the fairer figure, and there **hybrid is still worse than keywords alone**. The misses are mostly quantities and ages, such as `15KG` and `70YEAROLD`, that the original snapshot stored as codes. One is a real loss: the product name `HAMILTONC6`, typed without its space or hyphen inside a sentence.
 
 ### After re-indexing
 

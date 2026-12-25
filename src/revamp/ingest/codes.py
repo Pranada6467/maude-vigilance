@@ -37,6 +37,8 @@ _COUNTED_THING = re.compile(
 _SUBSYSTEM = re.compile(
     r"\b(?:IFT|IUI|DLM|DIMM|LVP|LED|PCU|PCB|PCA|PSU|EEPROM|FPGA|ASIC|BBU)\b"
 )
+# A whole query that is one token in capitals with a digit, such as HAMILTONC6.
+_ALONE = re.compile(r"\s*([A-Z][A-Z-]*\d[A-Z0-9-]*)\s*")
 
 _UNIT = (
     r"(?:mls?|cc|l|mcg|mg|kg|gm?|lbs?|mm|cm|m|in|hrs?|h|mins?|secs?|s|ms|hz|khz|mhz|kvp?|mv|ma|mah|v|vac|"
@@ -118,8 +120,19 @@ def index_codes(*texts: str) -> list[str]:
 
 
 def query_codes(*texts: str) -> list[str]:
-    """Return the codes a searcher typed. Subsystem names such as PCU are ordinary words here."""
-    return _unique(texts, skip=("z_number", "subsystem"))
+    """Return the codes a searcher typed.
+
+    Subsystem names such as PCU are ordinary words in a sentence, and codes when typed alone.
+    """
+    found = _unique(texts, skip=("z_number", "subsystem"))
+    for text in texts:
+        if _SUBSYSTEM.fullmatch(text.strip()):
+            found.append(text.strip())
+        elif (alone := _ALONE.fullmatch(text)) and not (
+            extract_codes(text) or _ORDINARY.fullmatch(alone[1])
+        ):
+            found.append(alone[1])
+    return list(dict.fromkeys(found))
 
 
 def _unique(texts: Iterable[str], skip: tuple[str, ...]) -> list[str]:

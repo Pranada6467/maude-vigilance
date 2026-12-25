@@ -20,6 +20,7 @@ import type {
   EntityResolveResponse,
   HealthResponse,
   LinkedRecallSummary,
+  RetrievalMode,
   TemporalJumpContext,
   TopEntityItem,
 } from "./types";
@@ -38,6 +39,7 @@ interface DemoScenario {
   openCompare?: boolean;
 }
 
+const SEARCH_MODES: RetrievalMode[] = ["hybrid", "bm25", "exact_code", "dense"];
 const DEMO_SCENARIOS = demos as DemoScenario[];
 
 interface EntityRequest {
@@ -79,7 +81,11 @@ export function App() {
   const [pending, setPending] = useState<EntityRequest | null>(null);
   const [resolveError, setResolveError] = useState<string | null>(null);
   const [activeScenarioId, setActiveScenarioId] = useState<string | null>(null);
-  const [searchQuery, setSearchQuery] = useState("");
+  // The search that ran, which exports repeat. Comparing shows every method, so it exports hybrid.
+  const [searched, setSearched] = useState<{ query: string; mode: RetrievalMode }>(() => {
+    const mode = new URLSearchParams(window.location.search).get("mode");
+    return { query: "", mode: SEARCH_MODES.find((known) => known === mode) ?? "hybrid" };
+  });
   const [injectedCodeQuery, setInjectedCodeQuery] = useState<{ query: string; seq: number }>();
   const injectQuery = (query: string) =>
     setInjectedCodeQuery((prev) => ({ query, seq: (prev?.seq ?? 0) + 1 }));
@@ -179,10 +185,7 @@ export function App() {
     setDeviceInput(displayLabel);
     setPending(request);
     setResolveError(null);
-    if (!options?.preserveSearch) {
-      setSearchQuery("");
-      setInjectedCodeQuery(undefined);
-    }
+    if (!options?.preserveSearch) setInjectedCodeQuery(undefined);
 
     try {
       const data = await resolveDeviceEntity(scope, cutoff || undefined, ticket.signal);
@@ -197,6 +200,7 @@ export function App() {
       if (!options?.preserveSearch || followUp?.query) {
         params.delete("q");
         params.delete("compare");
+        params.delete("mode");
       }
       if (followUp?.query) params.set("q", followUp.query);
       if (followUp?.openCompare) params.set("compare", "1");
@@ -204,10 +208,9 @@ export function App() {
       window.history.replaceState(window.history.state, "", url);
       setLoaded({ scope, asOfDate: cutoff, jumpContext, data });
       setPending(null);
-      if (followUp?.query) {
-        injectQuery(followUp.query);
-        setSearchQuery(followUp.query);
-      }
+      // Only now, because the old device keeps its search and exports until this one replaces it.
+      if (!options?.preserveSearch) setSearched((prev) => ({ ...prev, query: "" }));
+      if (followUp?.query) injectQuery(followUp.query);
       if (followUp?.openCompare) {
         setCompareModeTrigger((n) => n + 1);
       }
@@ -216,19 +219,22 @@ export function App() {
       if (!ticket.isLatest()) return;
       setLoaded(null);
       setPending(null);
+      setSearched({ query: "", mode: "hybrid" });
       setCompareModeTrigger(0);  // The search panel closes, so its last comparison is over.
       setResolveError(err instanceof Error ? err.message : "Unable to resolve device entity.");
     }
   };
 
   // Exports and the address both follow the search that ran, not a draft in the box.
-  const showSearch = (query: string, compare: boolean) => {
-    setSearchQuery(query);
+  const showSearch = (query: string, compare: boolean, mode: RetrievalMode) => {
+    setSearched({ query, mode: compare ? "hybrid" : mode });
     const url = new URL(window.location.href);
     if (query) url.searchParams.set("q", query);
     else url.searchParams.delete("q");
     if (compare) url.searchParams.set("compare", "1");
     else url.searchParams.delete("compare");
+    if (query && !compare && mode !== "hybrid") url.searchParams.set("mode", mode);
+    else url.searchParams.delete("mode");
     window.history.replaceState(window.history.state, "", url);
   };
 
@@ -545,7 +551,7 @@ export function App() {
                     </div>
                     {resolved.entity.partial_name && (
                       <p className="muted-note">
-                        Only reports with “{resolved.entity.partial_name}” in a device, model or company name.{" "}
+                        Only reports with “{resolved.entity.partial_name}” in a brand, model, catalog number or company name.{" "}
                         {resolved.entity.whole_manufacturer && (
                           <button type="button" className="report-link" disabled={resolving}
                             onClick={() => handleWholeManufacturer(resolved.entity.whole_manufacturer!)}>
@@ -570,7 +576,8 @@ export function App() {
                         href={buildDossierUrl({
                           scope: activeScope,
                           asOfDate: loadedAsOf,
-                          queryText: searchQuery,
+                          queryText: searched.query,
+                          mode: searched.mode,
                           format: "pdf",
                           inviteCode,
                         })}
@@ -583,7 +590,8 @@ export function App() {
                         href={buildDossierUrl({
                           scope: activeScope,
                           asOfDate: loadedAsOf,
-                          queryText: searchQuery,
+                          queryText: searched.query,
+                          mode: searched.mode,
                           format: "markdown",
                           inviteCode,
                         })}
@@ -596,7 +604,8 @@ export function App() {
                         href={buildDossierUrl({
                           scope: activeScope,
                           asOfDate: loadedAsOf,
-                          queryText: searchQuery,
+                          queryText: searched.query,
+                          mode: searched.mode,
                           format: "html",
                           inviteCode,
                         })}
@@ -734,6 +743,7 @@ export function App() {
               inviteCode={inviteCode}
               externalQuery={injectedCodeQuery}
               initialCompareMode={initialCompareMode}
+              initialMode={searched.mode}
               compareModeTrigger={compareModeTrigger}
               suggestedQueries={suggestedQueries}
               onSearch={showSearch}

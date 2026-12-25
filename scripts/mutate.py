@@ -388,6 +388,24 @@ MUTANTS = [
         'if reporter.basis == "reporting site":\n            wrote',
         'if False:\n            wrote',
     ),
+    Mutant(
+        "codes: a part name typed alone is only a word",
+        CODES,
+        'if _SUBSYSTEM.fullmatch(text.strip()):',
+        'if False:',
+    ),
+    Mutant(
+        "codes: a mixed name typed alone is only a word",
+        CODES,
+        'elif (alone := _ALONE.fullmatch(text)) and not (',
+        'elif (alone := None) and not (',
+    ),
+    Mutant(
+        "dossier: the export ignores the chosen method",
+        ROUTES,
+        'search_mode=mode,',
+        'search_mode="hybrid",',
+    ),
     # --- Date cutoff and watermark ---
     Mutant(
         "cutoff: < to <=",

@@ -13,6 +13,7 @@ from revamp.db import create_repository
 from revamp.db.repository import Repository, _stored_plain
 from revamp.db.shared import _device_named, _words
 from revamp.evidence import load_device_evidence
+from revamp.ingest.codes import query_codes
 from revamp.models import (
     EvalReport,
     Fda510kRecord,
@@ -540,6 +541,9 @@ def test_a_brand_filter_without_a_name_is_refused(client, raw: str) -> None:
         ("mfr: 'Dräger AG & Co. KGaA' alarm", "Dräger AG & Co. KGaA", "alarm"),
         ('brand: "Only Deaths before 2024: FRN"', "Only Deaths before 2024: FRN", ""),
         ("oem: Smiths Medical ASD, Inc. alarm", "Smiths Medical ASD, Inc.", "alarm"),
+        ("brand: Dräger AG & Co. KGaA", "Dräger AG & Co. KGaA", ""),
+        ("mfr: Acme Co., Ltd. alarm", "Acme Co., Ltd.", "alarm"),
+        ("oem: Smiths Medical, co-worker hurt", "Smiths Medical", "co-worker hurt"),
         ("oem: Smiths Medical, incorrect rate", "Smiths Medical", "incorrect rate"),
     ],
 )
@@ -700,6 +704,13 @@ def released():
     repo = create_repository(f"sqlite:///{database}")
     yield repo
     repo.close()
+
+
+def test_every_released_code_can_be_searched_on_its_own(released) -> None:
+    reports = released.get_asof_events(SearchFilters(), limit=100_000)
+    codes = {code for report in reports for code in report.extracted_codes}
+    assert codes
+    assert {code for code in codes if code not in query_codes(code)} == set()
 
 
 def test_every_released_name_finds_every_report_that_carries_it(released) -> None:
