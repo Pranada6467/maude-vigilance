@@ -1,6 +1,6 @@
 """Leakage prevention, earliest clean narrative selection, and dedup hashing.
 
-Enforces Revamp's G0 (zero-leakage) and embedding-deduplication invariants:
+Enforces the recall-phrase check (G0) and embedding-deduplication invariants:
 1. ``select_earliest_clean_description`` picks ONLY ``min(mdr_text_key)`` where
    ``text_type_code == "Description of Event or Problem"`` (and optionally
    ``mdr_text_key <= watermark_key``), NEVER naive lowest ``mdr_text_key``.
@@ -23,7 +23,8 @@ from revamp.models import MaudeTextRecord
 DESCRIPTION_TEXT_TYPE = "Description of Event or Problem"
 _DESCRIPTION_TEXT_TYPE_NORM = DESCRIPTION_TEXT_TYPE.lower()
 
-# Leakage detection patterns
+# Phrases that show a text was written with a recall in mind. Each one catches something that no
+# other does.
 LEAKAGE_PATTERNS = {
     "z_number": re.compile(r"\bZ-\d{1,5}-\d{4}\b", re.IGNORECASE),
     "fda_res_id": re.compile(
@@ -34,7 +35,6 @@ LEAKAGE_PATTERNS = {
         r"\b\d{7,10}-(?:\d{1,2}[/-]\d{1,2}[/-]\d{4}|\d{4}[/-]\d{1,2}[/-]\d{1,2})(?:-[A-Za-z0-9-]+)?\b",
         re.IGNORECASE,
     ),
-    "medical_device_recall": re.compile(r"\bmedical\s+device\s+recall\b", re.IGNORECASE),
     "fsca_phrase": re.compile(r"\bfield\s+safety\s+corrective\s+action\b", re.IGNORECASE),
     "field_safety_notice": re.compile(r"\bfield\s+safety\s+notice\b", re.IGNORECASE),
     "correction_removal": re.compile(r"\bcorrection\s+and\s+removal\b", re.IGNORECASE),

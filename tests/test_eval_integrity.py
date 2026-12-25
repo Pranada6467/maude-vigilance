@@ -5,32 +5,30 @@ from __future__ import annotations
 import dataclasses
 import hashlib
 import os
-import re
 from collections.abc import Iterator
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
-import httpx
 import pytest
 from psycopg.conninfo import make_conninfo
+from typer.testing import CliRunner
 
-from revamp.config import Settings
 from revamp.db.postgres import PostgresRepository
-from revamp.db.protocol import Repository
+from revamp.db.repository import Repository
 from revamp.db.sqlite_store import SQLiteRepository
-from revamp.eval import gates, runner
+from revamp.eval import ablation, gates, runner
+from revamp.eval.ablation import evaluate_g3_retrieval
 from revamp.eval.dataset import DualTrackDataset, build_dual_track_dataset, case_search_scope
 from revamp.eval.gates import (
     evaluate_g0_zero_leakage,
     evaluate_g1_dataset_integrity,
     evaluate_g2_oem_resolution,
-    evaluate_g3_retrieval_ablation,
     evaluate_g4_span_grounding,
     resolve_oem_name_masked,
 )
-from revamp.eval.runner import render_eval_markdown, run_evaluation
+from revamp.eval.report import render_eval_markdown
+from revamp.eval.runner import run_evaluation
 from revamp.ingest.maude import transform_maude_event
-from revamp.llm.cluster_labeler import ClusterLabeler
 from revamp.models import (
     BoxH9LinkRecord,
     EvalReport,
@@ -41,13 +39,13 @@ from revamp.models import (
     RecallEventRecord,
     SearchFilters,
 )
+from revamp.retrieval.clusters import build_failure_clusters
 from revamp.retrieval.embeddings import (
     DeterministicHashEmbedder,
-    FastEmbedService,
+    EmbedderUnavailable,
     backfill_embeddings,
 )
 from revamp.retrieval.hybrid import HybridRetriever
-from revamp.retrieval.reranker import LexicalFallbackReranker
 
 _TEST_POSTGRES_URL = os.environ.get("TEST_POSTGRES_URL", "").strip()
 _TRUNCATE_SQL = (
@@ -353,6 +351,17 @@ def test_default_resolver_never_forwards_a_k_number(
     assert calls == [("", raw_name, None) for _, raw_name, _ in CLEAN_EVENTS]
 
 
+@pytest.mark.parametrize(("wrong", "passes"), [(2, True), (3, False)])
+def test_g2_needs_98_percent_of_what_the_name_allows(
+    repo: Repository, wrong: int, passes: bool
+) -> None:
+    names = [f"SITE {i}" if i < wrong else "RESPIRONICS, INC." for i in range(100)]
+    _ingest(repo, [(str(i), name, PHILIPS_K) for i, name in enumerate(names)])
+    g2 = evaluate_g2_oem_resolution(repo)
+    assert g2.details["attainable_accuracy"] == 1.0
+    assert (g2.measured_value, g2.passed) == (1 - wrong / 100, passes)
+
+
 def test_identity_resolver_fails_with_the_predicted_mismatches(repo: Repository) -> None:
     _ingest(repo, CLEAN_EVENTS)
     g2 = evaluate_g2_oem_resolution(repo, resolver=lambda raw_name: raw_name)
@@ -399,24 +408,10 @@ def _report(g2: GateResult) -> EvalReport:
 def test_markdown_shows_accuracy_coverage_and_failures_separately(repo: Repository) -> None:
     _ingest(repo, [*CLEAN_EVENTS, ("5", "", BD_K), ("6", "ST PAUL", PHILIPS_K)])
     md = render_eval_markdown(_report(evaluate_g2_oem_resolution(repo)))
-    assert "masked accuracy 4/5 (0.8000); coverage 5/6 (0.8333)" in md
-    assert "referential consistency 6/6 (invariant, not accuracy)" in md
+    assert "Correct 4/5 (0.8000); attainable from the name alone 1.0000" in md
+    assert "Coverage 5/6 (0.8333)" in md
+    assert "Stored names that match their clearance 6/6 (an invariant, not accuracy)" in md
     assert "| ST PAUL | ST PAUL | PHILIPS | 1 |" in md
-
-
-def test_markdown_still_renders_reports_persisted_before_masking() -> None:
-    legacy = GateResult(
-        gate_id="G2",
-        name="OEM Entity Resolution vs 510(k) Oracle",
-        passed=True,
-        metric_name="pairwise_f1",
-        measured_value=1.0,
-        threshold="precision >= 0.98 and pairwise_f1 >= 0.95",
-        details={"pair_count": 5410, "exact_matches": 5410, "sample_mismatches": []},
-    )
-    md = render_eval_markdown(_report(legacy))
-    assert "`pairwise_f1` | 1.0000" in md
-    assert "K-Number Masked" not in md
 
 
 # --- G1/G3 pool eligibility: every pool row must be reachable under the case's search filters ---
@@ -501,7 +496,6 @@ def _retriever(repo: Repository) -> HybridRetriever:
     return HybridRetriever(
         repo,
         embedder=DeterministicHashEmbedder(dim=384),
-        reranker=LexicalFallbackReranker(),
     )
 
 
@@ -570,7 +564,7 @@ def test_g1_and_g3_catch_searchable_prevalence_hidden_by_unsearchable_rows(
         }
     ]
 
-    g3, *_ = evaluate_g3_retrieval_ablation(dataset, _retriever(repo), n_boot=100)
+    g3, *_ = evaluate_g3_retrieval(dataset, _retriever(repo), n_boot=100)
     assert g3.passed is False
     assert g3.details["invalid_pools"] == g1.details["invalid_pools"]
 
@@ -586,13 +580,13 @@ def test_g3_fails_on_an_unsearchable_pool_even_when_the_uplift_passes(
         + _events(200, 20, VENT_K, "NEWPORT")
         + _events(300, 1, OTHER_VENT_K, "OTHER"),
     )
-    monkeypatch.setattr(gates, "paired_bootstrap_ci", lambda *_, **__: (0.2, 0.1, 0.3))
+    monkeypatch.setattr(ablation, "paired_bootstrap_ci", lambda *_, **__: (0.2, 0.1, 0.3))
     clean = build_dual_track_dataset(repo)
-    g3, *_ = evaluate_g3_retrieval_ablation(clean, _retriever(repo))
+    g3, *_ = evaluate_g3_retrieval(clean, _retriever(repo))
     assert g3.passed is True
     assert g3.details["min_attainable_recall"] == 1.0
 
-    g3, *_ = evaluate_g3_retrieval_ablation(
+    g3, *_ = evaluate_g3_retrieval(
         _with_unsearchable_negatives(clean, _keys(300, 1)), _retriever(repo)
     )
     assert g3.passed is False
@@ -709,10 +703,10 @@ def test_g3_ranks_every_pool_row_when_the_scope_exceeds_the_api_limit(
         return resp
 
     monkeypatch.setattr(retriever, "search", spy)
-    evaluate_g3_retrieval_ablation(
+    evaluate_g3_retrieval(
         dataclasses.replace(dataset, track1_cases=[]), retriever, n_boot=100
     )
-    for mode in ("dense", "bm25_dense", "hybrid", "hybrid_rerank"):
+    for mode in ("dense", "hybrid"):
         assert case.candidate_pool_ids <= ranked[mode], mode
 
 
@@ -754,7 +748,7 @@ def _break_embedding(repo: Repository, key: str, defect: str) -> None:
 @pytest.fixture
 def passing_uplift(monkeypatch: pytest.MonkeyPatch) -> None:
     """Make the measured uplift pass, so only the integrity checks can fail G3."""
-    monkeypatch.setattr(gates, "paired_bootstrap_ci", lambda *_, **__: (0.2, 0.1, 0.3))
+    monkeypatch.setattr(ablation, "paired_bootstrap_ci", lambda *_, **__: (0.2, 0.1, 0.3))
 
 
 def _seed_dated_recall(repo: Repository, positives: int) -> None:
@@ -770,7 +764,7 @@ def _seed_healthy_recall(repo: Repository, positives: int) -> None:
     _seed_dated_recall(repo, positives)
     dataset = build_dual_track_dataset(repo)
     assert evaluate_g1_dataset_integrity(dataset, repo).passed is True
-    assert evaluate_g3_retrieval_ablation(dataset, _retriever(repo))[0].passed is True
+    assert evaluate_g3_retrieval(dataset, _retriever(repo))[0].passed is True
 
 
 @pytest.mark.usefixtures("passing_uplift")
@@ -789,7 +783,7 @@ def test_broken_positive_embedding_before_the_build_fails_g1_and_g3(
     assert g1.passed is False
     assert g1.details["invalid_pools"] == []
     assert g1.details["sample_unembedded_events"] == ["100"]
-    g3, *_ = evaluate_g3_retrieval_ablation(dataset, _retriever(repo))
+    g3, *_ = evaluate_g3_retrieval(dataset, _retriever(repo))
     assert g3.passed is False
     assert g3.details["unembedded_events"] == 1
 
@@ -803,7 +797,7 @@ def test_positive_embedding_lost_after_the_build_fails_g1_and_g3(repo: Repositor
     g1 = evaluate_g1_dataset_integrity(dataset, repo)
     assert g1.passed is False
     assert g1.details["invalid_pools"][0]["attainable_recall"] == 0.8
-    g3, *_ = evaluate_g3_retrieval_ablation(dataset, _retriever(repo))
+    g3, *_ = evaluate_g3_retrieval(dataset, _retriever(repo))
     assert g3.passed is False
     assert g3.details["min_attainable_recall"] == 0.8
     assert {
@@ -825,7 +819,7 @@ def test_g3_fails_when_dense_returns_an_incomplete_ranking(
     monkeypatch.setattr(repo, "search_dense", lambda *a, **kw: production(*a, **kw)[:20])
 
     assert evaluate_g1_dataset_integrity(dataset, repo).passed is True
-    g3, *_ = evaluate_g3_retrieval_ablation(dataset, _retriever(repo))
+    g3, *_ = evaluate_g3_retrieval(dataset, _retriever(repo))
     assert g3.passed is False
     assert g3.details["invalid_pools"] == []
     assert "dense" in {gap["mode"] for gap in g3.details["retrieval_gaps"]}
@@ -844,7 +838,7 @@ def test_case_without_positives_fails_g1_and_g3(repo: Repository, track: str) ->
     g1 = evaluate_g1_dataset_integrity(dataset, repo)
     assert g1.passed is False
     assert [p["searchable_positives"] for p in g1.details["invalid_pools"]] == [0]
-    g3, *_ = evaluate_g3_retrieval_ablation(dataset, _retriever(repo))
+    g3, *_ = evaluate_g3_retrieval(dataset, _retriever(repo))
     assert g3.passed is False
     assert g3.details["min_attainable_recall"] == 0.0
 
@@ -900,7 +894,7 @@ def test_out_of_pool_embedding_lost_after_build_fails_g1_and_g3(repo: Repository
     assert g1.details["unembedded_events"] >= 1
     assert out_of_pool[0] in g1.details["sample_unembedded_events"]
 
-    g3, *_ = evaluate_g3_retrieval_ablation(dataset, _retriever(repo))
+    g3, *_ = evaluate_g3_retrieval(dataset, _retriever(repo))
     assert g3.passed is False
     assert g3.details["unembedded_events"] >= 1
 
@@ -924,7 +918,7 @@ def test_truncated_sqlite_embedding_blob_does_not_crash_g3(tmp_path: Any) -> Non
         assert g1.passed is False
         assert g1.details["unembedded_events"] >= 1
 
-        g3, *_ = evaluate_g3_retrieval_ablation(dataset, _retriever(store))
+        g3, *_ = evaluate_g3_retrieval(dataset, _retriever(store))
         assert g3.passed is False
         assert g3.details["unembedded_events"] >= 1
     finally:
@@ -1129,7 +1123,6 @@ def test_report_shows_exclusions_overlap_timing_and_protocols(repo: Repository) 
         run_evaluation(
             repo,
             embedder=DeterministicHashEmbedder(dim=384),
-            reranker=LexicalFallbackReranker(),
             n_boot=100,
             persist=False,
         )
@@ -1145,21 +1138,6 @@ def test_report_shows_exclusions_overlap_timing_and_protocols(repo: Repository) 
     assert "| `track2_h9_blinded` | train | 2 | 4 |" in md
     assert "| `track2_h9_blinded` | test | 5 | 1 |" in md
     assert "The test split is not an untouched holdout" in md
-
-
-def test_markdown_still_renders_g1_reports_persisted_before_split_diagnostics() -> None:
-    legacy = GateResult(
-        gate_id="G1",
-        name="Eval Pool Integrity & Prevalence",
-        passed=True,
-        metric_name="valid_track2_pool_ratio",
-        measured_value=1.0,
-        threshold="== 1.0",
-        details={"track1_cases": 11, "track2_cases": 16, "excluded_recalls": []},
-    )
-    md = render_eval_markdown(_report(legacy))
-    assert "`valid_track2_pool_ratio` | 1.0000" in md
-    assert "Split Integrity" not in md
 
 
 # --- G0 scan coverage: a pass must mean every indexed text was read ---
@@ -1210,113 +1188,38 @@ def test_g0_fails_when_a_full_scan_reads_fewer_rows_than_are_indexed(
     assert "scanned: 4/5 (full scan)" in render_eval_markdown(_report(g0))
 
 
-# --- G4 provenance: final-output integrity must not read as LLM reliability ---
+# --- G4: a cluster quote that is not in its report must fail the gate ---
 
 
-def _scripted_llm(outcomes: list[str]) -> Any:
-    """Return an LLM stub that plays `outcomes` for each cluster, restarting on a non-retry."""
-    step = 0
-
-    def llm(_system: str, user_prompt: str) -> dict[str, Any]:
-        nonlocal step
-        step = step + 1 if "Previous response failed" in user_prompt else 0
-        if outcomes[step] == "error":
-            raise httpx.ConnectError("upstream down")
-        key = re.search(r"'mdr_report_key': '(\d+)'", user_prompt)
-        assert key is not None
-        quote = "Touchscreen froze during routine setup"
-        if outcomes[step] == "bad":
-            quote = "Touchscreen exploded"
-        return {
-            "label": "Frozen touchscreen",
-            "summary": "Touchscreen froze.",
-            "quotes": [{"mdr_report_key": key.group(1), "quote": quote}],
-        }
-
-    return llm
-
-
-@pytest.mark.parametrize(
-    ("outcomes", "first_accepted", "retried", "fallback", "rejected"),
-    [
-        (["good"], True, False, False, 0),
-        (["bad", "good"], False, True, False, 1),
-        (["bad", "bad"], False, True, True, 2),
-        (["error"], False, False, True, 0),
-    ],
-    ids=["first_attempt", "after_retry", "fallback_after_retry", "fallback_after_error"],
-)
-def test_g4_separates_llm_reliability_from_verified_output(
-    repo: Repository,
-    outcomes: list[str],
-    first_accepted: bool,
-    retried: bool,
-    fallback: bool,
-    rejected: int,
-) -> None:
-    repo.upsert_maude_batch(_events(100, 6, VENT_K, "NEWPORT"))
-    g4 = evaluate_g4_span_grounding(repo, labeler=ClusterLabeler(llm_fn=_scripted_llm(outcomes)))
-    d = g4.details
-    clusters = d["clusters_evaluated"]
-    assert clusters >= 1
-    assert g4.passed is True  # The emitted quotes verify in every case, however the LLM did.
-    assert g4.measured_value == 1.0
-    assert d["quotes_verified"] == d["total_quotes"] > 0
-    assert d["llm_attempted"] == clusters
-    assert d["llm_first_attempt_accepted"] == clusters * first_accepted
-    assert d["llm_retried"] == clusters * retried
-    assert d["deterministic_fallback"] == clusters * fallback
-    assert d["quotes_rejected"] == clusters * rejected
-    assert d["model_provenance"] == "injected_llm_fn"
-
-    md = render_eval_markdown(_report(g4))
-    accepted = clusters * first_accepted
-    assert f"reliability: {accepted}/{clusters} ({accepted / clusters:.4f}) of first" in md
-    assert f"| `quotes_rejected` | {clusters * rejected} |" in md
-
-
-@pytest.mark.parametrize("provider", ["none", "openai"])
-def test_g4_reports_no_llm_when_none_can_be_called(
-    repo: Repository, monkeypatch: pytest.MonkeyPatch, provider: Any
-) -> None:
-    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
-    repo.upsert_maude_batch(_events(100, 6, VENT_K, "NEWPORT"))
-    labeler = ClusterLabeler(settings=Settings(llm_provider=provider, llm_model="gpt-test"))
-    g4 = evaluate_g4_span_grounding(repo, labeler=labeler)
-    assert g4.passed is True
-    assert g4.details["llm_attempted"] == 0
-    assert g4.details["deterministic_fallback"] == g4.details["clusters_evaluated"] >= 1
-    assert g4.details["model_provenance"] == "deterministic_fallback"
-    md = render_eval_markdown(_report(g4))
-    assert "LLM first-attempt reliability: not measured. No LLM was called" in md
-
-
-def test_g4_names_the_configured_model_when_it_is_called(
+def test_g0_fails_when_the_canary_fails(
     repo: Repository, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
-    monkeypatch.setattr(
-        "revamp.llm.cluster_labeler._call_llm_json",
-        lambda _settings, system, user: _scripted_llm(["good"])(system, user),
-    )
+    assert evaluate_g0_zero_leakage(repo).passed is True
+    monkeypatch.setattr(gates, "run_g0_live_canary", lambda: (False, {"only_clean": False}))
+    assert evaluate_g0_zero_leakage(repo).passed is False
+
+
+def test_g4_fails_when_there_is_no_quote_to_check(repo: Repository) -> None:
+    g4 = evaluate_g4_span_grounding(repo)
+    assert (g4.passed, g4.details["total_quotes"]) == (False, 0)
+
+
+def test_g4_fails_when_a_cluster_shows_an_altered_quote(
+    repo: Repository, monkeypatch: pytest.MonkeyPatch
+) -> None:
     repo.upsert_maude_batch(_events(100, 6, VENT_K, "NEWPORT"))
-    for configured, called in (("gpt-test", "gpt-test"), ("", "gpt-4o-mini")):
-        labeler = ClusterLabeler(settings=Settings(llm_provider="openai", llm_model=configured))
-        g4 = evaluate_g4_span_grounding(repo, labeler=labeler)
-        assert g4.details["model_provenance"] == called
-        assert g4.details["llm_first_attempt_accepted"] == g4.details["clusters_evaluated"]
+    assert evaluate_g4_span_grounding(repo).passed is True
 
+    def altered(events: Any, **kwargs: Any) -> Any:
+        clusters = build_failure_clusters(events, **kwargs)
+        quote = clusters[0].quotes[0]
+        clusters[0].quotes[0] = quote.model_copy(update={"quote": quote.quote + "!"})
+        return clusters
 
-def test_markdown_still_renders_g0_and_g4_reports_persisted_before_provenance() -> None:
-    old = {"passed": True, "measured_value": 0.0, "threshold": "== 0", "metric_name": "m"}
-    g0 = GateResult(gate_id="G0", name="Leakage", details={"texts_scanned": 5000}, **old)
-    g4 = GateResult(gate_id="G4", name="Quotes", details={"clusters_checked": 24}, **old)
-    report = _report(g0).model_copy(update={"gates": [g0, g4]})
-    md = render_eval_markdown(report)
-    assert "Leakage Scan (G0)" not in md
-    assert "Quote Grounding Provenance" not in md
-    assert "- **Git dirty**: unknown" in md
-    assert "- **Embedder**: not recorded" in md
+    monkeypatch.setattr(gates, "build_failure_clusters", altered)
+    g4 = evaluate_g4_span_grounding(repo)
+    assert g4.passed is False
+    assert g4.details["unverified_quotes"] == 1
 
 
 # --- Report provenance: which code, data, and models produced the numbers ---
@@ -1332,22 +1235,20 @@ def test_report_records_code_data_and_model_provenance(
     report = run_evaluation(
         repo,
         embedder=DeterministicHashEmbedder(dim=384, model_name="BAAI/bge-small-en-v1.5"),
-        reranker=LexicalFallbackReranker(),
         n_boot=100,
         persist=True,
     )
     assert (report.git_sha, report.git_dirty, report.db_sha256) == ("abc1234", True, before)
-    assert report.embedder is not None and report.reranker is not None
+    assert report.embedder is not None
     # The hash embedder carries the ONNX model's name here, and must not pass for it.
-    assert (report.embedder.backend, report.embedder.using_fallback) == ("deterministic-hash", True)
-    assert (report.reranker.backend, report.reranker.using_fallback) == ("lexical-overlap", True)
+    assert report.embedder.backend == "deterministic-hash"
     assert EvalReport.model_validate_json(report.model_dump_json()) == report
 
     md = render_eval_markdown(report)
     assert "- **Git SHA**: `abc1234`" in md
     assert "- **Git dirty**: yes (uncommitted changes)" in md
     assert f"- **DB SHA-256**: `{before}`" in md
-    assert "(backend `deterministic-hash`, fallback: yes)" in md
+    assert "(backend `deterministic-hash`)" in md
 
     # Saving the report must not invalidate its own fingerprint, but changing the data must.
     assert repo.data_sha256() == before
@@ -1365,12 +1266,22 @@ def test_git_state_is_unknown_rather_than_clean_without_a_checkout(
     assert runner._detect_git_state()[1] is dirty
 
 
-def test_onnx_embedder_that_fell_back_mid_run_is_reported_as_a_fallback() -> None:
-    embedder = FastEmbedService(model_name="missing/model")
-    assert runner._embedder_provenance(embedder).backend == "fastembed-onnx"
-    embedder._fallback = DeterministicHashEmbedder(dim=384)
-    provenance = runner._embedder_provenance(embedder)
-    assert (provenance.backend, provenance.using_fallback) == ("deterministic-hash", True)
+def test_publishing_refuses_uncommitted_code(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(runner, "_detect_git_state", lambda: ("abc1234", True))
+    monkeypatch.setattr(runner, "create_repository", lambda **_: pytest.fail("started a run"))
+    result = CliRunner().invoke(runner.app, ["publish"])
+    assert result.exit_code == 1 and "Commit first" in result.output
+
+
+def test_evaluation_refuses_to_run_without_its_model(
+    repo: Repository, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def _boom(**_kwargs: Any) -> Any:
+        raise OSError("no model")
+
+    monkeypatch.setattr("fastembed.TextEmbedding", _boom)
+    with pytest.raises(EmbedderUnavailable):
+        run_evaluation(repo, n_boot=100)
 
 
 def test_g2_reports_every_mismatch_and_the_name_only_ceiling(repo: Repository) -> None:
@@ -1393,14 +1304,3 @@ def test_g2_reports_stale_references_without_crediting_them(repo: Repository) ->
     assert g2.measured_value == 0.5
     assert g2.details["stale_reference_k_numbers"] == 1
     assert g2.details["recomputed_reference_accuracy"] == 1.0
-
-
-@pytest.mark.parametrize(("delta", "expected"), [(0.04996, False), (0.0501, True)])
-def test_g3_does_not_round_up_to_its_threshold(
-    repo: Repository, monkeypatch: pytest.MonkeyPatch, delta: float, expected: bool
-) -> None:
-    _seed_dated_recall(repo, 8)
-    monkeypatch.setattr(gates, "paired_bootstrap_ci", lambda *_, **__: (delta, 0.01, 0.1))
-    dataset = build_dual_track_dataset(repo)
-    g3 = evaluate_g3_retrieval_ablation(dataset, _retriever(repo))[0]
-    assert g3.passed is expected

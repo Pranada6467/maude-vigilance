@@ -8,6 +8,7 @@ import { App } from "./App";
 interface PendingCall {
   path: string;
   query?: string;
+  mode?: string;
   asOf: string | null;
   signal: AbortSignal | null | undefined;
   respond: (body: unknown, status?: number) => Promise<void>;
@@ -47,7 +48,7 @@ function entityBody(asOf: string, oem = "Smiths Medical") {
 
 function searchBody(asOf: string, mode = "hybrid") {
   return {
-    filters: { as_of_date: asOf },
+    filters: { as_of_date: asOf, scope_notes: ["The explicit date was kept."] },
     total_candidates: 1,
     hits: [
       {
@@ -69,6 +70,7 @@ function searchBody(asOf: string, mode = "hybrid") {
       },
     ],
     retrieval_mode: mode,
+    notices: ["Keywords only."],
     as_of_watermark_key: null,
     latency_ms: 1,
   };
@@ -76,13 +78,13 @@ function searchBody(asOf: string, mode = "hybrid") {
 
 function compareBody(asOf: string) {
   return {
-    filters: { as_of_date: asOf },
+    filters: { as_of_date: asOf, scope_notes: ["The explicit date was kept."] },
     as_of_watermark_key: null,
     modes: ["hybrid"],
     results: { hybrid: searchBody(asOf) },
     extracted_query_codes: [],
     rank_shifts: {},
-    overlap_summary: { unique_hits: 1, in_all_modes: 1, exact_code_match_counts: {} },
+    overlap_summary: { unique_narratives: 1, in_all_modes: 1, exact_code_match_counts: {} },
     total_latency_ms: 1,
   };
 }
@@ -104,6 +106,7 @@ function fakeFetch(url: string, init?: RequestInit): Promise<Response> {
     calls.push({
       path: parsed.pathname,
       query: init?.body ? JSON.parse(String(init.body)).query_text : undefined,
+      mode: init?.body ? JSON.parse(String(init.body)).mode : undefined,
       asOf,
       signal: init?.signal,
       respond: (body, status = 200) =>
@@ -261,6 +264,111 @@ describe("search evidence under a changed cutoff", () => {
     expect(screen.queryByText("REPORT-2023-06-01")).toBeNull();
   });
 
+  it("shows why a search ran with less than was asked for", async () => {
+    await openAt("2023-06-01", "&q=alarm");
+    await lastCall(SEARCH).respond(searchBody("2023-06-01"));
+    const notices = () => document.querySelector(".search-notice")?.textContent ?? "";
+    expect(notices()).toBe("Keywords only.The explicit date was kept.");
+
+    fireEvent.click(screen.getByRole("button", { name: "Compare Modes" }));
+    await lastCall(COMPARE).respond(compareBody("2023-06-01"));
+    expect(notices()).toBe("Keywords only.The explicit date was kept.");
+  });
+
+  it("keeps the address in step with the search on screen", async () => {
+    const shown = () => {
+      const params = new URLSearchParams(window.location.search);
+      return [params.get("q"), params.get("compare")];
+    };
+    await openAt("2023-06-01", "&q=alarm&compare=true");
+    expect(shown()).toEqual(["alarm", "1"]);
+    expect(callsTo(COMPARE)).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole("button", { name: /Compare Modes/ }));
+    expect(shown()).toEqual(["alarm", null]);
+    fireEvent.change(screen.getByLabelText("Search event descriptions"), {target: {value: "boot"}});
+    fireEvent.click(screen.getByRole("button", { name: /Compare Modes/ }));
+    expect(shown()).toEqual(["boot", "1"]);
+  });
+
+  it("exports the search that ran and not a draft", async () => {
+    await openAt("2023-06-01", "&q=alarm");
+    await lastCall(SEARCH).respond(searchBody("2023-06-01"));
+    const box = screen.getByLabelText("Search event descriptions");
+    fireEvent.change(box, {target: {value: "battery"}});
+    expect(dossierHref()).toContain("query_text=alarm");
+    expect(dossierHref()).not.toContain("battery");
+    fireEvent.click(screen.getByText("Run Search"));
+    expect(dossierHref()).toContain("query_text=battery");
+  });
+
+  it("keeps the search method in the address and the exports", async () => {
+    await openAt("2023-06-01", "&q=alarm&mode=bm25");
+    expect(lastCall(SEARCH).mode).toBe("bm25");
+    expect(dossierHref()).toContain("mode=bm25");
+    expect(window.location.search).toContain("mode=bm25");
+    fireEvent.click(screen.getByRole("button", { name: "Compare Modes" }));
+    expect(dossierHref()).not.toContain("mode=");
+    expect(window.location.search).not.toContain("mode=");
+  });
+
+  it("keeps the export when another device is chosen and the first is chosen again", async () => {
+    await openAt("2023-06-01", "&q=alarm");
+    const choose = (name: string) => {
+      const device = screen.getByLabelText(/Device Target/);
+      fireEvent.change(device, {target: {value: name}});
+      fireEvent.submit(device.closest("form")!);
+    };
+    choose("FRN");
+    expect(dossierHref()).toContain("query_text=alarm");
+    choose("K111275");
+    await lastCall(RESOLVE).respond(entityBody("2023-06-01"));
+    expect(dossierHref()).toContain("query_text=alarm");
+    expect(window.location.search).toContain("q=alarm");
+  });
+
+  it("does not turn comparing back on after a failed lookup", async () => {
+    await openAt("2023-06-01", "&q=alarm&compare=1");
+    fireEvent.click(screen.getByRole("button", { name: /Compare Modes/ }));
+    const choose = (name: string) => {
+      const device = screen.getByLabelText(/Device Target/);
+      fireEvent.change(device, {target: {value: name}});
+      fireEvent.submit(device.closest("form")!);
+    };
+    choose("Plum Solo");
+    await lastCall(RESOLVE).respond({detail: "No matching device"}, 404);
+    choose("K083526");
+    await lastCall(RESOLVE).respond(entityBody("2023-06-01"));
+    const toggle = screen.getByRole("button", { name: /Compare Modes/ });
+    expect(toggle.getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("drops a search made on the old device while the next one loads", async () => {
+    await openAt("2023-06-01");
+    const device = screen.getByLabelText(/Device Target/);
+    fireEvent.change(device, {target: {value: "FRN"}});
+    fireEvent.submit(device.closest("form")!);
+    fireEvent.change(screen.getByLabelText("Search event descriptions"), {target: {value: "alarm"}});
+    fireEvent.click(screen.getByText("Run Search"));
+    await lastCall(RESOLVE).respond(entityBody("2023-06-01"));
+    expect(dossierHref()).not.toContain("alarm");
+    expect(window.location.search).not.toContain("alarm");
+  });
+
+  it("says when a name is only part of a manufacturer and opens the whole", async () => {
+    window.history.replaceState(null, "", "/?device=Respironics&product=CBK&as_of=2023-06-01");
+    render(<App />);
+    const body = entityBody("2023-06-01", "PHILIPS");
+    Object.assign(body.entity, {partial_name: "Respironics", whole_manufacturer: "PHILIPS"});
+    await lastCall(RESOLVE).respond(body);
+    expect(screen.getByText(/Only reports with “Respironics”/)).toBeTruthy();
+    fireEvent.click(screen.getByText("Show all PHILIPS reports"));
+    await lastCall(RESOLVE).respond(entityBody("2023-06-01", "PHILIPS"));
+    expect(window.location.search).toContain("device=PHILIPS");
+    expect(window.location.search).not.toContain("product=");
+    expect(screen.queryByText(/Only reports with/)).toBeNull();
+  });
+
   it("discards a late compare from the previous cutoff", async () => {
     await openAt("2023-06-01", "&q=alarm&compare=1");
     const lateCompare = lastCall(COMPARE, "2023-06-01");
@@ -317,6 +425,7 @@ describe("search evidence under a changed cutoff", () => {
 });
 
 it("replays cluster clicks, attributes votes to results, and resets drafts on device changes", async () => {
+  window.localStorage.setItem("revamp_invite_code", "pilot");
   const date = "2024-01-01";
   window.history.replaceState(null, "", `/?device=K111275&as_of=${date}`);
   render(<App />);
@@ -330,7 +439,7 @@ it("replays cluster clicks, attributes votes to results, and resets drafts on de
   fireEvent.click(chip);
   expect(callsTo(SEARCH).map((c) => c.query)).toEqual(["A123", "A123"]);
   await lastCall(SEARCH).respond({
-    ...searchBody(date), filters: { as_of_date: date, query_text: "A123" },
+    ...searchBody(date), filters: { as_of_date: date, query_text: "A123", scope_notes: [] },
   });
   const input = screen.getByPlaceholderText(/Enter a device code/) as HTMLInputElement;
   fireEvent.change(input, { target: { value: "draft" } });

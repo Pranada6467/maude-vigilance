@@ -13,17 +13,21 @@ import math
 import random
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from typing import Literal
 
-from revamp.db.protocol import Repository
+from revamp.db.repository import Repository
 from revamp.models import MaudeEventRecord, ProductCode, RecallEventRecord, SearchFilters
-from revamp.retrieval.hybrid import extract_device_codes
-from revamp.retrieval.negation import extract_excluded_terms, tag_negations
 
 TrackName = Literal["track1_pre_recall", "track2_h9_blinded"]
 SplitName = Literal["train", "test"]
+ExclusionReason = Literal[
+    "missing_initiation_date",
+    "too_few_searchable_positives",
+    "too_few_positives_under_recall_k_numbers",
+    "no_searchable_negatives",
+]
 SPLITS: tuple[SplitName, ...] = ("train", "test")
 TRACK_PROTOCOLS: dict[TrackName, str] = {
     "track1_pre_recall": (
@@ -32,6 +36,13 @@ TRACK_PROTOCOLS: dict[TrackName, str] = {
     "track2_h9_blinded": "retrospective H9-blinded retrieval (cutoff_date = None)",
 }
 DEFAULT_EMBEDDING_DIM = 384
+# Recalls initiated from this year on are a reserved holdout. No case is built from them and their
+# Box H9 links are never read here, so nothing can be tuned against them by accident.
+HOLDOUT_FROM_YEAR = 2026
+# One quarter: long enough to find a partner for most positives. Chosen from case counts alone,
+# before any ranking was scored.
+DATE_MATCH_WINDOW_DAYS = 90
+NEGATIVES_PER_POSITIVE = 6
 
 
 @dataclass(slots=True)
@@ -58,7 +69,6 @@ class EvalQueryCase:
     positive_ids: set[str]
     positive_dates: dict[str, date] = field(default_factory=dict)
     prevalence: float = 0.0
-    slices: list[str] = field(default_factory=list)
     dropped_positive_ids: set[str] = field(default_factory=set)
 
 
@@ -72,12 +82,7 @@ class ExcludedCase:
     case_id: str
     track: TrackName
     split: SplitName | None
-    reason: Literal[
-        "missing_initiation_date",
-        "too_few_searchable_positives",
-        "too_few_positives_under_recall_k_numbers",
-        "no_searchable_negatives",
-    ]
+    reason: ExclusionReason
     searchable_positive_ids: set[str]
     unsearchable_positive_ids: set[str]
 
@@ -89,6 +94,7 @@ class DualTrackDataset:
     track1_cases: list[EvalQueryCase]
     track2_cases: list[EvalQueryCase]
     total_recall_groups_scanned: int = 0
+    reserved_recall_groups: int = 0
     min_positives_threshold: int = 5
     excluded_cases: list[ExcludedCase] = field(default_factory=list)
     # In-scope events kept out of pools only because their embedding is missing or unusable.
@@ -185,18 +191,6 @@ class _RecallGroup:
     initiation_date: date | None
 
 
-def tag_query_slices(query_text: str) -> list[str]:
-    """Tag evaluation queries into `code_queries` vs `prose_queries` plus `negation_queries`."""
-    slices: list[str] = []
-    if extract_device_codes(query_text):
-        slices.append("code_queries")
-    else:
-        slices.append("prose_queries")
-    if tag_negations(query_text) or extract_excluded_terms(query_text):
-        slices.append("negation_queries")
-    return slices
-
-
 def _group_recalls_by_res_event(recalls: Sequence[RecallEventRecord]) -> list[_RecallGroup]:
     by_res: dict[str, list[RecallEventRecord]] = defaultdict(list)
     for rec in recalls:
@@ -269,6 +263,19 @@ def _group_recalls_by_res_event(recalls: Sequence[RecallEventRecord]) -> list[_R
     return groups
 
 
+def _evaluation_recalls(
+    repo: Repository, product_codes: Sequence[str]
+) -> tuple[list[_RecallGroup], int]:
+    """Return the recalls open to evaluation, and how many are held out for later."""
+    groups = _group_recalls_by_res_event(repo.get_eval_recalls(product_codes=product_codes))
+    usable = [
+        g
+        for g in groups
+        if g.initiation_date is None or g.initiation_date.year < HOLDOUT_FROM_YEAR
+    ]
+    return usable, len(groups) - len(usable)
+
+
 def recall_search_scope(
     *,
     k_numbers: Sequence[str],
@@ -324,6 +331,39 @@ def fetch_scope_events(
     return ScopeEvents(searchable=searchable, unembedded=events.keys() - searchable.keys())
 
 
+def date_matched_case(
+    repo: Repository, case: EvalQueryCase, *, embedding_dim: int
+) -> EvalQueryCase:
+    """Pair each positive with the unused negative received nearest to it, within the window.
+
+    A positive with no such negative is dropped, so both sides of the pool cover the same dates and
+    neither age nor recency can separate them. The result may be too small to use.
+    """
+    received = {
+        key: ev.date_received
+        for key, ev in fetch_scope_events(
+            repo, case_search_scope(case), embedding_dim=embedding_dim
+        ).searchable.items()
+    }
+    unused = received.keys() - case.positive_ids
+    pairs: dict[str, str] = {}
+    for positive in sorted(case.positive_ids & received.keys(), key=lambda k: (received[k], k)):
+        gap, partner = min(
+            ((abs((received[key] - received[positive]).days), key) for key in unused),
+            default=(DATE_MATCH_WINDOW_DAYS + 1, ""),
+        )
+        if gap <= DATE_MATCH_WINDOW_DAYS:
+            pairs[positive] = partner
+            unused.discard(partner)
+    return replace(
+        case,
+        positive_ids=set(pairs),
+        candidate_pool_ids={*pairs, *pairs.values()},
+        positive_dates={key: received[key] for key in pairs},
+        prevalence=0.5 if pairs else 0.0,
+    )
+
+
 def _same_device_keys(
     searchable: dict[str, MaudeEventRecord], k_numbers: Sequence[str]
 ) -> set[str]:
@@ -351,11 +391,7 @@ def _exclude_undated(
     h9_keys = repo.get_h9_positives_for_recall(
         res_event_number=grp.res_event_number, recall_numbers=grp.recall_numbers
     )
-    positives = {
-        key
-        for key, ev in repo.fetch_events_by_keys(sorted(h9_keys)).items()
-        if ev.earliest_description.strip()
-    }
+    positives = _narrated(repo.fetch_events_by_keys(sorted(h9_keys)))
     scope = recall_search_scope(
         k_numbers=grp.k_numbers,
         product_code=grp.product_code,
@@ -378,213 +414,73 @@ def _is_class_i_or_ii(classification: str) -> bool:
     return norm in ("class i", "class ii", "class 1", "class 2", "i", "ii")
 
 
-def _pre_cutoff_keys(
-    repo: Repository, events: dict[str, MaudeEventRecord], cutoff: date
+def _narrated(events: dict[str, MaudeEventRecord]) -> set[str]:
+    return {key for key, event in events.items() if event.earliest_description.strip()}
+
+
+def _sample_negatives(
+    grp: _RecallGroup,
+    searchable: dict[str, MaudeEventRecord],
+    positives: set[str],
+    seed: int,
 ) -> set[str]:
-    """Return keys of narrated events that were already on file at `cutoff`."""
-    watermark = repo.get_watermark_for_date(cutoff)
-    return {
-        key
-        for key, ev in events.items()
-        if ev.earliest_description.strip()
-        and ev.date_received < cutoff
-        and (
-            watermark is None
-            or (ev.earliest_text_key is not None and ev.earliest_text_key <= watermark)
-        )
-    }
+    """Pick negatives for Track 2 so that positives are 5-40% of the pool where the scope allows.
 
-
-def build_track1_dataset(
-    repo: Repository,
-    *,
-    product_codes: Sequence[str] = ("FRN", "CBK", "OWB"),
-    min_positives: int = 1,
-    embedding_dim: int = DEFAULT_EMBEDDING_DIM,
-) -> list[EvalQueryCase]:
-    """Build Track 1 (Prospective Pre-Recall Precursor) cases.
-
-    For each recall with an initiation date:
-    - `cutoff_date = recall_initiation_date` (fallback `event_date_initiated`)
-    - Candidate pool = searchable events under the recall's scope at `as_of(cutoff)`, narrowed to
-      the recall's `k_numbers` when any of them match
-    - Positives = `repo.get_h9_positives_for_recall(...) ∩ candidate_pool`
-    - Query = `recall.reason_for_recall`
+    Reports on the recalled K-numbers come first. The rest of the search scope is used only when
+    those cannot bring positives down to 40%. If the scope itself holds too few, prevalence stays
+    above the target rather than borrowing rows that the search could never return.
     """
-    return _build_track1(
-        repo,
-        product_codes=product_codes,
-        min_positives=min_positives,
-        embedding_dim=embedding_dim,
-    ).cases
+    fewest = math.ceil(len(positives) * 1.5)
+    most = len(positives) * 19
+    available = sorted(_same_device_keys(searchable, grp.k_numbers) - positives)
+    if len(available) < fewest:
+        available = sorted(searchable.keys() - positives)
+    wanted = max(fewest, min(len(positives) * NEGATIVES_PER_POSITIVE, most))
+    rng = _case_rng(seed, grp.res_event_number)
+    return set(rng.sample(available, min(len(available), wanted)))
 
 
-def _build_track1(
+def _build_track(
     repo: Repository,
+    groups: Sequence[_RecallGroup],
+    track: TrackName,
     *,
-    product_codes: Sequence[str],
-    min_positives: int,
-    embedding_dim: int,
-) -> _TrackBuild:
-    recalls = repo.get_eval_recalls(product_codes=product_codes)
-    groups = _group_recalls_by_res_event(recalls)
-    build = _TrackBuild()
-
-    for grp in groups:
-        if grp.initiation_date is None:
-            build.excluded.append(
-                _exclude_undated(repo, grp, "track1_pre_recall", embedding_dim=embedding_dim)
-            )
-            continue
-        query_text = grp.reason_for_recall or grp.root_cause_description or grp.product_description
-        if not query_text.strip():
-            continue
-
-        h9_all = repo.get_h9_positives_for_recall(
-            res_event_number=grp.res_event_number,
-            recall_numbers=grp.recall_numbers,
-            firm_fei_number=grp.firm_fei_number,
-            initiation_date=grp.initiation_date,
-        )
-        all_pre_recall_pos_ids = _pre_cutoff_keys(
-            repo, repo.fetch_events_by_keys(sorted(h9_all)), grp.initiation_date
-        )
-        if len(all_pre_recall_pos_ids) < min_positives:
-            continue
-
-        scope_events = fetch_scope_events(
-            repo,
-            recall_search_scope(
-                k_numbers=grp.k_numbers,
-                product_code=grp.product_code,
-                canonical_oem=grp.canonical_oem,
-                as_of_date=grp.initiation_date,
-            ),
-            embedding_dim=embedding_dim,
-        )
-        build.unembedded_event_ids |= scope_events.unembedded
-        searchable = scope_events.searchable
-        pool_ids = _same_device_keys(searchable, grp.k_numbers) or set(searchable)
-        positives = all_pre_recall_pos_ids & pool_ids
-        if len(positives) < min_positives:
-            searchable_pos_ids = all_pre_recall_pos_ids & searchable.keys()
-            build.excluded.append(
-                ExcludedCase(
-                    case_id=f"t1:{grp.res_event_number}",
-                    track="track1_pre_recall",
-                    split=_split_for_date(grp.initiation_date),
-                    reason=(
-                        "too_few_searchable_positives"
-                        if len(searchable_pos_ids) < min_positives
-                        else "too_few_positives_under_recall_k_numbers"
-                    ),
-                    searchable_positive_ids=searchable_pos_ids,
-                    unsearchable_positive_ids=all_pre_recall_pos_ids - searchable_pos_ids,
-                )
-            )
-            continue
-
-        prevalence = len(positives) / len(pool_ids)
-        pos_dates = {k: searchable[k].date_received for k in positives}
-
-        build.cases.append(
-            EvalQueryCase(
-                case_id=f"t1:{grp.res_event_number}",
-                track="track1_pre_recall",
-                res_event_number=grp.res_event_number,
-                recall_number=grp.primary_recall_number,
-                product_code=grp.product_code,
-                classification=grp.classification,
-                split=_split_for_date(grp.initiation_date),
-                initiation_date=grp.initiation_date,
-                cutoff_date=grp.initiation_date,
-                k_numbers=grp.k_numbers,
-                canonical_oem=grp.canonical_oem,
-                query_text=query_text,
-                candidate_pool_ids=pool_ids,
-                positive_ids=positives,
-                positive_dates=pos_dates,
-                prevalence=round(prevalence, 4),
-                slices=tag_query_slices(query_text),
-                dropped_positive_ids=all_pre_recall_pos_ids - positives,
-            )
-        )
-
-    return build
-
-
-def build_track2_dataset(
-    repo: Repository,
-    *,
-    product_codes: Sequence[str] = ("FRN", "CBK", "OWB"),
-    min_positives: int = 5,
-    seed: int = 42,
-    target_neg_ratio: int = 6,
-    embedding_dim: int = DEFAULT_EMBEDDING_DIM,
-) -> list[EvalQueryCase]:
-    """Build Track 2 (Retrospective Box-H9 Blinded Failure-Mode Retrieval) cases.
-
-    There is no date cutoff, so positives may have been received after the recall began.
-
-    Selects dated Class I/II recalls with >= `min_positives` clean Box-H9 positives, splits into
-    `train` (<=2022) and `test` (>=2023) by initiation year, and builds stratified
-    same-device candidate pools targeting 5–40% positive prevalence via deterministic seeded
-    negative sampling.
-
-    Positives and negatives both come only from the recall's search scope. If the scope holds too
-    few negatives, prevalence is allowed to exceed the target instead of borrowing rows the
-    retriever cannot return.
-    """
-    return _build_track2(
-        repo,
-        product_codes=product_codes,
-        min_positives=min_positives,
-        seed=seed,
-        target_neg_ratio=target_neg_ratio,
-        embedding_dim=embedding_dim,
-    ).cases
-
-
-def _build_track2(
-    repo: Repository,
-    *,
-    product_codes: Sequence[str],
     min_positives: int,
     seed: int,
     embedding_dim: int,
-    target_neg_ratio: int = 6,
 ) -> _TrackBuild:
-    recalls = repo.get_eval_recalls(product_codes=product_codes)
-    groups = _group_recalls_by_res_event(recalls)
+    """Turn each recall into a query whose correct answers are the reports naming it in Box H9.
+
+    Track 1 searches what was on file when the recall began. Its pool is every searchable report
+    in the recall's scope, narrowed to the recalled K-numbers when any match. Track 2 has no cutoff
+    and takes Class I and II recalls only; its pool is the positives plus sampled negatives.
+
+    On both tracks, positives and negatives come only from reports the search could return.
+    """
+    before_recall = track == "track1_pre_recall"
+    prefix = "t1" if before_recall else "t2"
     build = _TrackBuild()
 
     for grp in groups:
-        if grp.classification and not _is_class_i_or_ii(grp.classification):
+        if not before_recall and grp.classification and not _is_class_i_or_ii(grp.classification):
             continue
         if grp.initiation_date is None:
-            build.excluded.append(
-                _exclude_undated(repo, grp, "track2_h9_blinded", embedding_dim=embedding_dim)
-            )
+            build.excluded.append(_exclude_undated(repo, grp, track, embedding_dim=embedding_dim))
             continue
         query_text = grp.reason_for_recall or grp.root_cause_description or grp.product_description
         if not query_text.strip():
             continue
 
-        h9_all = repo.get_h9_positives_for_recall(
+        cutoff = grp.initiation_date if before_recall else None
+        h9_keys = repo.get_h9_positives_for_recall(
             res_event_number=grp.res_event_number,
             recall_numbers=grp.recall_numbers,
             firm_fei_number=grp.firm_fei_number,
             initiation_date=grp.initiation_date,
         )
-        if len(h9_all) < min_positives:
-            continue
-
-        # Only clean (non-leakage-flagged) earliest-description events are eligible
-        clean_pos_map = repo.fetch_events_by_keys(sorted(h9_all))
-        all_clean_pos_ids = {
-            k for k, ev in clean_pos_map.items() if ev.earliest_description.strip()
-        }
-        if len(all_clean_pos_ids) < min_positives:
+        # Reports flagged for leakage, or outside the cutoff, are not returned here.
+        eligible = _narrated(repo.fetch_events_by_keys(sorted(h9_keys), cutoff))
+        if len(eligible) < min_positives:
             continue
 
         scope_events = fetch_scope_events(
@@ -593,72 +489,59 @@ def _build_track2(
                 k_numbers=grp.k_numbers,
                 product_code=grp.product_code,
                 canonical_oem=grp.canonical_oem,
-                as_of_date=None,
+                as_of_date=cutoff,
             ),
             embedding_dim=embedding_dim,
         )
         build.unembedded_event_ids |= scope_events.unembedded
         searchable = scope_events.searchable
-        clean_pos_ids = all_clean_pos_ids & searchable.keys()
-        unsearchable_pos_ids = all_clean_pos_ids - clean_pos_ids
-        too_few_positives = len(clean_pos_ids) < min_positives
-        if too_few_positives or len(clean_pos_ids) == len(searchable):
+        found = eligible & searchable.keys()
+        pool = set(searchable)
+        if before_recall:
+            pool = _same_device_keys(searchable, grp.k_numbers) or pool
+        positives = found & pool
+
+        reason: ExclusionReason | None = None
+        if len(found) < min_positives:
+            reason = "too_few_searchable_positives"
+        elif len(positives) < min_positives:
+            reason = "too_few_positives_under_recall_k_numbers"
+        elif not before_recall and positives == pool:
+            reason = "no_searchable_negatives"
+        if reason is not None:
             build.excluded.append(
                 ExcludedCase(
-                    case_id=f"t2:{grp.res_event_number}",
-                    track="track2_h9_blinded",
+                    case_id=f"{prefix}:{grp.res_event_number}",
+                    track=track,
                     split=_split_for_date(grp.initiation_date),
-                    reason=(
-                        "too_few_searchable_positives"
-                        if too_few_positives
-                        else "no_searchable_negatives"
-                    ),
-                    searchable_positive_ids=clean_pos_ids,
-                    unsearchable_positive_ids=unsearchable_pos_ids,
+                    reason=reason,
+                    searchable_positive_ids=found,
+                    unsearchable_positive_ids=eligible - found,
                 )
             )
             continue
 
-        # Prefer same-K-number negatives; widen to the rest of the search scope only when they
-        # cannot bring prevalence down to 40%.
-        p_count = len(clean_pos_ids)
-        min_neg_for_40pct = math.ceil(p_count * 1.5)
-        max_neg_for_5pct = math.floor(p_count * 19.0)
-        available_negatives = sorted(
-            _same_device_keys(searchable, grp.k_numbers) - clean_pos_ids
-        )
-        if len(available_negatives) < min_neg_for_40pct:
-            available_negatives = sorted(searchable.keys() - clean_pos_ids)
-
-        desired_neg = max(min_neg_for_40pct, min(p_count * target_neg_ratio, max_neg_for_5pct))
-        n_neg = min(len(available_negatives), desired_neg)
-        rng = _case_rng(seed, grp.res_event_number)
-        sampled_neg = set(rng.sample(available_negatives, n_neg))
-
-        pool_ids = clean_pos_ids | sampled_neg
-        prevalence = len(clean_pos_ids) / len(pool_ids)
-        pos_dates = {k: clean_pos_map[k].date_received for k in clean_pos_ids}
-
+        if not before_recall:
+            pool = positives | _sample_negatives(grp, searchable, positives, seed)
         build.cases.append(
             EvalQueryCase(
-                case_id=f"t2:{grp.res_event_number}",
-                track="track2_h9_blinded",
+                case_id=f"{prefix}:{grp.res_event_number}",
+                track=track,
                 res_event_number=grp.res_event_number,
                 recall_number=grp.primary_recall_number,
                 product_code=grp.product_code,
                 classification=grp.classification,
                 split=_split_for_date(grp.initiation_date),
                 initiation_date=grp.initiation_date,
-                cutoff_date=None,
+                cutoff_date=cutoff,
                 k_numbers=grp.k_numbers,
                 canonical_oem=grp.canonical_oem,
                 query_text=query_text,
-                candidate_pool_ids=pool_ids,
-                positive_ids=clean_pos_ids,
-                positive_dates=pos_dates,
-                prevalence=round(prevalence, 4),
-                slices=tag_query_slices(query_text),
-                dropped_positive_ids=unsearchable_pos_ids,
+                candidate_pool_ids=pool,
+                positive_ids=positives,
+                positive_dates={key: searchable[key].date_received for key in positives},
+                prevalence=round(len(positives) / len(pool), 4),
+                dropped_positive_ids=eligible - positives,
             )
         )
 
@@ -674,14 +557,14 @@ def build_dual_track_dataset(
     embedding_dim: int = DEFAULT_EMBEDDING_DIM,
 ) -> DualTrackDataset:
     """Build both Track 1 (Pre-Recall) and Track 2 (Box-H9 Blinded) evaluation datasets."""
-    recalls = repo.get_eval_recalls(product_codes=product_codes)
-    total_groups = len(_group_recalls_by_res_event(recalls))
-    track1 = _build_track1(
-        repo, product_codes=product_codes, min_positives=1, embedding_dim=embedding_dim
+    groups, reserved = _evaluation_recalls(repo, product_codes)
+    track1 = _build_track(
+        repo, groups, "track1_pre_recall", min_positives=1, seed=seed, embedding_dim=embedding_dim
     )
-    track2 = _build_track2(
+    track2 = _build_track(
         repo,
-        product_codes=product_codes,
+        groups,
+        "track2_h9_blinded",
         min_positives=min_positives,
         seed=seed,
         embedding_dim=embedding_dim,
@@ -689,7 +572,8 @@ def build_dual_track_dataset(
     return DualTrackDataset(
         track1_cases=track1.cases,
         track2_cases=track2.cases,
-        total_recall_groups_scanned=total_groups,
+        total_recall_groups_scanned=len(groups),
+        reserved_recall_groups=reserved,
         min_positives_threshold=min_positives,
         excluded_cases=[*track1.excluded, *track2.excluded],
         unembedded_event_ids=track1.unembedded_event_ids | track2.unembedded_event_ids,

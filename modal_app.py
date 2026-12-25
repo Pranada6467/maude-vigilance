@@ -8,8 +8,10 @@ import modal
 
 APP_NAME = "maude-vigilance"
 RELEASE_BASE = (
-    "https://github.com/Pranada6467/maude-vigilance/releases/download/v0.1.0-demo-data"
+    "https://github.com/Pranada6467/maude-vigilance/releases/download/v0.2.0-demo-data"
 )
+
+SNAPSHOT_SHA256 = "120e07a8a741c58ae27ad12a6b340807129d30c8df0af59854d3318d671058ae"
 
 app = modal.App(APP_NAME)
 
@@ -47,18 +49,16 @@ image = (
             "/app/.cache/fastembed /app/.cache/huggingface"
         ),
         (
-            f"curl -fsSL {RELEASE_BASE}/revamp.db.gz | gzip -dc > /app/data/revamp.db"
+            f"curl -fsSL {RELEASE_BASE}/revamp.db.gz -o /tmp/revamp.db.gz && "
+            f"echo '{SNAPSHOT_SHA256}  /tmp/revamp.db.gz' | sha256sum -c - && "
+            "gzip -dc /tmp/revamp.db.gz > /app/data/revamp.db && rm /tmp/revamp.db.gz"
         ),
         (
             "python -c \""
             "from fastembed import TextEmbedding; "
-            "from fastembed.rerank.cross_encoder import TextCrossEncoder; "
-            "list(TextEmbedding('BAAI/bge-small-en-v1.5').embed(['warmup'])); "
-            "list(TextCrossEncoder('jinaai/jina-reranker-v1-tiny-en').rerank('q', ['doc']))"
+            "list(TextEmbedding('BAAI/bge-small-en-v1.5').embed(['warmup']))"
             "\""
         ),
-        "cd /app && HF_HUB_OFFLINE=1 revamp-eval run --output-dir /app/data/eval-reports"
-        " > /tmp/evaluation.md",
     )
     .add_local_dir("web/dist", remote_path="/app/web/dist", copy=True)
 )

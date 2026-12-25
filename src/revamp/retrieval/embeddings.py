@@ -1,11 +1,10 @@
-"""Embedding service with lazy local FastEmbed ONNX and deterministic offline fallback."""
+"""Local embeddings: the ONNX model that ships, and a hash embedder for tests."""
 
 from __future__ import annotations
 
 import hashlib
 import logging
 import math
-import os
 import re
 from collections.abc import Sequence
 from typing import Any, Protocol, runtime_checkable
@@ -13,7 +12,7 @@ from typing import Any, Protocol, runtime_checkable
 import numpy as np
 
 from revamp.config import Settings, get_settings
-from revamp.db.protocol import Repository
+from revamp.db.repository import Repository
 
 logger = logging.getLogger(__name__)
 
@@ -106,148 +105,64 @@ class DeterministicHashEmbedder:
         return self._embed_one(text)
 
 
-class FastEmbedService:
-    """Lazy-initialized local ONNX FastEmbed backend with optional offline fallback."""
+class EmbedderUnavailable(RuntimeError):
+    """The embedding model could not be loaded or run."""
 
-    def __init__(
-        self,
-        model_name: str = "BAAI/bge-small-en-v1.5",
-        dim: int = 384,
-        *,
-        allow_fallback: bool = True,
-        cache_dir: str | None = None,
-    ) -> None:
+
+class FastEmbedService:
+    """Local ONNX embeddings, loaded on first use.
+
+    A failure raises `EmbedderUnavailable`. It is remembered, so that later queries do not each
+    wait for a download that has already failed; restart the process to try again.
+    """
+
+    def __init__(self, model_name: str = "BAAI/bge-small-en-v1.5", dim: int = 384) -> None:
         self.model_name = model_name
         self.dim = dim
-        self._allow_fallback = allow_fallback
-        self._cache_dir = cache_dir
         self._model: Any = None
-        self._fallback: DeterministicHashEmbedder | None = None
+        self._load_error: Exception | None = None
 
-    @property
-    def using_fallback(self) -> bool:
-        """Return True if the embedder fell back to `DeterministicHashEmbedder`."""
-        return self._fallback is not None
+    def _load(self) -> Any:
+        if self._model is None and self._load_error is None:
+            try:
+                from fastembed import TextEmbedding
 
-    def _ensure_backend(self) -> None:
-        if self._model is not None or self._fallback is not None:
-            return
-        try:
-            from fastembed import TextEmbedding
-
-            kwargs: dict[str, Any] = {"model_name": self.model_name}
-            if self._cache_dir:
-                kwargs["cache_dir"] = self._cache_dir
-            self._model = TextEmbedding(**kwargs)
-        except Exception as exc:
-            if not self._allow_fallback:
-                raise RuntimeError(
-                    f"Failed to initialize FastEmbed model {self.model_name!r}"
-                ) from exc
-            logger.warning(
-                "FastEmbed initialization failed for %s (%s); "
-                "falling back to DeterministicHashEmbedder.",
-                self.model_name,
-                exc,
-            )
-            self._fallback = DeterministicHashEmbedder(
-                dim=self.dim,
-                model_name=f"{self.model_name}#hash-fallback",
-            )
+                self._model = TextEmbedding(model_name=self.model_name)
+            except Exception as exc:
+                logger.error("Could not load embedding model %s: %s", self.model_name, exc)
+                self._load_error = exc
+        if self._load_error is not None:
+            raise EmbedderUnavailable(
+                f"Could not load embedding model {self.model_name!r}"
+            ) from self._load_error
+        return self._model
 
     def embed_texts(self, texts: Sequence[str]) -> list[list[float]]:
         if not texts:
             return []
-        self._ensure_backend()
-        if self._fallback is not None:
-            return self._fallback.embed_texts(texts)
-
-        try:
-            raw_vecs = list(self._model.embed(list(texts)))
-        except Exception as exc:
-            if not self._allow_fallback:
-                raise
-            logger.warning(
-                "FastEmbed embed_texts failed (%s); switching to DeterministicHashEmbedder.",
-                exc,
-            )
-            self._model = None
-            self._fallback = DeterministicHashEmbedder(
-                dim=self.dim,
-                model_name=f"{self.model_name}#hash-fallback",
-            )
-            return self._fallback.embed_texts(texts)
-
-        out: list[list[float]] = []
-        for raw in raw_vecs:
-            arr = np.asarray(raw, dtype=np.float32)
-            norm = float(np.linalg.norm(arr))
-            if norm > 0.0:
-                arr = arr / norm
-            out.append(arr.tolist())
-        return out
+        return [_normalize(vector) for vector in self._load().embed(list(texts))]
 
     def embed_query(self, text: str) -> list[float]:
         if not text.strip():
             return [0.0] * self.dim
-        self._ensure_backend()
-        if self._fallback is not None:
-            return self._fallback.embed_query(text)
-
-        try:
-            query_iter = (
-                self._model.query_embed([text])
-                if hasattr(self._model, "query_embed")
-                else self._model.embed([text])
-            )
-            raw = next(iter(query_iter))
-        except Exception as exc:
-            if not self._allow_fallback:
-                raise
-            logger.warning(
-                "FastEmbed embed_query failed (%s); switching to DeterministicHashEmbedder.",
-                exc,
-            )
-            self._model = None
-            self._fallback = DeterministicHashEmbedder(
-                dim=self.dim,
-                model_name=f"{self.model_name}#hash-fallback",
-            )
-            return self._fallback.embed_query(text)
-
-        arr = np.asarray(raw, dtype=np.float32)
-        norm = float(np.linalg.norm(arr))
-        if norm > 0.0:
-            arr = arr / norm
-        return arr.tolist()
+        return _normalize(next(iter(self._load().query_embed([text]))))
 
 
-def get_embedder(
-    settings: Settings | None = None,
-    *,
-    allow_fallback: bool = True,
-) -> EmbeddingService:
-    """Return a configured `EmbeddingService`.
+def _normalize(vector: Any) -> list[float]:
+    array = np.asarray(vector, dtype=np.float32)
+    norm = float(np.linalg.norm(array))
+    return (array / norm if norm > 0.0 else array).tolist()
 
-    Uses `DeterministicHashEmbedder` immediately when `REVAMP_OFFLINE_EMBEDDER=1` or when
-    `settings.embedding_model` specifies a deterministic/hash backend; otherwise returns a lazy
-    `FastEmbedService` targeting `BAAI/bge-small-en-v1.5`.
+
+def get_embedder(settings: Settings | None = None) -> EmbeddingService:
+    """Return the configured embedder, which is loaded on first use.
+
+    Hash vectors are used only when `embedding_model` names them, never as a silent substitute.
     """
     cfg = settings or get_settings()
-    model_lower = cfg.embedding_model.strip().lower()
-    force_offline = os.environ.get("REVAMP_OFFLINE_EMBEDDER", "").strip().lower() in (
-        "1",
-        "true",
-        "yes",
-    )
-    if force_offline or model_lower.startswith(("deterministic", "hash")):
+    if cfg.embedding_model.startswith("deterministic-hash"):
         return DeterministicHashEmbedder(dim=cfg.embedding_dim, model_name=cfg.embedding_model)
-
-    return FastEmbedService(
-        model_name=cfg.embedding_model,
-        dim=cfg.embedding_dim,
-        allow_fallback=allow_fallback,
-    )
+    return FastEmbedService(model_name=cfg.embedding_model, dim=cfg.embedding_dim)
 
 
 def backfill_embeddings(

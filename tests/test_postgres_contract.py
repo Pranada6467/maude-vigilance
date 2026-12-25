@@ -1,46 +1,31 @@
-"""Static SQL/schema contract tests and optional live ParadeDB integration tests.
+"""ParadeDB schema checks that need no server, and one end-to-end test that needs a live one.
 
-Part A (ALWAYS-ON offline static contract tests):
-- Validates `db/migrations/001_schema.sql` using `sqlglot` (`dialect="postgres"`), verifying
-  every table, column, primary key, ParadeDB BM25 index, pgvector HNSW index, and `asof` SQL
-  function (including G0 non-exposure of `quarantined_*` columns).
-- Inspects every SQL string in `src/revamp/db/postgres.py` against the authoritative schema
-  (`INSERT` columns, `ON CONFLICT` targets, `FROM`/`JOIN` tables, ParadeDB `|||` + `pdb.score`,
-  pgvector `::vector` formatting, and G0 quarantine non-exposure on read/search queries).
-- Enforces exact `Repository` protocol and method-signature parity between
-  `PostgresRepository` and `SQLiteRepository`.
-
-Part B (Live ParadeDB integration tests, guarded by `TEST_POSTGRES_URL`):
-- Runs full schema init, upserts, bitemporal snapshots, temporal watermark cutoffs,
-  ParadeDB BM25 (`|||`, `pdb.score`), exact-code, pgvector dense cosine, hybrid retrieval,
-  entity resolution, timelines, recalls, H9 attribution, eval persistence, and usage telemetry
-  against a live `paradedb/paradedb:v0.28.3-pg18` instance.
+The shared queries in `revamp.db.repository` run against SQLite in every test, so the offline part
+checks that both schemas agree, and that the SQL only ParadeDB runs is built correctly. The live
+part runs in CI, or wherever `TEST_POSTGRES_URL` points at a ParadeDB server.
 """
 
 from __future__ import annotations
 
-import ast
 import hashlib
-import inspect
 import os
 import re
+from contextlib import nullcontext
 from datetime import date
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 import sqlglot
 from sqlglot import exp
 
-from revamp.db.postgres import (
-    PostgresRepository,
-    _escape_like,
-    _format_pgvector,
-    _norm_alias,
-    _sanitize_paradedb_query,
-)
-from revamp.db.protocol import Repository
+from revamp.db.lexical import query_terms
+from revamp.db.postgres import PostgresRepository, _format_pgvector
+from revamp.db.repository import _alias_key, escape_like
+from revamp.db.shared import RecallScope
 from revamp.db.sqlite_store import SQLiteRepository
+from revamp.ingest.codes import code_pattern
 from revamp.models import (
     BoxH9LinkRecord,
     DeviceEntityRecord,
@@ -62,41 +47,21 @@ from revamp.retrieval.hybrid import HybridRetriever
 
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 _SCHEMA_PATH = _REPO_ROOT / "db" / "migrations" / "001_schema.sql"
-_POSTGRES_PY_PATH = _REPO_ROOT / "src" / "revamp" / "db" / "postgres.py"
 
 _TEST_POSTGRES_URL = os.environ.get("TEST_POSTGRES_URL", "").strip()
 
 
-def _split_schema_sections(ddl: str) -> tuple[list[str], list[str], list[str]]:
-    """Split `001_schema.sql` into sqlglot-parseable statements, BM25 indexes, and functions."""
-    # Strip `--` line comments
-    cleaned_lines = [line for line in ddl.splitlines() if not line.lstrip().startswith("--")]
-    cleaned = "\n".join(cleaned_lines)
-
-    # Extract `CREATE OR REPLACE FUNCTION ... AS $$ ... $$;` blocks first
-    func_re = re.compile(
-        r"CREATE\s+OR\s+REPLACE\s+FUNCTION\s+.*?AS\s+\$\$.*?\$\$\s*;",
-        re.IGNORECASE | re.DOTALL,
-    )
-    functions = [m.group(0).strip() for m in func_re.finditer(cleaned)]
-    remainder = func_re.sub("", cleaned)
-
-    standard_stmts: list[str] = []
-    bm25_stmts: list[str] = []
-    for raw in remainder.split(";"):
-        stmt = raw.strip()
-        if not stmt:
-            continue
-        if re.search(r"\bUSING\s+bm25\b", stmt, re.IGNORECASE):
-            bm25_stmts.append(stmt)
-        else:
-            standard_stmts.append(stmt)
-    return standard_stmts, bm25_stmts, functions
+def _split_schema_sections(ddl: str) -> tuple[list[str], list[str]]:
+    """Split `001_schema.sql` into sqlglot-parseable statements and BM25 indexes."""
+    code = "\n".join(line for line in ddl.splitlines() if not line.lstrip().startswith("--"))
+    statements = [raw.strip() for raw in code.split(";") if raw.strip()]
+    bm25 = [s for s in statements if re.search(r"\bUSING\s+bm25\b", s, re.IGNORECASE)]
+    return [s for s in statements if s not in bm25], bm25
 
 
 def _parse_schema_catalog(ddl: str) -> tuple[dict[str, set[str]], dict[str, set[tuple[str, ...]]]]:
     """Return `(table -> columns, table -> set of PK/unique column tuples)` via `sqlglot`."""
-    standard_stmts, _, _ = _split_schema_sections(ddl)
+    standard_stmts, _ = _split_schema_sections(ddl)
     tables: dict[str, set[str]] = {}
     unique_keys: dict[str, set[tuple[str, ...]]] = {}
 
@@ -135,43 +100,6 @@ def _parse_schema_catalog(ddl: str) -> tuple[dict[str, set[str]], dict[str, set[
     return tables, unique_keys
 
 
-def _extract_method_sql_strings(py_path: Path) -> list[tuple[str, str]]:
-    """Extract `(method_name, sql_text)` pairs from string/f-string constants in `postgres.py`."""
-    tree = ast.parse(py_path.read_text(encoding="utf-8"))
-    results: list[tuple[str, str]] = []
-
-    def _flatten_str(node: ast.AST) -> str | None:
-        if isinstance(node, ast.Constant) and isinstance(node.value, str):
-            return node.value
-        if isinstance(node, ast.JoinedStr):
-            parts: list[str] = []
-            for val in node.values:
-                if isinstance(val, ast.Constant) and isinstance(val.value, str):
-                    parts.append(val.value)
-                else:
-                    parts.append(" __EXPR__ ")
-            return "".join(parts)
-        return None
-
-    for cls in ast.walk(tree):
-        if not isinstance(cls, ast.ClassDef) or cls.name != "PostgresRepository":
-            continue
-        for fn in cls.body:
-            if not isinstance(fn, ast.FunctionDef):
-                continue
-            for sub in ast.walk(fn):
-                txt = _flatten_str(sub)
-                if not txt:
-                    continue
-                upper = txt.upper()
-                if any(
-                    kw in upper
-                    for kw in ("SELECT ", "INSERT INTO ", "UPDATE ", "DELETE FROM ", "ON CONFLICT ")
-                ):
-                    results.append((fn.name, txt))
-    return results
-
-
 # ---------------------------------------------------------------------------
 # Part A: ALWAYS-ON offline static contract tests
 # ---------------------------------------------------------------------------
@@ -179,7 +107,7 @@ def _extract_method_sql_strings(py_path: Path) -> list[tuple[str, str]]:
 
 def test_001_schema_sql_parses_cleanly_with_sqlglot_and_defines_required_objects() -> None:
     ddl = _SCHEMA_PATH.read_text(encoding="utf-8")
-    standard_stmts, bm25_stmts, functions = _split_schema_sections(ddl)
+    standard_stmts, bm25_stmts = _split_schema_sections(ddl)
 
     # Every standard DDL statement (tables, btree/gin/hnsw indexes) parses cleanly in Postgres
     parsed_count = 0
@@ -202,140 +130,45 @@ def test_001_schema_sql_parses_cleanly_with_sqlglot_and_defines_required_objects
     assert "key_field = 'mdr_report_key'" in bm25_sql
     assert "quarantined_" not in bm25_sql.lower()
 
-    # Tables & columns catalog
-    tables, unique_keys = _parse_schema_catalog(ddl)
-    expected_tables = {
-        "ingest_runs",
-        "fda_510k_clearances",
-        "oem_aliases",
-        "device_entities",
-        "recall_events",
-        "maude_raw_snapshots",
-        "maude_events",
-        "maude_texts",
-        "maude_product_problems",
-        "mdr_text_key_watermarks",
-        "box_h9_links",
-        "text_embeddings",
-        "usage_events",
-        "eval_runs",
-    }
-    assert expected_tables.issubset(tables.keys())
-    for tbl in expected_tables:
-        assert unique_keys[tbl], f"Table {tbl} missing primary key"
 
-    # Required helper functions exist and `asof_maude_events` never exposes quarantined columns
-    fn_blob = "\n".join(functions)
-    assert "mdr_text_key_watermark" in fn_blob
-    assert "asof_maude_events" in fn_blob
-    asof_fn = next(f for f in functions if "asof_maude_events" in f)
-    assert "quarantined_" not in asof_fn.lower()
-    assert "e.leakage_flagged = FALSE" in asof_fn
-    assert "e.date_received < cutoff_date" in asof_fn
-
-
-def test_postgres_py_queries_match_001_schema_tables_columns_conflicts_and_g0() -> None:
-    ddl = _SCHEMA_PATH.read_text(encoding="utf-8")
-    tables, unique_keys = _parse_schema_catalog(ddl)
-    allowed_relations = set(tables.keys()) | {"asof_maude_events", "pg_catalog"}
-
-    sql_entries = _extract_method_sql_strings(_POSTGRES_PY_PATH)
-    assert len(sql_entries) >= 20
-
-    insert_re = re.compile(
-        r"INSERT\s+INTO\s+([a-z_][a-z0-9_]*)\s*\(([^)]+)\)",
-        re.IGNORECASE | re.DOTALL,
-    )
-    conflict_re = re.compile(
-        r"INSERT\s+INTO\s+([a-z_][a-z0-9_]*).*?ON\s+CONFLICT\s*\(([^)]+)\)",
-        re.IGNORECASE | re.DOTALL,
-    )
-    from_join_re = re.compile(
-        r"\b(?:FROM|JOIN)\s+([a-z_][a-z0-9_]*)\b",
-        re.IGNORECASE,
-    )
-
-    for method_name, sql in sql_entries:
-        # 1. Verify every INSERT target table & column exists in 001_schema.sql
-        for m in insert_re.finditer(sql):
-            tbl = m.group(1).lower()
-            assert tbl in tables, f"{method_name}: unknown INSERT table {tbl!r}"
-            cols = [c.strip().lower() for c in m.group(2).split(",") if c.strip()]
-            for col in cols:
-                assert col in tables[tbl], (
-                    f"{method_name}: column {col!r} not in schema table {tbl!r}"
-                )
-
-        # 2. Verify every ON CONFLICT target matches a real PK/UNIQUE constraint
-        for m in conflict_re.finditer(sql):
-            tbl = m.group(1).lower()
-            target = tuple(c.strip().lower() for c in m.group(2).split(",") if c.strip())
-            assert target in unique_keys[tbl], (
-                f"{method_name}: ON CONFLICT {target} does not match PK/UNIQUE on {tbl!r} "
-                f"({unique_keys[tbl]})"
+def test_both_schemas_have_the_same_tables_and_columns() -> None:
+    """The shared queries run on SQLite in every test, so equal columns let them run on Postgres."""
+    tables, unique_keys = _parse_schema_catalog(_SCHEMA_PATH.read_text(encoding="utf-8"))
+    repo = SQLiteRepository(":memory:")
+    try:
+        repo.init_schema()
+        stored = [
+            name
+            for (name,) in repo._conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
+            if not name.startswith("maude_events_fts")
+        ]
+        assert set(stored) == set(tables)
+        for table in stored:
+            info = list(repo._conn.execute(f"PRAGMA table_info({table})"))
+            # SQLite keeps a vector's length beside it. Postgres needs a column for row order.
+            expected = tables[table] - {"snapshot_seq"} | (
+                {"dim"} if table == "text_embeddings" else set()
             )
-
-        # 3. Verify every FROM / JOIN references a real table or SQL function
-        for m in from_join_re.finditer(sql):
-            rel = m.group(1).lower()
-            if rel == "__expr__":
-                continue
-            assert rel in allowed_relations, f"{method_name}: unknown relation {rel!r}"
-
-        # 4. G0 quarantine static invariant: no read/search method may ever reference quarantined_*
-        if method_name != "upsert_maude_batch":
-            assert "quarantined_" not in sql.lower(), (
-                f"{method_name}: leaked quarantined_* column reference in SQL!"
-            )
-
-    # 5. Verify ParadeDB v0.28 BM25 syntax (`|||` + `pdb.score`) and pgvector `::vector` casts
-    pg_src = _POSTGRES_PY_PATH.read_text(encoding="utf-8")
-    assert "pdb.score(e.mdr_report_key)" in pg_src
-    assert "||| %s::pdb.boost(" in pg_src
-    assert "paradedb.score(" not in pg_src
-    assert "%s::vector" in pg_src
-    assert "te.embedding <=> %s::vector" in pg_src
+            assert {row[1] for row in info} == {repo._column(name) for name in expected}, table
+            key = tuple(row[1] for row in sorted(info, key=lambda row: row[5]) if row[5])
+            assert key in unique_keys[table], table
+    finally:
+        repo.close()
 
 
-def test_postgres_helper_functions_vector_format_and_bm25_pruning() -> None:
+def test_helpers_keep_user_text_literal() -> None:
     assert _format_pgvector([0.5, -1.25, 0.0]) == "[0.5,-1.25,0]"
-    assert _escape_like("100%_a\\b\x00") == "100\\%\\_a\\\\b"
-    assert _norm_alias("'; -- ") == ""
-    assert _norm_alias("%%%") == ""
-    assert _norm_alias("\x00\x00") == ""
+    assert escape_like("100%_A\\b\x00") == "100\\%\\_a\\\\b"
+    for blank in ("'; -- ", "%%%", "\x00\x00"):
+        assert _alias_key(blank) == ""
 
-    q = _sanitize_paradedb_query(
+    terms = query_terms(
         "Device may cause potential patient harm due to bezel post crack error 240.4150 "
         "on PRT-00490-001 rate/therapy."
     )
-    tokens = q.split()
-    assert "240.4150" in tokens
-    assert "PRT-00490-001" in tokens
-    assert "bezel" in tokens
-    assert "rate" in tokens and "therapy" in tokens
-    for stop in ("device", "may", "potential", "patient", "OR"):
-        assert stop not in tokens
-
-
-def test_postgres_and_sqlite_repository_protocol_and_signature_parity() -> None:
-    proto_methods = [
-        name
-        for name, member in inspect.getmembers(Repository, predicate=inspect.isfunction)
-        if not name.startswith("_")
-    ]
-    assert len(proto_methods) >= 20
-
-    for name in proto_methods:
-        assert hasattr(PostgresRepository, name), f"PostgresRepository missing {name}"
-        assert hasattr(SQLiteRepository, name), f"SQLiteRepository missing {name}"
-
-        pg_sig = inspect.signature(getattr(PostgresRepository, name))
-        sq_sig = inspect.signature(getattr(SQLiteRepository, name))
-        pg_params = list(pg_sig.parameters.keys())
-        sq_params = list(sq_sig.parameters.keys())
-        assert pg_params == sq_params, (
-            f"Signature mismatch on {name}: postgres={pg_params} vs sqlite={sq_params}"
-        )
+    assert terms[0] == "240.4150"  # Codes go first, so a long query cannot push them out.
+    assert {"PRT-00490-001", "bezel", "rate", "therapy"} <= set(terms)
+    assert not {"Device", "may", "potential", "patient", "OR"} & set(terms)
 
 
 # ---------------------------------------------------------------------------
@@ -559,6 +392,10 @@ def test_paradedb_live_end_to_end_contract() -> None:
         assert len(missing) == 3
         vectors = {sha: embedder.embed_query(txt) for sha, txt in missing}
         assert repo.upsert_embeddings(vectors, model_name=embedder.model_name) == 3
+        stored = repo.get_embeddings([*vectors, "absent"], embedder.dim)
+        assert set(stored) == set(vectors)
+        for sha, vector in vectors.items():
+            assert stored[sha].tolist() == pytest.approx(vector, abs=1e-5)
 
         bm25_hits = repo.search_bm25(
             SearchFilters(query_text="bezel crack error 240.4150", as_of_date=cutoff)
@@ -599,8 +436,8 @@ def test_paradedb_live_end_to_end_contract() -> None:
             "device": None,
         }
         assert repo.get_510k_oem_references()["K182041"][1] == "BECTON DICKINSON"
-        assert len(repo.get_timeline(entity_k_numbers=["K182041"], as_of_date=cutoff)) == 1
-        assert len(repo.get_linked_recalls(entity_k_numbers=["K182041"])) == 1
+        assert len(repo.get_timeline(SearchFilters(k_number="K182041", as_of_date=cutoff))) == 1
+        assert len(repo.get_linked_recalls(RecallScope(k_numbers=["K182041"]))) == 1
 
         report = EvalReport(
             run_id="pg-test-run",
@@ -658,30 +495,42 @@ def test_repository_session_count():
         repo.close()
 
 
-def test_postgres_search_and_telemetry_parameters():
-    from unittest.mock import MagicMock
+def test_postgres_search_and_telemetry_parameters() -> None:
+    calls: list[tuple[str, list[Any]]] = []
 
-    repo = MagicMock(spec=PostgresRepository)
-    repo._pool = MagicMock()
-    conn = repo._pool.connection.return_value.__enter__.return_value
-    repo._build_filter_where.return_value = ("TRUE", [])
-    PostgresRepository.search_exact_code(repo, SearchFilters(), ["a%_\x00"])
-    sql, params = conn.execute.call_args.args
+    def execute(sql: str, params: list[Any]) -> SimpleNamespace:
+        calls.append((sql, params))
+        return SimpleNamespace(fetchall=list)
+
+    cursor = SimpleNamespace(executemany=lambda sql, rows: calls.extend((sql, r) for r in rows))
+    conn = SimpleNamespace(execute=execute, cursor=lambda: nullcontext(cursor))
+    repo = PostgresRepository.__new__(PostgresRepository)
+    repo._pool = SimpleNamespace(connection=lambda: nullcontext(conn))  # type: ignore[assignment]
+
+    repo.search_exact_code(SearchFilters(), ["a%_\x00"])
+    sql, params = calls.pop()
     assert sql.count("ILIKE %s ESCAPE '\\'") == 4
-    assert params.count(r"%A\%\_%") == 4
-    assert params[0] == ["A%_"]
-    PostgresRepository.search_dense(repo, SearchFilters(), [1.0])
-    assert "vector_norm(te.embedding) > 0" in conn.execute.call_args.args[0]
-    PostgresRepository.log_usage_event(
-        repo,
+    assert params.count(r"%a\%\_%") == 4
+    assert params[0] == code_pattern("A%_")
+    assert "~* %s" in sql
+
+    repo.search_dense(SearchFilters(), [1.0])
+    assert "vector_norm(te.embedding) > 0" in calls.pop()[0]
+
+    repo.get_embeddings(["a", "a", "b"], 2)
+    sql, params = calls.pop()
+    assert "vector_dims(embedding) = %s" in sql and "vector_norm(embedding) > 0" in sql
+    assert params[-1] == 2
+
+    repo.log_usage_event(
         UsageEventCreate(
             event_type="click",
             query_text="a\x00b",
             filters={"k\x00": ["v\x00"]},
             result_ids=["1\x00"],
-        ),
+        )
     )
-    params = conn.execute.call_args.args[1]
-    assert params[3] == "ab"
-    assert params[4].obj == {"k": ["v"]}
-    assert params[5].obj == ["1"]
+    _, params = calls.pop()
+    assert params[4] == "ab"
+    assert params[5].obj == {"k": ["v"]}
+    assert params[6].obj == ["1"]

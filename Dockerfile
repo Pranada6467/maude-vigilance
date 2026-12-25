@@ -22,8 +22,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     FASTEMBED_CACHE_PATH=/app/.cache/fastembed \
     HF_HOME=/app/.cache/huggingface \
     HOME=/tmp \
-    DEMO_DB_URL=https://github.com/Pranada6467/maude-vigilance/releases/download/v0.1.0-demo-data/revamp.db.gz \
-    DEMO_REPORT_BASE_URL=https://github.com/Pranada6467/maude-vigilance/releases/download/v0.1.0-demo-data
+    DEMO_DB_SHA256=120e07a8a741c58ae27ad12a6b340807129d30c8df0af59854d3318d671058ae \
+    DEMO_DB_URL=https://github.com/Pranada6467/maude-vigilance/releases/download/v0.2.0-demo-data/revamp.db.gz
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
@@ -47,8 +47,8 @@ COPY scripts/ ./scripts/
 COPY --from=web-builder /app/web/dist ./web/dist
 
 RUN uv sync --frozen --no-dev \
-    && mkdir -p /app/data/dossiers /app/data/eval-reports /app/.cache/fastembed /app/.cache/huggingface \
-    && uv run --no-sync python -c "from fastembed import TextEmbedding; from fastembed.rerank.cross_encoder import TextCrossEncoder; list(TextEmbedding('BAAI/bge-small-en-v1.5').embed(['warmup'])); list(TextCrossEncoder('jinaai/jina-reranker-v1-tiny-en').rerank('q', ['doc']))" \
+    && mkdir -p /app/data/dossiers /app/.cache/fastembed /app/.cache/huggingface \
+    && uv run --no-sync python -c "from fastembed import TextEmbedding; list(TextEmbedding('BAAI/bge-small-en-v1.5').embed(['warmup']))" \
     && chmod +x /app/scripts/docker-entrypoint.sh \
     && chmod -R a+rX /app \
     && chmod -R a+rwX /app/data

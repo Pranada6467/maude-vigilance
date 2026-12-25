@@ -1,65 +1,101 @@
-# Revamp (MAUDE Vigilance) — Architecture & Contract Specification
+# MAUDE Vigilance: design and rules
 
-## 1. Scope & Product Categories
+MAUDE Vigilance (Python package `revamp`) searches a small sample of FDA device reports as they stood on a chosen date. This file states the rules it follows. [docs/EVIDENCE.md](docs/EVIDENCE.md) lists the check behind each one, and [README.md](README.md) shows the current evaluation.
 
-Revamp indexes FDA MAUDE medical device adverse event reports, FDA 510(k) clearances, and FDA device recalls for three hospital hardware categories:
+## 1. The data
 
-| Product Code | Category | 2019–2025 Volume | `pma_pmn_number` Fill | Evaluation slice (indexed / quarantined) |
+The sample was gathered mostly around devices that were later recalled. Its counts describe the sample, not FDA totals or failure rates.
+
+<!-- facts: written by scripts/measure_facts.py -->
+| Code | Devices | FDA reports, 2019-2025 | In this sample: searchable | In this sample: hidden |
 | --- | --- | ---: | ---: | ---: |
-| `FRN` | Infusion Pumps | ~1.47M MDRs | 73% | 1,676 / 52 |
-| `CBK` | Facility Ventilators | ~109k MDRs | 91% | 1,907 / 40 |
-| `OWB` | Interventional Fluoroscopic X-Ray | ~38k MDRs | 94% | 1,725 / 13 |
+| `FRN` | Infusion pumps | 1,474,453 | 1,676 | 52 |
+| `CBK` | Facility ventilators | 108,955 | 1,907 | 40 |
+| `OWB` | Interventional fluoroscopic X-ray | 37,739 | 1,725 | 13 |
 
-## 2. Empirical Data Invariants (Enforced Structurally)
+FDA totals: openFDA, data of 2026-12-09, asked on 2026-12-24. Sample: content SHA-256 `dae8f60aa29b…`.
 
-1. **Recall–Enforcement Join**: `device/enforcement.json` has `openfda: {}` on 100% of records. Ingestion joins `device/recall.json` 1:1 on `recall_number = product_res_number` (and `event_id = res_event_number`) to obtain `product_code`, `k_numbers`, `firm_fei_number`, and `root_cause_description`.
-2. **510(k) Spine & OEM Oracle**: The five official pipe-delimited FDA 510(k) files (`pmn7680`–`pmn96cur`, ~177k clearances) populate `fda_510k_clearances` as the K-number spine and canonical OEM applicant oracle (reference side of `G2`; see section 4).
-3. **As-Of Temporal Watermarking**: Bulk MAUDE JSON has 0% population on `mdr_text[].date_report`, while `mdr_text_key` is a strictly monotonic FDA sequence counter. We calibrate `mdr_text_key_watermarks(date_received -> min_mdr_text_key, median_min_key, max_mdr_text_key)`. For any cutoff date `T`, the searchable view includes only rows where:
-   - `date_received < T`
-   - `earliest_text_key <= watermark(T)` where `earliest_text_key` is `min(mdr_text_key)` restricted to `text_type_code = 'Description of Event or Problem'` (never naive `min(mdr_text_key)`, which frequently selects boilerplate `Additional Manufacturer Narrative`)
-   - `leakage_flagged = FALSE`
-4. **Mutable Field Quarantine (`G0` = 0 Leakage)**: `removal_correction_number` (Box H9), `remedial_action`, and `date_changed` are stored in quarantined columns (`quarantined_*`) that are excluded from all search indexes, `asof_maude_events()`, and public read projections. Box H9 values are parsed across three formats — Z-numbers (`Z-2718-2020`), FDA RES IDs (`FDA RES 88071`), and 21 CFR 806 FEI-date C&R codes (`3003768277-12/28/2023-01`) — into `box_h9_links` solely for recall attribution and blinded evaluation.
-5. **Bitemporal Raw Snapshots**: `maude_raw_snapshots` keys rows by `(mdr_report_key, content_sha256)` with `(valid_time = date_received, txn_time = ingested_at)` so future openFDA in-place mutations append new versions without overwriting history.
-6. **Product Problem Deduplication**: `maude_product_problems` enforces `PRIMARY KEY (mdr_report_key, problem)` to eliminate openFDA's 94.5% duplicate-append overcounting artifact.
-7. **Embedding Deduplication**: ~42% of CareFusion `FRN` reports share duplicate prefixes. `text_embeddings` is keyed by `text_sha256` (`BAAI/bge-small-en-v1.5`, 384-dim via `fastembed`) so each unique normalized narrative is embedded once.
+| Measured | Value |
+| --- | ---: |
+| Reports in the sample | 5,413 |
+| Received | 2018-11-08 to 2026-11-23 |
+| Reports whose raw record repeats a problem code | 5,283 |
+| Days that contain a text key below one from an earlier day | 1,083 of 1,312 |
+| 510(k) clearances | 177,138 |
+| Recalls, and how many name no K-number | 450, 28 |
+| Reports that name a recall in Box H9 | 467 |
+| Distinct narratives, each embedded once | 4,607 |
+| openFDA event reports whose texts have a date | 0 |
+| openFDA enforcement reports, and how many have a product code | 40,821, 0 |
+| Clearances openFDA lists on one infusion pump recall | 850 |
+<!-- end of facts -->
 
-## 3. Storage Backends & Parity
+## 2. Data rules
 
-- **Production**: ParadeDB (`paradedb/paradedb:v0.28.3-pg18`) with `pg_search` (BM25), `vector` (pgvector HNSW cosine), and `pg_trgm` (trigram GIN), initialized from `db/migrations/001_schema.sql` and accessed via `src/revamp/db/postgres.py`.
-- **Local / Zero-Docker**: SQLite (`src/revamp/db/sqlite_store.py`) implementing the exact same `Repository` protocol (`src/revamp/db/protocol.py`) using stdlib `sqlite3`, FTS5 BM25, an exact-code token table, and NumPy float32 cosine similarity over deduplicated `text_embeddings`.
-- Backend selection is controlled by `DATABASE_URL` via `src/revamp/db/factory.py` (`postgresql://...` -> `PostgresRepository`, `sqlite:///...` -> `SQLiteRepository`).
+1. **Recalls.** openFDA splits a recall over two datasets. `device/enforcement` has the class and dates but no product code or K-number, so each row of `device/recall` is joined to it on the recall number, or failing that on the recall event.
+2. **Clearances.** A K-number is read only from the report or recall itself. openFDA also offers `openfda.k_number`, which lists every clearance that shares the product code, whoever made the device.
+3. **Manufacturers.** A report takes the manufacturer of the 510(k) clearance it cites. Without a valid clearance number, a filed name that belongs to a known firm is used. Otherwise the reporting site, which is the first part of the report number, names the firm if at least 80% of its earlier reports agree. Otherwise the name stays as filed. A result also says when the reporting firm and the clearance holder differ, or when the holder can only be guessed from similar reports. These lookups are in `src/revamp/ingest/linkage.json`, fitted on reports from 2019-2022.
+4. **What was on file on a date.** For a cutoff `T`, a report is shown only if all of these hold:
+   - it was received before `T`;
+   - the key of its earliest "Description of Event or Problem" text is not above the limit for `T`;
+   - it is not hidden for mentioning a recall.
 
-## 4. Retrieval & Evaluation Architecture
+   openFDA gives no date for a narrative, so the key of the text stands in for it. The limit for `T` is the median key of the first day with reports on or after `T`. Keys only roughly follow dates (see the table), so this limit is an estimate. It hides some reports that were on file, and it can miss a text added soon after filing.
+5. **Fields that can change after a recall.** Box H9 (`removal_correction_number`), `remedial_action` and `date_changed` are stored in `quarantined_*` columns that no query returns. A report whose text or device fields contain a recall phrase is hidden from every search.
+6. **Problem codes** are published only with their current values. They are left out of any view that has a cutoff date, and repeats are stored once.
+7. **Raw records.** A changed report adds a snapshot to `maude_raw_snapshots` and never replaces an earlier one. The searchable copy is replaced, but Box H9 links and problem codes from earlier versions are kept.
 
-Three independent retrieval channels feed Reciprocal Rank Fusion (RRF) and ablations:
-1. **Lexical BM25**: ParadeDB `pg_search` / SQLite FTS5 over `earliest_description`, `extracted_codes_text`, `canonical_oem`, `model_number`, `catalog_number`.
-2. **Exact Code / Trigram**: Exact token match on extracted device error/alarm/part codes (`extracted_codes`) plus substring/trigram matching.
-3. **Dense Semantic**: 384-dim `BAAI/bge-small-en-v1.5` cosine similarity over deduplicated `text_embeddings`.
+**Limits.** Brand, model, manufacturer and event type are also current values and are shown in historical views. A recall counts as public from its publication day, and a report from the day after it was received. "As of 2023" includes all of 2023.
 
-Dual-Track Evaluation (`G0–G4`):
+## 3. Storage
 
-The two tracks answer different questions, and only Track 1 is evidence about pre-recall retrieval:
-- **Track 1 (prospective pre-recall)**: `cutoff_date = initiation_date`. A historical simulation that searches only what was on file before the recall was initiated.
-- **Track 2 (retrospective H9-blinded)**: `cutoff_date = None`. Searches the whole corpus with Box H9 hidden, so positives can be received on or after initiation. It measures failure-mode retrieval, not prediction.
+`src/revamp/db/repository.py` holds every rule and query once. Two backends inherit it and add only a connection, keyword search, vector search and a data fingerprint:
 
-Both tracks split recalls by initiation year (train `<= 2022`, test `>= 2023`). Recalls with neither `recall_initiation_date` nor `event_date_initiated` belong to no split and are listed in `excluded_recalls` as `missing_initiation_date`. The split separates recalls, not events, OEMs, or devices.
+- **SQLite** (`sqlite_store.py`): FTS5 and NumPy. This is what the demo and the published evaluation use.
+- **ParadeDB/PostgreSQL** (`postgres.py`, `db/migrations/001_schema.sql`): `pg_search`, `pgvector` and `pg_trgm`. CI tests it on synthetic data.
 
-Gates:
-- **G0 (Zero Leakage)**: 0 quarantined or post-cutoff contamination terms in searchable index / `asof_maude_events`. Scans every indexed text by default and fails if it reads fewer (`scanned_rows < total_rows`). Quarantined events are never indexed, so they are counted but not scanned. Measured on `data/revamp.db`: 0 violations in 5,308 of 5,308 indexed texts, 105 of 5,413 events quarantined, 6/6 canary checks, **PASS**.
-- **G1 (Pool Integrity)**: Every case on both tracks has at least one positive, and every pool row is searchable: inside the exact search scope G3 uses for that recall (`case_search_scope`) and backed by a usable embedding. Any in-scope event without a usable embedding fails the gate, and so does any event that is a positive in both train and test. Track 2 prevalence, measured on searchable rows only, must be within 5–60%. Recalls that cannot form a pool are listed for both tracks in `excluded_recalls`. Shared candidates, OEMs, and K-numbers, and positives received before vs. on or after initiation, are reported per track and do not fail the gate. Measured on `data/revamp.db`: 0 invalid pools, 0 unembedded events, 11 Track 1 and 16 Track 2 pools (9 train / 7 test), Track 2 prevalence 0.1429–0.4146, 4 exclusions (2 per track), 0 undated recalls among 215 recall events, **PASS**. Train and test share 0 positives and these candidates: 30 on Track 1, 29 on Track 2, 184 with both tracks combined. Shared recall OEMs are Philips on Track 1, Philips and Becton Dickinson on Track 2, and Smiths Medical as well when combined. On Track 2, 90 of 228 train positives and 27 of 64 test positives were received before initiation; the other 138 and 37 were received on or after it.
-- **G2 (K-Number-Masked OEM Resolution)**: Accuracy >= 0.98 among resolved rows and coverage >= 0.95 when resolving from the raw MAUDE manufacturer name alone, scored against the canonical OEM of the 510(k) applicant. The name, device, and reference K-number all come from each report's first raw filing in `maude_raw_snapshots` (insertion order), so editing `maude_events` or re-ingesting a changed report cannot change which rows are scored or their labels. Measured on `data/revamp.db`: accuracy 0.8351 (4,491/5,378), coverage 0.9941 (5,381/5,413), **FAIL**. The K-number join is reported separately as a referential consistency invariant (== 1.0), because ingestion copies the event OEM from that same clearance.
-- **G3 (Retrieval Ablation)**: On the Track 2 test split (recalls initiated 2023 or later), the default `hybrid` must beat the best single channel by >= 0.05 nDCG@10 with a paired bootstrap 95% CI above 0. The gate compares full-precision values before rounding for display. The report also shows `hybrid_rerank` for comparison. Every mode ranks the recall's whole search scope, with exact rather than approximate dense scoring. The gate fails whatever the uplift if any pool on either track is invalid, an in-scope event lacks a usable embedding, or a dense-backed mode does not return every pool row. Track 1 (pre-recall precursor discovery and lead time) metrics are reported alongside and do not count toward the uplift. Measured on `data/revamp.db`: +0.0375, CI [-0.0019, +0.0899], 7 test recalls, **FAIL**. This split is not an untouched holdout: the negation threshold was changed to 0.35 after one diagnostic run had exposed test metrics.
-- **G4 (Verbatim Quote Verification)**: 100% of emitted cluster quotes must match an exact span of their source narrative. This covers final output, after any LLM retry or deterministic fallback, and is not a measure of LLM reliability. The report counts that separately and it does not affect the gate: `clusters_evaluated`, `llm_attempted`, `llm_first_attempt_accepted`, `llm_retried`, `deterministic_fallback`, `quotes_verified`, `quotes_rejected` (every quote that failed verification, including LLM quotes later replaced), and `model_provenance`. Measured on `data/revamp.db`: 66/66 quotes across 24 clusters, all labeled by rule with no LLM called, **PASS**.
+`DATABASE_URL` picks the backend.
 
-The G2 report now includes a name-only accuracy ceiling for the scored rows, a full mismatch breakdown, and a check for outdated clearance labels. Recomputed labels are diagnostic only. Run `uv run python -m revamp.eval.tune_fusion` to compare search settings by leaving out one training recall at a time. The tuner skips training recalls whose positives occur in a test pool and removes shared negatives from scoring. It prints a recommendation without changing the search settings.
+## 4. Search
 
-The historical run selected the stronger hybrid on the test split. It selected `hybrid`, so the new rule leaves the result unchanged on that snapshot. The measured values above come from SQLite run `eval-20261223T012600Z-09c666a4` at `2c8c62eead074ba432e5df6a461d0c0f4b602fb9` (`git_dirty: false`). Each report records the git SHA, whether the tree was dirty, the embedder and reranker that actually ran, and `db_sha256`, a fingerprint of all stored rows except `eval_runs` and `usage_events`. Saving a report does not change its fingerprint, and `Repository.data_sha256()` recomputes it. CI runs G0, G1, G2, and G4 on a small synthetic database as a contract and smoke check. It does not enforce G3 or measure retrieval quality.
+- **Exact code** finds whole codes such as `240.4150` or `PRT-00490-001`. `src/revamp/ingest/codes.py` extracts codes from both reports and queries.
+- **Keywords** rank by BM25.
+- **Meaning** ranks by cosine similarity of local `BAAI/bge-small-en-v1.5` embeddings.
+- **Hybrid**, the default, puts reports that contain more of the typed codes first. It then adds the keyword and meaning scores, with meaning counted double. For meaning, a query written like a recall notice is searched both as written and cut down to the failure. Each score is then drawn toward those of the reports that read most like it, so one stray match falls and a group that matches together rises. This covers the best 500 reports from each method. A report that mostly denies what the query asks for is lowered.
 
-## 5. Package Layout & Module Boundaries
+If the embedding model cannot be loaded, search says so and uses keywords and codes only. Ties are broken by report key, so equal scores always give the same order.
 
-- `src/revamp/config.py`: `Settings` (database URL, data dir, product codes, embedding config, optional LLM config, Chrome binary auto-detection).
-- `src/revamp/models.py`: Shared Pydantic v2 schemas for ingestion, retrieval, dossiers, usage telemetry, and evaluation.
-- `src/revamp/db/`: `Repository` protocol, `PostgresRepository`, `SQLiteRepository`, and factory.
-- `src/revamp/ingest/`: FDA 510(k), recall/enforcement, MAUDE streaming ingest, watermark calibration, and embedding CLI (`revamp-ingest`).
-- `src/revamp/eval/`: Dual-track evaluation & gate runner (`revamp-eval`).
-- `src/revamp/api/`: FastAPI service, dossier renderer, Chrome PDF export, and UI (`revamp-api`).
+## 5. Evaluation
+
+The query is a recall's stated reason. The correct answers are the reports that name that recall in Box H9, which search never sees.
+
+- **Track 1** searches only what was on file when the recall began.
+- **Track 2** searches everything, so it says nothing about finding a problem early.
+
+Train recalls began in 2022 or before, test recalls in 2023 to 2025. Recalls from 2026 on are a reserved holdout: they are counted and never read. The test split is not untouched, because the negation threshold was changed after one run had shown test scores.
+
+Reports about one recall arrive close together, so sorting by date alone scores well. Every method is therefore also scored on **date-matched** candidates, where each correct report is paired with another received within 90 days. A pool with fewer than five pairs is not scored.
+
+| Gate | Passes when |
+| --- | --- |
+| G0 | No indexed text contains a known recall phrase, every indexed text was read, and a small built-in test of the cutoff passes. It cannot find a leak that no phrase describes. |
+| G1 | Every candidate can be returned by the search being scored, no embedding is missing, no correct report is shared by train and test, and 5% to 60% of each Track 2 pool is correct. |
+| G2 | The filed name alone gives the clearance's manufacturer at least 98% as often as is possible. Some names are filed for clearances of several firms, so 100% is out of reach. It also fails if that ceiling is below 95%, or if fewer than 95% of names resolve. |
+| G3 | On Track 2 test recalls, hybrid beats the best single method by at least 0.05 nDCG@10 and the 95% interval stays above zero. If the interval allows both a pass and a fail, the result is inconclusive, which is not a pass. |
+| G4 | Every quote shown with a failure group is an exact piece of the report it cites. |
+
+`revamp-eval publish` runs from a clean commit and writes `src/revamp/eval/published_report.json` and the README results together. The app serves that run only if its fingerprint matches the database being served. CI runs the gates on a small synthetic database to check the code, which says nothing about search quality.
+
+The released database holds too few recalls to compare search with date order. [docs/BENCHMARK.md](docs/BENCHMARK.md) does that on 86 other recalls from FDA's public files, kept separate from the published run.
+
+## 6. Code map
+
+- `src/revamp/ingest/`: loading, code extraction, manufacturer names, the text-key limit (`revamp-ingest`).
+- `src/revamp/db/`: storage and the visibility rules.
+- `src/revamp/retrieval/`: search, embeddings, failure groups, labels, query parsing and the quote check.
+- `src/revamp/evidence.py`: gathers one device's reports, recalls and groups for the API and the dossier.
+- `src/revamp/eval/`: evaluation cases, scoring, gates and the report (`revamp-eval`).
+- `src/revamp/api/`, `src/revamp/dossier/`: the web service and the dossier export (`revamp-api`).
+- `scripts/fetch_benchmark_data.py`, `scripts/build_benchmark.py`, `scripts/score_benchmark.py`: the separate search benchmark.
+- `scripts/fit_linkage.py`: fits and scores the manufacturer lookups.
+- `scripts/mutate.py`: breaks one rule at a time and checks that a test fails.

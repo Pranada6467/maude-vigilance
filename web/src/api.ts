@@ -4,6 +4,7 @@ import type {
   HealthResponse,
   NoEvalRunsResponse,
   ProductCode,
+  RetrievalMode,
   SearchCompareRequestPayload,
   SearchCompareResponse,
   SearchRequestPayload,
@@ -40,8 +41,13 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   if (!resp.ok) {
     let detail = `HTTP ${resp.status}`;
     try {
-      const body = (await resp.json()) as { detail?: string };
-      if (body.detail) detail = body.detail;
+      const body = (await resp.json()) as {
+        detail?: string | { loc?: (string | number)[]; msg: string }[];
+      };
+      if (typeof body.detail === "string") detail = body.detail;
+      else if (Array.isArray(body.detail)) {
+        detail = body.detail.map(({ loc, msg }) => `${loc?.at(-1) ?? "input"}: ${msg}`).join("; ");
+      }
     } catch {
       // keep status text
     }
@@ -106,6 +112,7 @@ export function fetchUsageSummary(): Promise<UsageSummaryResponse> {
 }
 
 export async function postUsageEvent(event: UsageEventPayload): Promise<void> {
+  if (!event.invite_code?.trim()) return;
   try {
     await requestJson<{ event_id: string }>("/api/usage", {
       method: "POST",
@@ -121,6 +128,7 @@ export function buildDossierUrl(options: {
   scope: ParsedDeviceScope;
   asOfDate?: string;
   queryText?: string;
+  mode?: RetrievalMode;
   format: "pdf" | "markdown" | "html" | "json";
   inviteCode?: string;
 }): string {
@@ -131,6 +139,7 @@ export function buildDossierUrl(options: {
   if (options.asOfDate) params.set("as_of_date", options.asOfDate);
   if (options.queryText && options.queryText.trim()) {
     params.set("query_text", options.queryText.trim());
+    if (options.mode && options.mode !== "hybrid") params.set("mode", options.mode);
   }
   if (options.inviteCode && options.inviteCode.trim()) {
     params.set("invite_code", options.inviteCode.trim());

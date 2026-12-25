@@ -24,10 +24,12 @@ nav small{display:block;margin-top:1px}
 #filters button,.pill{font-size:13px;border:1px solid #c6d3e1;padding:6px 13px;border-radius:30px}
 #filters button:hover,.pill:hover{background:white}
 #filters [aria-pressed=true],#filters [aria-pressed=true]:hover{background:#1659b6;color:white;border-color:#1659b6}
-#plot{display:grid;align-items:center;gap:6px;margin:14px 0}
+#plot{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:14px 0}
 #plot svg{width:100%;display:block;overflow:visible}
 circle{cursor:pointer;transition:fill .22s}
 circle:hover{stroke:#192d30;stroke-width:3}
+circle:focus{outline:none}
+circle:focus-visible{stroke:#d9480f;stroke-width:4}
 figure{margin:0;text-align:center;min-width:0}
 figcaption{font-size:11px;color:#52657b}
 article{border-top:1px solid #d8e1ed;padding-top:13px}
@@ -115,12 +117,12 @@ header span{font-size:14px}
 .workbench{color:#175399;font-size:13px;text-decoration:none}
  .workbench:hover{text-decoration:underline}
 
-#plot{grid-template-columns:repeat(6,minmax(0,1fr))}
-
-#plot.CBK{grid-template-columns:repeat(5,minmax(0,1fr))}
-
+#plot figure{flex:0 0 calc(16.666% - 5px)}
+#plot.CBK figure{flex-basis:calc(20% - 5px)}
+#plot figure.empty-month{flex:0 0 78px;border-inline:1px dashed #bac8d9;padding:4px}
 @media(max-width:600px){body{padding:0}
 main{border:0;border-radius:0}
-#plot,#plot.CBK{grid-template-columns:repeat(3,minmax(0,1fr))}
-#plot.OWB{grid-template-columns:repeat(4,minmax(0,1fr))}
+#plot figure,#plot.CBK figure{flex-basis:calc(33.333% - 4px)}
+#plot.OWB figure{flex-basis:calc(25% - 5px)}
+#plot figure.empty-month,#plot.CBK figure.empty-month,#plot.OWB figure.empty-month{flex-basis:66px}
 }

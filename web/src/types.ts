@@ -1,5 +1,5 @@
 export type ProductCode = "FRN" | "CBK" | "OWB";
-export type RetrievalMode = "hybrid" | "hybrid_rerank" | "bm25" | "exact_code" | "dense";
+export type RetrievalMode = "hybrid" | "bm25" | "exact_code" | "dense";
 
 export interface HealthResponse {
   status: "ok";
@@ -10,8 +10,7 @@ export interface HealthResponse {
     run_id: string;
     created_at: string;
     passed_all_gates: boolean;
-    gates: Record<string, boolean>;
-    ablations: Record<string, Record<string, number>>;
+    gates: Record<string, GateOutcome>;
   } | null;
   top_entity_count: number;
 }
@@ -49,6 +48,9 @@ export interface ResolvedEntityProfile {
   catalog_numbers: string[];
   provenance: ProvenanceEntry[];
   total_mdrs_as_of: number;
+  /** Set when the name matched inside stored names and is not a whole manufacturer. */
+  partial_name?: string;
+  whole_manufacturer?: string;
 }
 
 export interface TimelineBucket {
@@ -75,7 +77,6 @@ export interface FailureCluster {
   share_pct: number;
   top_codes: string[];
   quotes: EvidenceQuote[];
-  labeled_by: "llm" | "deterministic";
 }
 
 export interface LinkedRecallSummary {
@@ -86,9 +87,7 @@ export interface LinkedRecallSummary {
   reason_for_recall: string;
   root_cause_description: string;
   k_numbers: string[];
-  precursor_count: number;
-  first_precursor_date: string | null;
-  lead_time_months: number | null;
+  link_reason: string;
 }
 
 export interface EntityResolveResponse {
@@ -103,12 +102,15 @@ export interface SearchFilters {
   k_number: string | null;
   product_code: ProductCode | null;
   brand_or_oem: string | null;
+  filed_as: string[];
+  is_manufacturer: boolean;
   as_of_date: string | null;
   query_text: string;
   exact_codes: string[];
   exclude_terms: string[];
   event_types: string[];
   limit: number;
+  scope_notes: string[];
 }
 
 export interface SearchHit {
@@ -118,6 +120,7 @@ export interface SearchHit {
   product_code: string;
   pma_pmn_number: string;
   canonical_oem: string;
+  manufacturer_note?: string;
   brand_name: string;
   model_number: string;
   catalog_number: string;
@@ -133,7 +136,9 @@ export interface SearchResponse {
   filters: SearchFilters;
   total_candidates: number;
   hits: SearchHit[];
+  narrative_groups?: number[][];
   retrieval_mode: string;
+  notices: string[];
   as_of_watermark_key: number | null;
   latency_ms: number;
 }
@@ -169,7 +174,7 @@ export interface SearchCompareRequestPayload {
 }
 
 export interface SearchCompareOverlapSummary {
-  unique_hits: number;
+  unique_narratives: number;
   in_all_modes: number;
   exact_code_match_counts: Record<string, number>;
 }
@@ -210,40 +215,27 @@ export interface UsageSummaryResponse {
   feedback_votes: Record<string, number>;
 }
 
+export type GateOutcome = "pass" | "fail" | "inconclusive";
+
 export interface GateResult {
   gate_id: string;
   name: string;
   passed: boolean;
+  outcome: GateOutcome;
   metric_name: string;
   measured_value: number;
   threshold: string;
   details: Record<string, unknown>;
 }
 
-export interface EvalRecallScore {
-  res_event_number: string;
-  recall_number: string;
-  product_code: string;
-  classification: string;
-  split: "train" | "test";
-  initiation_date: string | null;
-  pool_size: number;
-  positive_count: number;
-  recall_at_20: number;
-  ndcg_at_20: number;
-  mrr: number;
-  lead_time_months: number | null;
-}
-
-export interface EvalTrackResult {
-  track_name: string;
-  retrieval_mode: string;
-  recall_count: number;
-  mean_recall_at_20: number;
-  mean_ndcg_at_20: number;
-  mean_mrr: number;
-  median_lead_time_months: number | null;
-  per_recall?: EvalRecallScore[];
+export interface EvalComparison {
+  track: string;
+  pool: "original" | "date_matched";
+  split: "train" | "test" | "all";
+  cases: number;
+  modes: Record<string, Record<string, number>>;
+  best_channel: string;
+  hybrid_gain: Record<string, { delta: number; ci_low: number; ci_high: number }>;
 }
 
 export interface EvalReport {
@@ -255,8 +247,7 @@ export interface EvalReport {
   git_dirty?: boolean | null;
   passed_all_gates: boolean;
   gates: GateResult[];
-  tracks: EvalTrackResult[];
-  ablations: Record<string, Record<string, number>>;
+  comparisons: EvalComparison[];
   notes: string[];
 }
 

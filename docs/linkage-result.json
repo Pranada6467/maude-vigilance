@@ -1,0 +1,108 @@
+{
+ "held_out_reports": 364144,
+ "without_a_valid_clearance": 18257,
+ "reporting_manufacturer_basis": {
+  "filed name": 17222,
+  "reporting site": 572,
+  "unconfirmed": 463
+ },
+ "site_answers_when_the_name_is_hidden": {
+  "answered_share": 0.9969,
+  "reports": 351361,
+  "sites": 54,
+  "accuracy": 0.9869,
+  "accuracy_interval": [
+   0.9186,
+   1.0
+  ],
+  "name_only": 0.0,
+  "gain_interval": [
+   0.9186,
+   1.0
+  ],
+  "site_average": 0.9904,
+  "site_average_interval": [
+   0.9761,
+   1.0
+  ],
+  "site_average_name_only": 0.0,
+  "site_average_gain_interval": [
+   0.9761,
+   1.0
+  ]
+ },
+ "sure_share": 0.9719,
+ "sure_clearance_holder": {
+  "reports": 336156,
+  "sites": 72,
+  "accuracy": 0.991,
+  "accuracy_interval": [
+   0.93,
+   0.9998
+  ],
+  "name_only": 0.9541,
+  "gain_interval": [
+   -0.0059,
+   0.2136
+  ],
+  "site_average": 0.9536,
+  "site_average_interval": [
+   0.9115,
+   0.9858
+  ],
+  "site_average_name_only": 0.732,
+  "site_average_gain_interval": [
+   0.1253,
+   0.3244
+  ]
+ },
+ "offered_as_a_choice": {
+  "reports": 9731,
+  "sites": 31,
+  "accuracy": 0.9841,
+  "accuracy_interval": [
+   0.6896,
+   0.9982
+  ],
+  "name_only": 0.924,
+  "gain_interval": [
+   -0.0009,
+   0.5742
+  ],
+  "site_average": 0.7638,
+  "site_average_interval": [
+   0.6095,
+   0.894
+  ],
+  "site_average_name_only": 0.7076,
+  "site_average_gain_interval": [
+   -0.0533,
+   0.1638
+  ]
+ },
+ "brand_not_in_table": {
+  "reports": 27929,
+  "sites": 73,
+  "accuracy": 0.978,
+  "accuracy_interval": [
+   0.9256,
+   0.9979
+  ],
+  "name_only": 0.9658,
+  "gain_interval": [
+   -0.0234,
+   0.0545
+  ],
+  "site_average": 0.8796,
+  "site_average_interval": [
+   0.8092,
+   0.9493
+  ],
+  "site_average_name_only": 0.7337,
+  "site_average_gain_interval": [
+   0.0609,
+   0.239
+  ]
+ },
+ "passed": false
+}

@@ -1,4 +1,4 @@
-"""Deterministic zero-LLM OEM canonicalization and 510(k) K-number spine resolution."""
+"""Rule-based OEM canonicalization and 510(k) K-number spine resolution."""
 
 from __future__ import annotations
 
@@ -211,8 +211,20 @@ _QUALIFIER_TAIL_RE = re.compile(
 )
 
 
+def _known_parent(text: str) -> str:
+    return next((name for pattern, name in _PARENT_RULES if pattern.search(text)), "")
+
+
+def find_known_oem(text: str) -> str:
+    """Return the canonical name of a known manufacturer mentioned in free text, or ''."""
+    words = _PUNCT_TO_SPACE_RE.sub(" ", _fold_diacritics(text).upper())
+    for pattern, repl in _TYPO_REPLACEMENTS:
+        words = pattern.sub(repl, words)
+    return _known_parent(_WHITESPACE_RE.sub(" ", words).strip())
+
+
 def canonicalize_oem_name(raw_name: str) -> str:
-    """Deterministically canonicalize a raw FDA manufacturer/applicant name without an LLM."""
+    """Deterministically canonicalize a raw FDA manufacturer/applicant name."""
     if not raw_name:
         return ""
 
@@ -235,20 +247,15 @@ def canonicalize_oem_name(raw_name: str) -> str:
     text = _WHITESPACE_RE.sub(" ", text).strip()
 
     # Check M&A / division parent mappings before & after suffix stripping
-    for pattern, canonical in _PARENT_RULES:
-        if pattern.search(text):
-            return canonical
+    if parent := _known_parent(text):
+        return parent
 
     text = _QUALIFIER_TAIL_RE.sub("", text).strip() or text
     stripped = _CORP_SUFFIX_RE.sub("", text).strip()
     if stripped:
         text = stripped
 
-    for pattern, canonical in _PARENT_RULES:
-        if pattern.search(text):
-            return canonical
-
-    return text
+    return _known_parent(text) or text
 
 
 @dataclass(frozen=True)
@@ -258,8 +265,6 @@ class OemResolutionResult:
     canonical_oem: str
     provenance: str
     confidence: float
-    matched_k_number: str | None = None
-    fda_applicant: str = ""
     alias_record: OemAliasRecord | None = None
 
 
@@ -297,8 +302,6 @@ def resolve_oem_for_event(
             canonical_oem=canonical,
             provenance="fda_510k_k_number",
             confidence=1.0,
-            matched_k_number=k_clean,
-            fda_applicant=rec.applicant,
             alias_record=alias_rec,
         )
 
@@ -318,69 +321,8 @@ def resolve_oem_for_event(
         canonical_oem=canonical,
         provenance="normalized_manufacturer_name",
         confidence=0.85 if canonical else 0.0,
-        matched_k_number=None,
-        fda_applicant="",
         alias_record=alias_rec,
     )
-
-
-def resolve_device_and_oem(
-    pma_pmn_number: str,
-    product_code: str,
-    raw_manufacturer: str,
-    k_lookup: Mapping[str, Fda510kRecord] | None = None,
-    brand_name: str = "",
-    model_number: str = "",
-    catalog_number: str = "",
-) -> tuple[DeviceEntityRecord, OemAliasRecord | None]:
-    """Resolve one device/OEM pair into a `DeviceEntityRecord` and optional `OemAliasRecord`."""
-    res = resolve_oem_for_event(pma_pmn_number, raw_manufacturer, k_lookup=k_lookup)
-    k_clean = pma_pmn_number.strip().upper() or None
-    pc_clean = product_code.strip().upper()
-    entity_id = k_clean or f"{pc_clean}:{res.canonical_oem or 'UNKNOWN'}"
-
-    device_name = ""
-    provenance: list[dict[str, str]] = []
-    oem_aliases: list[str] = []
-
-    if k_clean and k_lookup and k_clean in k_lookup:
-        rec = k_lookup[k_clean]
-        device_name = rec.device_name
-        if rec.applicant:
-            oem_aliases.append(rec.applicant)
-        provenance.append(
-            {
-                "source": "fda_510k_k_number",
-                "ref": k_clean,
-                "detail": f"{rec.applicant} -> {res.canonical_oem}",
-            }
-        )
-    else:
-        provenance.append(
-            {
-                "source": "normalized_manufacturer_name",
-                "ref": raw_manufacturer.strip(),
-                "detail": f"Canonicalized to {res.canonical_oem}",
-            }
-        )
-
-    if raw_manufacturer.strip() and raw_manufacturer.strip() not in oem_aliases:
-        oem_aliases.append(raw_manufacturer.strip())
-
-    entity = DeviceEntityRecord(
-        entity_id=entity_id,
-        k_number=k_clean,
-        product_code=pc_clean,
-        canonical_oem=res.canonical_oem,
-        device_name=device_name or brand_name.strip(),
-        brand_names=[brand_name.strip()] if brand_name.strip() else [],
-        model_numbers=[model_number.strip()] if model_number.strip() else [],
-        catalog_numbers=[catalog_number.strip()] if catalog_number.strip() else [],
-        oem_aliases=oem_aliases,
-        provenance=provenance,
-        mdr_count=1,
-    )
-    return entity, res.alias_record
 
 
 def _dedupe_capped(values: Sequence[str], cap: int = 50) -> list[str]:

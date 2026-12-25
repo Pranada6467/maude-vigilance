@@ -322,7 +322,6 @@ def adversarial_env(tmp_path: Path):
     settings = Settings(
         database_url=f"sqlite:///{db_path}",
         data_dir=tmp_path,
-        llm_provider="none",
     )
     embedder = DeterministicHashEmbedder(dim=384)
     retriever = HybridRetriever(repo=repo, embedder=embedder)
@@ -523,7 +522,6 @@ def test_render_html_escapes_xss_in_all_dossier_fields(xss: str) -> None:
                         verified=True,
                     )
                 ],
-                labeled_by="deterministic",
             )
         ],
         linked_recalls=[
@@ -535,9 +533,6 @@ def test_render_html_escapes_xss_in_all_dossier_fields(xss: str) -> None:
                 reason_for_recall=f"Reason {xss}",
                 root_cause_description=f"Root cause {xss}",
                 k_numbers=["K162877"],
-                precursor_count=1,
-                first_precursor_date=date(2023, 10, 1),
-                lead_time_months=2.6,
             )
         ],
         sample_hits=[
@@ -558,7 +553,7 @@ def test_render_html_escapes_xss_in_all_dossier_fields(xss: str) -> None:
         ],
     )
 
-    html = render_html(payload, watermark_key=2500)
+    html = render_html(payload)
 
     # Raw executable HTML/script payloads must NEVER appear unescaped
     assert "<script>" not in html.lower()
@@ -612,7 +607,7 @@ def test_api_dossier_html_escapes_stored_and_reflected_xss(tmp_path: Path) -> No
         model_name=embedder.model_name,
     )
 
-    settings = Settings(database_url=f"sqlite:///{db_path}", data_dir=tmp_path, llm_provider="none")
+    settings = Settings(database_url=f"sqlite:///{db_path}", data_dir=tmp_path)
     retriever = HybridRetriever(repo=repo, embedder=embedder)
     app = create_app(repo=repo, settings=settings, retriever=retriever)
     client = TestClient(app)
@@ -665,7 +660,7 @@ def test_g0_exact_cutoff_date_and_watermark_plus_one_excluded_across_repo_and_re
     assert entity is not None
     assert entity.total_mdrs_as_of == 1
 
-    timeline = repo.get_timeline(entity_k_numbers=["K162877"], as_of_date=cutoff)
+    timeline = repo.get_timeline(SearchFilters(k_number="K162877", as_of_date=cutoff))
     assert sum(b.count for b in timeline) == 1
     assert [b.period for b in timeline] == ["2023-12"]
 
@@ -834,11 +829,10 @@ def test_g0_quarantined_fields_and_boundary_events_never_leak_via_api_or_dossier
     # 5. Direct renderer check (build_dossier_payload + render_markdown + render_html)
     dossier = build_dossier_payload(
         repo=repo,
-        entity_query="K162877",
+        k_number="K162877",
         as_of_date=cutoff,
         search_query="240.4150",
         retriever=retriever,
-        settings=settings,
     )
     md = render_markdown(dossier)
     html = render_html(dossier)
@@ -851,7 +845,7 @@ def test_g0_quarantined_fields_and_boundary_events_never_leak_via_api_or_dossier
 # 5. `raw_query` Cannot Widen Explicit Caller Scope (Issue #5)
 # ---------------------------------------------------------------------------
 
-ALL_MODES = ["hybrid", "hybrid_rerank", "dense", "bm25", "exact_code"]
+ALL_MODES = ["hybrid", "dense", "bm25", "exact_code"]
 
 
 def _search_both_endpoints(client: TestClient, body: dict) -> list[dict]:
@@ -901,47 +895,6 @@ def test_api_raw_query_later_dates_return_zero_post_cutoff_rows(
     for body in responses:
         assert len(body["filters"]["scope_notes"]) == 1
         assert cutoff.isoformat() in body["filters"]["scope_notes"][0]
-
-
-@pytest.mark.parametrize("llm_date", ["2025-01-01", None])
-def test_api_llm_parsed_dates_return_zero_post_cutoff_rows(
-    adversarial_env, monkeypatch: pytest.MonkeyPatch, llm_date: str | None
-) -> None:
-    _client, repo, retriever, settings, cutoff, _watermark = adversarial_env
-    llm_calls: list[str] = []
-
-    def _fake_llm(_settings: Settings, _system: str, user_prompt: str) -> dict:
-        llm_calls.append(user_prompt)
-        return {"as_of_date": llm_date, "query_text": "240.4150 IFT disconnect"}
-
-    monkeypatch.setattr("revamp.llm.query_parser._call_llm_json", _fake_llm)
-    app = create_app(
-        repo=repo,
-        settings=settings.model_copy(update={"llm_provider": "openai"}),
-        retriever=retriever,
-    )
-    responses = _search_both_endpoints(
-        TestClient(app),
-        {"as_of_date": cutoff.isoformat(), "raw_query": "240.4150 IFT disconnect"},
-    )
-    assert len(llm_calls) == len(ALL_MODES) + 1
-    _assert_only_clean_pre_cutoff_rows(responses, cutoff)
-    for body in responses:
-        assert len(body["filters"]["scope_notes"]) == (0 if llm_date is None else 1)
-
-
-@pytest.mark.parametrize("parsed_date", [date(2025, 1, 1), None])
-def test_api_enforces_scope_on_replaced_query_parser(
-    adversarial_env, parsed_date: date | None
-) -> None:
-    client, _repo, _retriever, _settings, cutoff, _watermark = adversarial_env
-    client.app.state.query_parser = lambda raw, defaults, settings: SearchFilters(
-        query_text=raw, as_of_date=parsed_date
-    )
-    responses = _search_both_endpoints(
-        client, {"as_of_date": cutoff.isoformat(), "raw_query": "240.4150 IFT disconnect"}
-    )
-    _assert_only_clean_pre_cutoff_rows(responses, cutoff)
 
 
 def test_api_raw_query_cannot_escape_explicit_entity_scope(adversarial_env) -> None:

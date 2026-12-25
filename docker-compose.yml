@@ -34,11 +34,6 @@ services:
       CHROME_BIN: /usr/bin/chromium
       API_HOST: 0.0.0.0
       API_PORT: 8000
-      LLM_PROVIDER: ${LLM_PROVIDER:-none}
-      LLM_MODEL: ${LLM_MODEL:-}
-      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
-      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
-      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       OPENFDA_API_KEY: ${OPENFDA_API_KEY:-}
     ports:
       - "${API_PORT:-8000}:8000"

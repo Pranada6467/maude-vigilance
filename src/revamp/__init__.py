@@ -1,3 +1,3 @@
-"""Revamp (MAUDE Vigilance) — openFDA Medical Device Failure & Pre-Recall Intelligence."""
+"""MAUDE Vigilance: search FDA device reports as they stood on a chosen date."""
 
 __version__ = "0.1.0"

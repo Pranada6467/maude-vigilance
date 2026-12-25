@@ -12,7 +12,7 @@ concurrency:
 
 jobs:
   python-ci:
-    name: Python Lint, Tests & Contract/Smoke Gates (SQLite)
+    name: Python lint, tests and gate smoke check on synthetic data (SQLite)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -33,25 +33,23 @@ jobs:
       - name: Run pytest suite
         run: uv run pytest -v
 
-      - name: Seed offline SQLite evaluation database
+      - name: Seed synthetic SQLite database
         run: uv run python scripts/seed_ci_eval_db.py --db-path /tmp/revamp_ci_eval.db
 
       # Smoke check on a small synthetic database with the offline hash embedder. It shows the gate
-      # code works; it does not measure retrieval quality. G3 runs and prints but is not enforced,
-      # which is why this uses --no-fail-exit and greps each enforced gate.
-      - name: Contract & Smoke Gate Checks (G0/G1/G2/G4 on seeded offline SQLite DB; G3 excluded)
+      # code works; it does not measure retrieval quality. G3 is printed but not enforced, so
+      # each enforced gate is checked by name.
+      - name: Gate smoke check on synthetic data, not a quality result
         run: |
-          uv run revamp-eval check-gates \
+          uv run revamp-eval run \
             --database-url sqlite:////tmp/revamp_ci_eval.db \
-            --offline-embedder \
-            --no-fail-exit | tee /tmp/revamp_ci_gates.txt
-          grep -q "\[PASS\] G0 " /tmp/revamp_ci_gates.txt
-          grep -q "\[PASS\] G1 " /tmp/revamp_ci_gates.txt
-          grep -q "\[PASS\] G2 " /tmp/revamp_ci_gates.txt
-          grep -q "\[PASS\] G4 " /tmp/revamp_ci_gates.txt
+            --offline-embedder | tee /tmp/revamp_ci_gates.md
+          for gate in G0 G1 G2 G4; do
+            grep -E "^\| .$gate. \|.*\*\*PASS\*\*" /tmp/revamp_ci_gates.md
+          done
 
   paradedb-integration:
-    name: ParadeDB v0.28.3-pg18 Integration & Contract/Smoke Gates
+    name: ParadeDB integration and gate smoke check on synthetic data
     runs-on: ubuntu-latest
     services:
       paradedb:
@@ -97,26 +95,26 @@ jobs:
           PYTHON
 
       - name: Run ParadeDB live contract tests
-        run: uv run pytest tests/test_postgres_contract.py tests/test_eval_integrity.py tests/test_lexical_parity.py -v
+        run: >-
+          uv run pytest tests/test_postgres_contract.py tests/test_eval_integrity.py
+          tests/test_lexical_parity.py tests/test_rules.py -v
 
-      - name: Seed ParadeDB evaluation database
+      - name: Seed synthetic ParadeDB database
         run: >-
           uv run python scripts/seed_ci_eval_db.py
           --database-url "$TEST_POSTGRES_URL"
 
       # Smoke check on a small synthetic database with the offline hash embedder. It shows the gate
-      # code works; it does not measure retrieval quality. G3 runs and prints but is not enforced,
-      # which is why this uses --no-fail-exit and greps each enforced gate.
-      - name: Contract & Smoke Gate Checks (G0/G1/G2/G4 on seeded offline ParadeDB DB; G3 excluded)
+      # code works; it does not measure retrieval quality. G3 is printed but not enforced, so
+      # each enforced gate is checked by name.
+      - name: Gate smoke check on synthetic data, not a quality result
         run: |
-          uv run revamp-eval check-gates \
+          uv run revamp-eval run \
             --database-url "$TEST_POSTGRES_URL" \
-            --offline-embedder \
-            --no-fail-exit | tee /tmp/revamp_paradedb_gates.txt
-          grep -q "\[PASS\] G0 " /tmp/revamp_paradedb_gates.txt
-          grep -q "\[PASS\] G1 " /tmp/revamp_paradedb_gates.txt
-          grep -q "\[PASS\] G2 " /tmp/revamp_paradedb_gates.txt
-          grep -q "\[PASS\] G4 " /tmp/revamp_paradedb_gates.txt
+            --offline-embedder | tee /tmp/revamp_paradedb_gates.md
+          for gate in G0 G1 G2 G4; do
+            grep -E "^\| .$gate. \|.*\*\*PASS\*\*" /tmp/revamp_paradedb_gates.md
+          done
 
   web-ci:
     name: Web TypeScript & Vite Build

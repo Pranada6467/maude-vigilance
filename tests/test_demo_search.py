@@ -11,31 +11,18 @@ from fastapi.testclient import TestClient
 from revamp.api.app import create_app
 from revamp.config import Settings
 from revamp.db.sqlite_store import SQLiteRepository
-from revamp.ingest.h9_parser import extract_codes_with_offsets
-from revamp.llm.query_parser import parse_query_deterministic
 from revamp.models import MaudeEventRecord, MaudeIngestBundle
-from revamp.retrieval.embeddings import DeterministicHashEmbedder
-from revamp.retrieval.hybrid import HybridRetriever, extract_strong_device_codes
+from revamp.retrieval.embeddings import DeterministicHashEmbedder, EmbedderUnavailable
+from revamp.retrieval.hybrid import HybridRetriever
 
 ROOT = Path(__file__).resolve().parents[1]
 DEMOS = json.loads((ROOT / "web/src/demos.json").read_text())
 DATABASE = ROOT / "data/revamp.db"
 
 
-@pytest.mark.parametrize("code", ["21-2120-0102-51", "41626"])
-def test_numeric_codes(code):
-    text = f"Pump error code {code}."
-    assert code in parse_query_deterministic(code).exact_codes
-    assert code in parse_query_deterministic(text).exact_codes
-    assert code in extract_strong_device_codes(text)
-    assert any(text[s.start : s.end] == code for s in extract_codes_with_offsets(text))
-
-
-def test_numeric_noise():
-    text = "ZIP code 90210 or 12345-6789 on 2024-01-18 in 2024"
-    assert not parse_query_deterministic(text).exact_codes
-    assert not extract_strong_device_codes(text)
-    assert not extract_codes_with_offsets(text)
+class _NoModel(DeterministicHashEmbedder):
+    def embed_query(self, text):
+        raise EmbedderUnavailable("not used")
 
 
 @pytest.fixture(params=["fixture", "snapshot"])
@@ -67,8 +54,10 @@ def client(request, tmp_path):
                 earliest_text_key=1,
             )
             repo.upsert_maude_batch([MaudeIngestBundle(event=event, raw_json={})])
-    settings = Settings(database_url=f"sqlite:///{path}", data_dir=tmp_path, llm_provider="none")
-    retriever = HybridRetriever(repo=repo, embedder=DeterministicHashEmbedder(dim=384))
+    settings = Settings(database_url=f"sqlite:///{path}", data_dir=tmp_path)
+    # Hash query vectors mean nothing against the snapshot's real ones, so search by keyword there.
+    embedder = DeterministicHashEmbedder(dim=384) if request.param == "fixture" else _NoModel()
+    retriever = HybridRetriever(repo, embedder)
     try:
         with TestClient(create_app(repo=repo, settings=settings, retriever=retriever)) as api:
             yield api

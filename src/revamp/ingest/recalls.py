@@ -17,24 +17,26 @@ Supports two modes:
 
 from __future__ import annotations
 
-import os
-import time
-import zipfile
-from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from datetime import date
-from pathlib import Path
 from typing import Any, Literal
 
 import httpx
-import ijson
 
 from revamp.config import Settings
-from revamp.db.protocol import Repository
+from revamp.db.repository import Repository
 from revamp.ingest.entity_resolution import canonicalize_oem_name
 from revamp.ingest.fda_510k import KNumberSpine, parse_fda_date
+from revamp.ingest.openfda import (
+    download_file,
+    first_str,
+    get_json,
+    list_partitions,
+    open_client,
+    stream_zip_items,
+)
 from revamp.models import Fda510kRecord, RecallEventRecord
 
-OPENFDA_DOWNLOAD_MANIFEST_URL = "https://api.fda.gov/download.json"
 OPENFDA_RECALL_URL = "https://api.fda.gov/device/recall.json"
 OPENFDA_ENFORCEMENT_URL = "https://api.fda.gov/device/enforcement.json"
 
@@ -63,16 +65,6 @@ def _extract_k_numbers(recall_row: Mapping[str, Any]) -> list[str]:
             seen.add(k)
             out.append(k)
     return out
-
-
-def _first_str(val: Any) -> str:
-    if isinstance(val, str):
-        return val.strip()
-    if isinstance(val, list) and val:
-        return str(val[0]).strip()
-    if val is None:
-        return ""
-    return str(val).strip()
 
 
 def _resolve_recall_oem(
@@ -106,8 +98,8 @@ def join_recall_and_enforcement(
     enf_by_recall_num: dict[str, Mapping[str, Any]] = {}
     enf_by_event_id: dict[str, Mapping[str, Any]] = {}
     for enf in enforcement_rows:
-        r_num = _first_str(enf.get("recall_number")).upper()
-        ev_id = _first_str(enf.get("event_id"))
+        r_num = first_str(enf.get("recall_number")).upper()
+        ev_id = first_str(enf.get("event_id"))
         if r_num:
             enf_by_recall_num[r_num] = enf
         if ev_id and ev_id not in enf_by_event_id:
@@ -115,18 +107,18 @@ def join_recall_and_enforcement(
 
     joined_by_recall: dict[str, RecallEventRecord] = {}
     for rec in recall_rows:
-        prod_code = _first_str(rec.get("product_code")).upper()
+        prod_code = first_str(rec.get("product_code")).upper()
         if not prod_code:
             openfda = rec.get("openfda")
             if isinstance(openfda, Mapping):
-                prod_code = _first_str(openfda.get("product_code")).upper()
+                prod_code = first_str(openfda.get("product_code")).upper()
         if allowed_codes and prod_code not in allowed_codes:
             continue
 
-        recall_num = _first_str(
+        recall_num = first_str(
             rec.get("product_res_number") or rec.get("recall_number")
         ).upper()
-        res_event = _first_str(rec.get("res_event_number") or rec.get("event_id"))
+        res_event = first_str(rec.get("res_event_number") or rec.get("event_id"))
         if not recall_num:
             continue
 
@@ -134,12 +126,12 @@ def join_recall_and_enforcement(
             enf_by_event_id.get(res_event) if res_event else None
         )
 
-        event_dt = parse_fda_date(_first_str(rec.get("event_date_initiated")))
+        event_dt = parse_fda_date(first_str(rec.get("event_date_initiated")))
         init_dt = parse_fda_date(
-            _first_str(enf.get("recall_initiation_date")) if enf else ""
+            first_str(enf.get("recall_initiation_date")) if enf else ""
         ) or event_dt
         report_dt = parse_fda_date(
-            _first_str(enf.get("report_date")) if enf else _first_str(rec.get("event_date_posted"))
+            first_str(enf.get("report_date")) if enf else first_str(rec.get("event_date_posted"))
         )
 
         anchor_date: date | None = init_dt or event_dt or report_dt
@@ -147,35 +139,35 @@ def join_recall_and_enforcement(
             continue
 
         k_numbers = _extract_k_numbers(rec)
-        recalling_firm = _first_str(
+        recalling_firm = first_str(
             rec.get("recalling_firm") or (enf.get("recalling_firm") if enf else "")
         )
         canonical_oem = _resolve_recall_oem(k_numbers, recalling_firm, spine)
 
-        classification = _first_str(
+        classification = first_str(
             (enf.get("classification") if enf else "") or rec.get("classification")
         )
         if not classification:
             # openFDA device/recall occasionally stores "1"/"2"/"3" in root_cause or openfda
-            raw_cls = _first_str(rec.get("event_classification"))
+            raw_cls = first_str(rec.get("event_classification"))
             if raw_cls in ("1", "2", "3"):
                 classification = f"Class {'I' * int(raw_cls)}"
 
-        reason = _first_str(
+        reason = first_str(
             (enf.get("reason_for_recall") if enf else "") or rec.get("reason_for_recall")
         )
-        root_cause = _first_str(rec.get("root_cause_description"))
-        status = _first_str((enf.get("status") if enf else "") or rec.get("recall_status"))
-        prod_desc = _first_str(
+        root_cause = first_str(rec.get("root_cause_description"))
+        status = first_str((enf.get("status") if enf else "") or rec.get("recall_status"))
+        prod_desc = first_str(
             (enf.get("product_description") if enf else "") or rec.get("product_description")
         )
-        code_info = _first_str(
+        code_info = first_str(
             (enf.get("code_info") if enf else "") or rec.get("code_info")
         )
-        fei = _first_str(rec.get("firm_fei_number"))
+        fei = first_str(rec.get("firm_fei_number"))
 
         joined_by_recall[recall_num] = RecallEventRecord(
-            res_event_number=res_event or _first_str(enf.get("event_id") if enf else ""),
+            res_event_number=res_event or first_str(enf.get("event_id") if enf else ""),
             recall_number=recall_num,
             classification=classification,
             product_code=prod_code,
@@ -202,58 +194,6 @@ def join_recall_and_enforcement(
     )
 
 
-def stream_openfda_zip_items(zip_path: Path) -> Iterator[dict[str, Any]]:
-    """Stream individual objects from `results[]` inside an openFDA bulk zip using `ijson`."""
-    with zipfile.ZipFile(zip_path, "r") as zf:
-        for member in zf.namelist():
-            if not member.lower().endswith(".json") or member.startswith("__MACOSX"):
-                continue
-            with zf.open(member, "r") as fp:
-                yield from ijson.items(fp, "results.item")
-
-
-def _download_archive(
-    url: str,
-    dest: Path,
-    client: httpx.Client,
-    force: bool = False,
-) -> Path:
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    if dest.exists() and dest.stat().st_size > 0 and not force:
-        return dest
-    tmp = dest.with_suffix(dest.suffix + ".part")
-    with client.stream("GET", url, follow_redirects=True) as resp:
-        resp.raise_for_status()
-        with tmp.open("wb") as out:
-            for chunk in resp.iter_bytes(chunk_size=131_072):
-                out.write(chunk)
-    os.replace(tmp, dest)
-    return dest
-
-
-def _openfda_get_json(
-    client: httpx.Client,
-    url: str,
-    params: dict[str, Any],
-    max_retries: int = 4,
-) -> dict[str, Any] | None:
-    req_params = dict(params)
-    api_key = os.environ.get("OPENFDA_API_KEY", "").strip()
-    if api_key:
-        req_params["api_key"] = api_key
-
-    for attempt in range(max_retries):
-        resp = client.get(url, params=req_params)
-        if resp.status_code == 404:
-            return None
-        if resp.status_code in (429, 500, 502, 503, 504) and attempt + 1 < max_retries:
-            time.sleep(min(2.0 ** (attempt + 1), 15.0))
-            continue
-        resp.raise_for_status()
-        return resp.json()
-    return None
-
-
 def _sync_recalls_bulk(
     settings: Settings,
     product_codes: Collection[str],
@@ -261,14 +201,6 @@ def _sync_recalls_bulk(
     force_download: bool,
     client: httpx.Client,
 ) -> tuple[list[Mapping[str, Any]], list[Mapping[str, Any]]]:
-    manifest = _openfda_get_json(client, OPENFDA_DOWNLOAD_MANIFEST_URL, {})
-    if not manifest:
-        return [], []
-
-    device_section = manifest.get("results", {}).get("device", {})
-    recall_parts = device_section.get("recall", {}).get("partitions", [])
-    enf_parts = device_section.get("enforcement", {}).get("partitions", [])
-
     cache_dir = settings.data_dir / "raw" / "recalls"
     allowed = {c.strip().upper() for c in product_codes}
 
@@ -276,37 +208,31 @@ def _sync_recalls_bulk(
     wanted_recall_nums: set[str] = set()
     wanted_event_ids: set[str] = set()
 
-    for part in recall_parts:
-        file_url = part.get("file")
-        if not file_url:
-            continue
-        dest = cache_dir / f"recall_{file_url.rsplit('/', 1)[-1]}"
-        zip_path = _download_archive(file_url, dest, client=client, force=force_download)
-        for item in stream_openfda_zip_items(zip_path):
-            pc = _first_str(item.get("product_code")).upper()
+    for part in list_partitions(client, settings, "recall"):
+        dest = cache_dir / f"recall_{part['file'].rsplit('/', 1)[-1]}"
+        zip_path = download_file(part["file"], dest, client, force=force_download)
+        for item in stream_zip_items(zip_path):
+            pc = first_str(item.get("product_code")).upper()
             if allowed and pc not in allowed:
                 continue
-            dt = parse_fda_date(_first_str(item.get("event_date_initiated")))
+            dt = parse_fda_date(first_str(item.get("event_date_initiated")))
             if min_year and dt is not None and dt.year < min_year:
                 continue
             filtered_recalls.append(item)
-            rn = _first_str(item.get("product_res_number")).upper()
-            ev = _first_str(item.get("res_event_number"))
+            rn = first_str(item.get("product_res_number")).upper()
+            ev = first_str(item.get("res_event_number"))
             if rn:
                 wanted_recall_nums.add(rn)
             if ev:
                 wanted_event_ids.add(ev)
 
     matched_enforcements: list[Mapping[str, Any]] = []
-    for part in enf_parts:
-        file_url = part.get("file")
-        if not file_url:
-            continue
-        dest = cache_dir / f"enforcement_{file_url.rsplit('/', 1)[-1]}"
-        zip_path = _download_archive(file_url, dest, client=client, force=force_download)
-        for item in stream_openfda_zip_items(zip_path):
-            rn = _first_str(item.get("recall_number")).upper()
-            ev = _first_str(item.get("event_id"))
+    for part in list_partitions(client, settings, "enforcement"):
+        dest = cache_dir / f"enforcement_{part['file'].rsplit('/', 1)[-1]}"
+        zip_path = download_file(part["file"], dest, client, force=force_download)
+        for item in stream_zip_items(zip_path):
+            rn = first_str(item.get("recall_number")).upper()
+            ev = first_str(item.get("event_id"))
             if rn in wanted_recall_nums or ev in wanted_event_ids:
                 matched_enforcements.append(item)
 
@@ -314,6 +240,7 @@ def _sync_recalls_bulk(
 
 
 def _sync_recalls_api_slice(
+    settings: Settings,
     product_codes: Sequence[str],
     min_year: int,
     max_per_code: int,
@@ -335,8 +262,9 @@ def _sync_recalls_api_slice(
         )
         while fetched_for_pc < max_per_code:
             page_limit = min(100, max_per_code - fetched_for_pc)
-            data = _openfda_get_json(
+            data = get_json(
                 client,
+                settings,
                 OPENFDA_RECALL_URL,
                 {"search": search_expr, "limit": page_limit, "skip": skip},
             )
@@ -347,7 +275,7 @@ def _sync_recalls_api_slice(
                 break
             for row in rows:
                 recalls.append(row)
-                rn = _first_str(row.get("product_res_number")).upper()
+                rn = first_str(row.get("product_res_number")).upper()
                 if rn and rn not in seen_nums:
                     seen_nums.add(rn)
                     recall_nums.append(rn)
@@ -361,8 +289,9 @@ def _sync_recalls_api_slice(
     for idx in range(0, len(recall_nums), batch_size):
         chunk = recall_nums[idx : idx + batch_size]
         or_expr = " OR ".join(f'"{rn}"' for rn in chunk)
-        data = _openfda_get_json(
+        data = get_json(
             client,
+            settings,
             OPENFDA_ENFORCEMENT_URL,
             {"search": f"recall_number:({or_expr})", "limit": 100},
         )
@@ -386,10 +315,7 @@ def sync_recalls(
     """Fetch, join 1:1, and upsert FDA recall + enforcement events."""
     codes = tuple(product_codes or settings.product_codes)
     owns_client = client is None
-    http = client or httpx.Client(
-        timeout=60.0,
-        headers={"User-Agent": "revamp-maude-vigilance/0.1"},
-    )
+    http = client or open_client(60.0)
     try:
         if mode == "bulk":
             raw_recalls, raw_enforcements = _sync_recalls_bulk(
@@ -401,6 +327,7 @@ def sync_recalls(
             )
         else:
             raw_recalls, raw_enforcements = _sync_recalls_api_slice(
+                settings=settings,
                 product_codes=codes,
                 min_year=min_year,
                 max_per_code=max_per_code,

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import date
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -16,6 +16,11 @@ from revamp.models import (
     SearchResponse,
     TimelineBucket,
 )
+
+# Long inputs would otherwise build queries that the database refuses.
+MAX_QUERY_CHARS = 2000
+MAX_NAME_CHARS = 256
+_Term = Annotated[str, Field(max_length=MAX_NAME_CHARS)]
 
 
 class HealthResponse(BaseModel):
@@ -59,40 +64,42 @@ class EntityResolveResponse(BaseModel):
     as_of_watermark_key: int | None = None
 
 
-class SearchRequest(BaseModel):
-    """Scoped as-of hybrid/ablation search request."""
+class _SearchInput(BaseModel):
+    """What to search for, shared by the single and the side-by-side search."""
 
-    k_number: str | None = None
+    k_number: _Term | None = None
     product_code: ProductCode | None = None
-    brand_or_oem: str | None = None
+    brand_or_oem: _Term | None = None
     as_of_date: date | None = None
-    query_text: str = ""
-    raw_query: str = ""
-    exact_codes: list[str] = Field(default_factory=list)
-    exclude_terms: list[str] = Field(default_factory=list)
-    event_types: list[str] = Field(default_factory=list)
-    mode: Literal["hybrid", "hybrid_rerank", "bm25", "exact_code", "dense"] = "hybrid"
+    query_text: str = Field(default="", max_length=MAX_QUERY_CHARS)
+    raw_query: str = Field(default="", max_length=MAX_QUERY_CHARS)
+    exact_codes: list[_Term] = Field(default_factory=list, max_length=50)
+    exclude_terms: list[_Term] = Field(default_factory=list, max_length=50)
+    event_types: list[_Term] = Field(default_factory=list, max_length=20)
+    invite_code: _Term = ""
+
+
+class SearchRequest(_SearchInput):
+    """Scoped as-of search in one mode."""
+
+    mode: Literal["hybrid", "bm25", "exact_code", "dense"] = "hybrid"
     limit: int = Field(default=50, ge=1, le=500)
-    invite_code: str = ""
 
 
-class SearchCompareRequest(BaseModel):
-    """Side-by-side multi-retriever comparison request on the same query and as-of cutoff."""
+class RankedReports(SearchResponse):
+    """Zero-based positions in hits, grouped in first-appearance order."""
 
-    k_number: str | None = None
-    product_code: ProductCode | None = None
-    brand_or_oem: str | None = None
-    as_of_date: date | None = None
-    query_text: str = ""
-    raw_query: str = ""
-    exact_codes: list[str] = Field(default_factory=list)
-    exclude_terms: list[str] = Field(default_factory=list)
-    event_types: list[str] = Field(default_factory=list)
-    modes: list[Literal["hybrid", "hybrid_rerank", "dense", "bm25", "exact_code"]] = Field(
+    narrative_groups: list[list[int]]
+
+
+class SearchCompareRequest(_SearchInput):
+    """The same query and as-of cutoff searched in several modes, side by side."""
+
+    modes: list[Literal["hybrid", "dense", "bm25", "exact_code"]] = Field(
         default_factory=lambda: ["hybrid", "dense", "bm25"]
     )
+    # Different narratives to return for each mode
     limit: int = Field(default=5, ge=1, le=50)
-    invite_code: str = ""
 
 
 class SearchCompareResponse(BaseModel):
@@ -101,7 +108,7 @@ class SearchCompareResponse(BaseModel):
     filters: SearchFilters
     as_of_watermark_key: int | None = None
     modes: list[str] = Field(default_factory=list)
-    results: dict[str, SearchResponse] = Field(default_factory=dict)
+    results: dict[str, RankedReports] = Field(default_factory=dict)
     extracted_query_codes: list[str] = Field(default_factory=list)
     rank_shifts: dict[str, dict[str, int | None]] = Field(default_factory=dict)
     overlap_summary: dict[str, Any] = Field(default_factory=dict)
@@ -112,7 +119,7 @@ class UsageEventResponse(BaseModel):
     """Acknowledgement for recorded usage telemetry or relevance feedback."""
 
     event_id: str
-    status: Literal["recorded"] = "recorded"
+    status: Literal["recorded", "not_recorded"] = "recorded"
 
 
 class UsageSummaryResponse(BaseModel):

@@ -20,6 +20,7 @@ import type {
   EntityResolveResponse,
   HealthResponse,
   LinkedRecallSummary,
+  RetrievalMode,
   TemporalJumpContext,
   TopEntityItem,
 } from "./types";
@@ -38,7 +39,14 @@ interface DemoScenario {
   openCompare?: boolean;
 }
 
+const SEARCH_MODES: RetrievalMode[] = ["hybrid", "bm25", "exact_code", "dense"];
 const DEMO_SCENARIOS = demos as DemoScenario[];
+
+interface Searched {
+  query: string;
+  mode: RetrievalMode;
+  compare: boolean;
+}
 
 interface EntityRequest {
   scope: ParsedDeviceScope;
@@ -79,15 +87,19 @@ export function App() {
   const [pending, setPending] = useState<EntityRequest | null>(null);
   const [resolveError, setResolveError] = useState<string | null>(null);
   const [activeScenarioId, setActiveScenarioId] = useState<string | null>(null);
-  const [searchQuery, setSearchQuery] = useState("");
+  // The search that ran, which exports repeat. Comparing shows every method, so it exports hybrid.
+  const [searched, setSearched] = useState<Searched>(() => {
+    const params = new URLSearchParams(window.location.search);
+    return {
+      query: "",
+      mode: SEARCH_MODES.find((known) => known === params.get("mode")) ?? "hybrid",
+      compare: ["1", "true"].includes(params.get("compare") ?? ""),
+    };
+  });
   const [injectedCodeQuery, setInjectedCodeQuery] = useState<{ query: string; seq: number }>();
   const injectQuery = (query: string) =>
     setInjectedCodeQuery((prev) => ({ query, seq: (prev?.seq ?? 0) + 1 }));
   const [compareModeTrigger, setCompareModeTrigger] = useState(0);
-  const [initialCompareMode] = useState<boolean>(() => {
-    const params = new URLSearchParams(window.location.search);
-    return params.get("compare") === "1" || params.get("compare") === "true";
-  });
   const [evalOpen, setEvalOpen] = useState(false);
   const closeEval = useCallback(() => setEvalOpen(false), []);
 
@@ -149,7 +161,9 @@ export function App() {
             scope,
             asOfDate: effectiveCutoff,
             jumpContext: null,
-            followUp: paramQuery ? { query: paramQuery } : undefined,
+            followUp: paramQuery
+              ? { query: paramQuery, openCompare: searched.compare }
+              : undefined,
           },
           paramDevice,
           { preserveSearch: Boolean(paramQuery) }
@@ -177,10 +191,7 @@ export function App() {
     setDeviceInput(displayLabel);
     setPending(request);
     setResolveError(null);
-    if (!options?.preserveSearch) {
-      setSearchQuery("");
-      setInjectedCodeQuery(undefined);
-    }
+    if (!options?.preserveSearch) setInjectedCodeQuery(undefined);
 
     try {
       const data = await resolveDeviceEntity(scope, cutoff || undefined, ticket.signal);
@@ -195,6 +206,7 @@ export function App() {
       if (!options?.preserveSearch || followUp?.query) {
         params.delete("q");
         params.delete("compare");
+        params.delete("mode");
       }
       if (followUp?.query) params.set("q", followUp.query);
       if (followUp?.openCompare) params.set("compare", "1");
@@ -202,10 +214,9 @@ export function App() {
       window.history.replaceState(window.history.state, "", url);
       setLoaded({ scope, asOfDate: cutoff, jumpContext, data });
       setPending(null);
-      if (followUp?.query) {
-        injectQuery(followUp.query);
-        setSearchQuery(followUp.query);
-      }
+      // Only now, because the old device keeps its search and exports until this one replaces it.
+      if (!options?.preserveSearch) setSearched((prev) => ({ ...prev, query: "" }));
+      if (followUp?.query) injectQuery(followUp.query);
       if (followUp?.openCompare) {
         setCompareModeTrigger((n) => n + 1);
       }
@@ -214,8 +225,23 @@ export function App() {
       if (!ticket.isLatest()) return;
       setLoaded(null);
       setPending(null);
+      setSearched({ query: "", mode: "hybrid", compare: false });
+      setCompareModeTrigger(0);  // The search panel closes, so its last comparison is over.
       setResolveError(err instanceof Error ? err.message : "Unable to resolve device entity.");
     }
+  };
+
+  // Exports and the address both follow the search that ran, not a draft in the box.
+  const showSearch = (query: string, compare: boolean, mode: RetrievalMode) => {
+    setSearched({ query, mode: compare ? "hybrid" : mode, compare });
+    const url = new URL(window.location.href);
+    if (query) url.searchParams.set("q", query);
+    else url.searchParams.delete("q");
+    if (compare) url.searchParams.set("compare", "1");
+    else url.searchParams.delete("compare");
+    if (query && !compare && mode !== "hybrid") url.searchParams.set("mode", mode);
+    else url.searchParams.delete("mode");
+    window.history.replaceState(window.history.state, "", url);
   };
 
   /** Re-request the current device, including one whose first load has not finished yet. */
@@ -234,6 +260,11 @@ export function App() {
     );
   };
 
+  // Choosing the device already on screen keeps its search, its address and its exports.
+  const isLoadedScope = (scope: ParsedDeviceScope): boolean =>
+    activeScope !== null && describeScope(activeScope) === describeScope(scope)
+    && activeScope.product_code === scope.product_code;
+
   const handleResolveSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const scope = parseDeviceInput(deviceInput);
@@ -242,10 +273,8 @@ export function App() {
       return;
     }
     setActiveScenarioId(null);
-    const sameScope = activeScope && describeScope(activeScope) === describeScope(scope)
-      && activeScope.product_code === scope.product_code;
     void loadEntity({ scope, asOfDate, jumpContext: null }, deviceInput.trim(),
-      { preserveSearch: Boolean(sameScope) });
+      { preserveSearch: isLoadedScope(scope) });
   };
 
   const handleQuickPick = (item: TopEntityItem) => {
@@ -257,7 +286,16 @@ export function App() {
         };
     const label = item.k_number || item.canonical_oem || item.product_code;
     setActiveScenarioId(null);
-    void loadEntity({ scope, asOfDate, jumpContext: null }, label);
+    void loadEntity({ scope, asOfDate, jumpContext: null }, label,
+      { preserveSearch: isLoadedScope(scope) });
+  };
+
+  const handleWholeManufacturer = (name: string) => {
+    setActiveScenarioId(null);
+    void loadEntity(
+      { scope: { brand_or_oem: name }, asOfDate: loadedAsOf, jumpContext: null },
+      name
+    );
   };
 
   const handleCutoffChange = (nextDate: string) => {
@@ -349,7 +387,7 @@ export function App() {
   ] as const;
   const cases = (
     <section className="cases" aria-label="Demo scenarios">
-      <h2>Pre-recall case studies</h2>
+      <h2>Three recalled devices</h2>
       {DEMO_SCENARIOS.map((sc) => (
         <button key={sc.id} type="button" aria-label={sc.label}
           className={activeScenarioId === sc.id ? "demo-scenario-btn-active" : ""}
@@ -398,7 +436,7 @@ export function App() {
       <main className="workspace-main">
         {!resolved && <div className="intro">
           <h1>Device explorer</h1>
-          <p>Search FDA adverse event reports and see what was reported before a recall.</p>
+          <p>Search a sample of FDA adverse event reports as they stood on a date you choose.</p>
         </div>}
         <div>
           <form className="lookup" onSubmit={handleResolveSubmit}>
@@ -413,7 +451,7 @@ export function App() {
             <button type="submit" className="btn btn-primary" disabled={resolving}>{resolving ? "Loading…" : "Inspect Device"}</button>
           </form>
           <div className="under-search">
-            <span>Public FDA data only. Don’t enter confidential complaint data.</span>
+            <span>A sample of public FDA reports, gathered mostly around recalled devices. Don’t enter confidential complaint data.</span>
             {topEntities.length > 0 && <details className="pick">
               <summary>Top devices</summary>
               <div>{topEntities.map(item=>
@@ -451,7 +489,7 @@ export function App() {
               {temporalJump && <span> · Before recall {temporalJump.recallNumber} ({temporalJump.classification}, initiated {temporalJump.initiationDate})</span>}
               <div className="watermark-banner-text">
                 {resolved.as_of_watermark_key !== null && <>Narrative cutoff #{resolved.as_of_watermark_key.toLocaleString()} · </>}
-                Excludes Box H9, remedial actions and later narratives.
+                Excludes Box H9, remedial actions and, by estimate, narratives added later.
               </div>
             </div>
             {temporalJump?.previousDate !== undefined && (
@@ -517,11 +555,22 @@ export function App() {
                         </span>
                       )}
                     </div>
+                    {resolved.entity.partial_name && (
+                      <p className="muted-note">
+                        Only reports with “{resolved.entity.partial_name}” in a brand, model, catalog number or company name.{" "}
+                        {resolved.entity.whole_manufacturer && (
+                          <button type="button" className="report-link" disabled={resolving}
+                            onClick={() => handleWholeManufacturer(resolved.entity.whole_manufacturer!)}>
+                            Show all {resolved.entity.whole_manufacturer} reports
+                          </button>
+                        )}
+                      </p>
+                    )}
                   </div>
 
                   <div className="entity-kpi-row">
                     <div className="kpi-box">
-                      <div className="kpi-label">Reports in scope</div>
+                      <div className="kpi-label">Reports in this sample</div>
                       <div className="kpi-value">
                         {resolved.entity.total_mdrs_as_of.toLocaleString()}
                       </div>
@@ -533,7 +582,8 @@ export function App() {
                         href={buildDossierUrl({
                           scope: activeScope,
                           asOfDate: loadedAsOf,
-                          queryText: searchQuery,
+                          queryText: searched.query,
+                          mode: searched.mode,
                           format: "pdf",
                           inviteCode,
                         })}
@@ -546,7 +596,8 @@ export function App() {
                         href={buildDossierUrl({
                           scope: activeScope,
                           asOfDate: loadedAsOf,
-                          queryText: searchQuery,
+                          queryText: searched.query,
+                          mode: searched.mode,
                           format: "markdown",
                           inviteCode,
                         })}
@@ -559,7 +610,8 @@ export function App() {
                         href={buildDossierUrl({
                           scope: activeScope,
                           asOfDate: loadedAsOf,
-                          queryText: searchQuery,
+                          queryText: searched.query,
+                          mode: searched.mode,
                           format: "html",
                           inviteCode,
                         })}
@@ -575,7 +627,7 @@ export function App() {
                 <details className="identity"><summary>Device identifiers and sources</summary>
                 <div className="entity-meta-grid">
                   <div>
-                    <div className="meta-cell-label">Merged OEM Aliases</div>
+                    <div className="meta-cell-label">Company names on file</div>
                     <div className="pill-list">
                       {resolved.entity.oem_aliases.length > 0 ? (
                         <>
@@ -696,10 +748,11 @@ export function App() {
               asOfDate={loadedAsOf}
               inviteCode={inviteCode}
               externalQuery={injectedCodeQuery}
-              initialCompareMode={initialCompareMode}
+              initialCompareMode={searched.compare}
+              initialMode={searched.mode}
               compareModeTrigger={compareModeTrigger}
               suggestedQueries={suggestedQueries}
-              onQueryChange={setSearchQuery}
+              onSearch={showSearch}
             /></div>
             {cases}
           </div>

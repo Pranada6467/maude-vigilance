@@ -16,7 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from revamp.api.routes import router as api_router
 from revamp.config import Settings, get_settings
 from revamp.db.factory import create_repository
-from revamp.db.protocol import Repository
+from revamp.db.repository import Repository
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 _DEFAULT_WEB_DIST = _REPO_ROOT / "web" / "dist"
@@ -27,12 +27,9 @@ def create_app(
     settings: Settings | None = None,
     *,
     retriever: Any = None,
-    labeler: Any = None,
-    cluster_builder: Any = None,
-    query_parser: Any = None,
     web_dist_dir: Path | None = None,
 ) -> FastAPI:
-    """Construct the Revamp FastAPI application with injected or configured dependencies."""
+    """Construct the FastAPI application with injected or configured dependencies."""
     resolved_settings = settings or get_settings()
     owns_repo = repo is None
     active_repo = repo if repo is not None else create_repository(settings=resolved_settings)
@@ -48,11 +45,11 @@ def create_app(
                 active_repo.close()
 
     app = FastAPI(
-        title="Revamp — FDA MAUDE Hardware Vigilance API",
+        title="MAUDE Vigilance API",
         version="0.1.0",
         description=(
-            "Pre-recall hardware failure intelligence over public FDA MAUDE, 510(k), "
-            "and Recall/Enforcement datasets (FRN · CBK · OWB)."
+            "Search a recall-selected sample of public FDA MAUDE reports as they stood on a chosen "
+            "date, alongside 510(k) and recall records (FRN · CBK · OWB)."
         ),
         lifespan=lifespan,
     )
@@ -73,9 +70,6 @@ def create_app(
     app.state.settings = resolved_settings
     app.state.repo = active_repo
     app.state.retriever = retriever
-    app.state.labeler = labeler
-    app.state.cluster_builder = cluster_builder
-    app.state.query_parser = query_parser
 
     app.include_router(api_router)
 

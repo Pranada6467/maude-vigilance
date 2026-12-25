@@ -1,0 +1,45 @@
+{
+  "database": {
+    "content_sha256": "dae8f60aa29bb64bdbb412157f2e87979a39743301e0c2e8e7d8fe08752b4111",
+    "reports": 5413,
+    "reports_by_code": {
+      "CBK": {
+        "searchable": 1907,
+        "hidden": 40
+      },
+      "FRN": {
+        "searchable": 1676,
+        "hidden": 52
+      },
+      "OWB": {
+        "searchable": 1725,
+        "hidden": 13
+      }
+    },
+    "first_received": "2018-11-08",
+    "last_received": "2026-11-23",
+    "reports_repeating_a_problem_code": 5283,
+    "days_with_reports": 1312,
+    "days_with_a_key_below_an_earlier_day": 1083,
+    "clearances": 177138,
+    "recalls": 450,
+    "recalls_without_a_k_number": 28,
+    "reports_naming_a_recall_in_box_h9": 467,
+    "distinct_narratives": 4607
+  },
+  "openfda": {
+    "asked_on": "2026-12-24",
+    "event_data_updated": "2026-12-09",
+    "period": "2019-2025",
+    "search": "device.device_report_product_code:<code> AND date_received:[2019-01-01 TO 2025-12-31]",
+    "reports_by_code": {
+      "FRN": 1474453,
+      "CBK": 108955,
+      "OWB": 37739
+    },
+    "event_texts_with_a_date": 0,
+    "enforcement_reports": 40821,
+    "enforcement_reports_with_a_device_code": 0,
+    "clearances_listed_on_one_pump_recall": 850
+  }
+}

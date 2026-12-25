@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "revamp"
 version = "0.1.0"
-description = "openFDA Medical Device Hardware Failure & Pre-Recall Intelligence (MAUDE Vigilance)"
+description = "MAUDE Vigilance: search FDA device reports as they stood on a chosen date"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
@@ -50,3 +50,4 @@ select = ["E", "F", "I", "UP", "B", "SIM"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"

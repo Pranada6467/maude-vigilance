@@ -2,7 +2,7 @@
 
 Structural invariants enforced per event:
 - Bitemporal raw snapshot hash (`content_sha256`) over canonical JSON.
-- Deduplicated `product_problems` preserving order (eliminates 94.5% openFDA duplication).
+- Deduplicated `product_problems` preserving order (openFDA repeats them in most reports).
 - Earliest clean `Description of Event or Problem` selected by `min(mdr_text_key)` (never
   `Additional Manufacturer Narrative`).
 - Deterministic leakage detection (`leakage_flagged`) and normalized `text_sha256`.
@@ -16,29 +16,35 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import re
-import time
-import zipfile
 from collections import defaultdict
-from collections.abc import Collection, Iterator, Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
 from pathlib import Path
-from typing import Any, Literal, get_args
+from typing import Any, Literal, TypeVar, get_args
 
 import httpx
-import ijson
 
 from revamp.config import Settings
-from revamp.db.protocol import Repository
+from revamp.db.repository import Repository
+from revamp.ingest.codes import index_codes
 from revamp.ingest.entity_resolution import resolve_oem_for_event
 from revamp.ingest.fda_510k import KNumberSpine, parse_fda_date
-from revamp.ingest.h9_parser import extract_clean_code_tokens, parse_box_h9
+from revamp.ingest.h9_parser import parse_box_h9
 from revamp.ingest.leakage import (
     compute_text_sha256,
     detect_leakage_tokens,
     select_earliest_clean_description,
+)
+from revamp.ingest.linkage import get_linker
+from revamp.ingest.openfda import (
+    download_file,
+    first_str,
+    get_json,
+    list_partitions,
+    open_client,
+    stream_zip_items,
 )
 from revamp.models import (
     Fda510kRecord,
@@ -50,26 +56,17 @@ from revamp.models import (
     RecallEventRecord,
 )
 
-OPENFDA_DOWNLOAD_MANIFEST_URL = "https://api.fda.gov/download.json"
 OPENFDA_EVENT_URL = "https://api.fda.gov/device/event.json"
+MAUDE_YEARS = tuple(range(2019, 2026))
 
 _K_TOKEN_RE = re.compile(r"\bK\d{6}\b", re.IGNORECASE)
 _YEAR_RE = re.compile(r"(20\d{2})")
+_T = TypeVar("_T")
 
 
 def _canonical_json_sha256(raw: Mapping[str, Any]) -> str:
     payload = json.dumps(raw, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
-
-
-def _first_str(val: Any) -> str:
-    if isinstance(val, str):
-        return val.strip()
-    if isinstance(val, list) and val:
-        return str(val[0]).strip()
-    if val is None:
-        return ""
-    return str(val).strip()
 
 
 def _dedupe_str_list(val: Any) -> list[str]:
@@ -106,12 +103,12 @@ def _select_device_dict(
 
 
 def _extract_device_product_code(dev: Mapping[str, Any]) -> str:
-    pc = _first_str(dev.get("device_report_product_code")).upper()
+    pc = first_str(dev.get("device_report_product_code")).upper()
     if pc:
         return pc
     openfda = dev.get("openfda")
     if isinstance(openfda, Mapping):
-        return _first_str(openfda.get("product_code") or openfda.get("device_class")).upper()
+        return first_str(openfda.get("product_code") or openfda.get("device_class")).upper()
     return ""
 
 
@@ -122,8 +119,8 @@ def _extract_primary_pma_pmn(raw: Mapping[str, Any], dev: Mapping[str, Any]) -> 
     clearances across unrelated manufacturers.
     """
     candidates = [
-        _first_str(raw.get("pma_pmn_number")),
-        _first_str(dev.get("pma_pmn_number")),
+        first_str(raw.get("pma_pmn_number")),
+        first_str(dev.get("pma_pmn_number")),
     ]
 
     for cand in candidates:
@@ -140,7 +137,7 @@ def _extract_primary_pma_pmn(raw: Mapping[str, Any], dev: Mapping[str, Any]) -> 
 
 
 def _extract_raw_manufacturer(raw: Mapping[str, Any], dev: Mapping[str, Any]) -> str:
-    return _first_str(dev.get("manufacturer_d_name") or raw.get("manufacturer_name"))
+    return first_str(dev.get("manufacturer_d_name") or raw.get("manufacturer_name"))
 
 
 def extract_filed_oem_fields(raw: Mapping[str, Any]) -> tuple[str, str]:
@@ -169,15 +166,15 @@ def _parse_mdr_texts(mdr_report_key: str, raw: Mapping[str, Any]) -> list[MaudeT
             text_key = int(str(key_raw).strip())
         except ValueError:
             continue
-        text_type = _first_str(entry.get("text_type_code"))
-        content = _first_str(entry.get("text"))
+        text_type = first_str(entry.get("text_type_code"))
+        content = first_str(entry.get("text"))
         by_key[text_key] = MaudeTextRecord(
             mdr_report_key=mdr_report_key,
             mdr_text_key=text_key,
             text_type_code=text_type,
             text_content=content,
             text_sha256=compute_text_sha256(content),
-            date_report=parse_fda_date(_first_str(entry.get("date_report"))),
+            date_report=parse_fda_date(first_str(entry.get("date_report"))),
         )
     return [by_key[k] for k in sorted(by_key.keys())]
 
@@ -190,11 +187,11 @@ def transform_maude_event(
     spine: KNumberSpine | None = None,
 ) -> MaudeIngestBundle | None:
     """Transform a raw openFDA `device/event` dict into an atomic `MaudeIngestBundle`."""
-    mdr_report_key = _first_str(raw.get("mdr_report_key"))
+    mdr_report_key = first_str(raw.get("mdr_report_key"))
     if not mdr_report_key:
         return None
 
-    date_received = parse_fda_date(_first_str(raw.get("date_received")))
+    date_received = parse_fda_date(first_str(raw.get("date_received")))
     if date_received is None:
         return None
 
@@ -213,7 +210,12 @@ def transform_maude_event(
     resolver = spine or KNumberSpine(records=k_lookup, repo=repo)
     f510_rec = resolver.get(pma_pmn) if pma_pmn else None
     local_map = {pma_pmn: f510_rec} if f510_rec is not None else None
-    oem_res = resolve_oem_for_event(pma_pmn, raw_manufacturer, k_lookup=local_map)
+    canonical_oem = resolve_oem_for_event(
+        pma_pmn, raw_manufacturer, k_lookup=local_map
+    ).canonical_oem
+    if f510_rec is None:  # Only the filed name is left, and it can be blank or a city.
+        reporter = get_linker().reporting(raw_manufacturer, first_str(raw.get("report_number")))
+        canonical_oem = reporter.name
 
     texts = _parse_mdr_texts(mdr_report_key, raw)
     earliest = select_earliest_clean_description(texts)
@@ -221,47 +223,43 @@ def transform_maude_event(
     earliest_desc = earliest.text_content if earliest is not None else ""
     earliest_sha = earliest.text_sha256 if earliest is not None else ""
 
-    leakage_tokens = detect_leakage_tokens(earliest_desc)
-    leakage_flagged = bool(leakage_tokens)
+    model_number = first_str(dev.get("model_number"))
+    catalog_number = first_str(dev.get("catalog_number"))
+    lot_number = first_str(dev.get("lot_number"))
+    brand_name = first_str(dev.get("brand_name"))
+    generic_name = first_str(dev.get("generic_name"))
 
-    model_number = _first_str(dev.get("model_number"))
-    catalog_number = _first_str(dev.get("catalog_number"))
-    lot_number = _first_str(dev.get("lot_number"))
-    brand_name = _first_str(dev.get("brand_name"))
-    generic_name = _first_str(dev.get("generic_name"))
+    leakage_flagged = any(
+        detect_leakage_tokens(text)
+        for text in (earliest_desc, brand_name, generic_name, model_number, catalog_number)
+    )
 
     # Extract device/error/SKU codes strictly from CLEAN fields (never Box H9 or narrative updates)
-    extracted_codes = extract_clean_code_tokens(
-        earliest_desc,
-        model_number,
-        catalog_number,
-        pma_pmn,
-        include_z_numbers=False,
-    )
+    extracted_codes = index_codes(earliest_desc, model_number, catalog_number, pma_pmn)
 
     product_problems = _dedupe_str_list(raw.get("product_problems"))
 
     # Quarantine mutable fields strictly inside QuarantinedMaudeMetadata + box_h9_links
-    raw_h9 = _first_str(raw.get("removal_correction_number"))
+    raw_h9 = first_str(raw.get("removal_correction_number"))
     box_h9_links = parse_box_h9(raw_h9, mdr_report_key=mdr_report_key)
     quarantined = QuarantinedMaudeMetadata(
         removal_correction_number=raw_h9 or None,
         remedial_action=_dedupe_str_list(raw.get("remedial_action")),
-        date_changed=parse_fda_date(_first_str(raw.get("date_changed"))),
+        date_changed=parse_fda_date(first_str(raw.get("date_changed"))),
     )
 
     content_sha256 = _canonical_json_sha256(raw)
 
     event = MaudeEventRecord(
         mdr_report_key=mdr_report_key,
-        report_number=_first_str(raw.get("report_number")),
+        report_number=first_str(raw.get("report_number")),
         date_received=date_received,
-        date_of_event=parse_fda_date(_first_str(raw.get("date_of_event"))),
-        event_type=_first_str(raw.get("event_type")),
+        date_of_event=parse_fda_date(first_str(raw.get("date_of_event"))),
+        event_type=first_str(raw.get("event_type")),
         product_code=product_code,
         pma_pmn_number=pma_pmn,
         raw_manufacturer=raw_manufacturer,
-        canonical_oem=oem_res.canonical_oem,
+        canonical_oem=canonical_oem,
         brand_name=brand_name,
         generic_name=generic_name,
         model_number=model_number,
@@ -285,57 +283,6 @@ def transform_maude_event(
     )
 
 
-def _stream_openfda_zip_events(zip_path: Path) -> Iterator[dict[str, Any]]:
-    with zipfile.ZipFile(zip_path, "r") as zf:
-        for member in zf.namelist():
-            if not member.lower().endswith(".json") or member.startswith("__MACOSX"):
-                continue
-            with zf.open(member, "r") as fp:
-                yield from ijson.items(fp, "results.item")
-
-
-def _download_archive(
-    url: str,
-    dest: Path,
-    client: httpx.Client,
-    force: bool = False,
-) -> Path:
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    if dest.exists() and dest.stat().st_size > 0 and not force:
-        return dest
-    tmp = dest.with_suffix(dest.suffix + ".part")
-    with client.stream("GET", url, follow_redirects=True) as resp:
-        resp.raise_for_status()
-        with tmp.open("wb") as out:
-            for chunk in resp.iter_bytes(chunk_size=131_072):
-                out.write(chunk)
-    os.replace(tmp, dest)
-    return dest
-
-
-def _openfda_get_json(
-    client: httpx.Client,
-    url: str,
-    params: dict[str, Any],
-    max_retries: int = 4,
-) -> dict[str, Any] | None:
-    req_params = dict(params)
-    api_key = os.environ.get("OPENFDA_API_KEY", "").strip()
-    if api_key:
-        req_params["api_key"] = api_key
-
-    for attempt in range(max_retries):
-        resp = client.get(url, params=req_params)
-        if resp.status_code == 404:
-            return None
-        if resp.status_code in (429, 500, 502, 503, 504) and attempt + 1 < max_retries:
-            time.sleep(min(2.0 ** (attempt + 1), 15.0))
-            continue
-        resp.raise_for_status()
-        return resp.json()
-    return None
-
-
 def _partition_matches_years(partition: Mapping[str, Any], years: Collection[int]) -> bool:
     if not years:
         return True
@@ -350,7 +297,7 @@ def sync_maude_bulk(
     repo: Repository,
     settings: Settings,
     product_codes: Sequence[str] | None = None,
-    years: Sequence[int] = (2019, 2020, 2021, 2022, 2023, 2024, 2025),
+    years: Sequence[int] = MAUDE_YEARS,
     batch_size: int = 500,
     force_download: bool = False,
     k_lookup: Mapping[str, Fda510kRecord] | None = None,
@@ -361,10 +308,7 @@ def sync_maude_bulk(
     codes = tuple(c.strip().upper() for c in (product_codes or settings.product_codes))
     spine = KNumberSpine(records=k_lookup, repo=repo)
     owns_client = client is None
-    http = client or httpx.Client(
-        timeout=180.0,
-        headers={"User-Agent": "revamp-maude-vigilance/0.1"},
-    )
+    http = client or open_client(180.0)
 
     records_read = 0
     records_written = 0
@@ -376,29 +320,20 @@ def sync_maude_bulk(
         if local_zips is not None:
             zip_paths = list(local_zips)
         else:
-            manifest = _openfda_get_json(http, OPENFDA_DOWNLOAD_MANIFEST_URL, {})
-            partitions = (
-                (manifest or {})
-                .get("results", {})
-                .get("device", {})
-                .get("event", {})
-                .get("partitions", [])
-            )
             cache_dir = settings.data_dir / "raw" / "maude"
-            zip_paths = []
-            for part in partitions:
-                if not _partition_matches_years(part, years):
-                    continue
-                file_url = part.get("file")
-                if not file_url:
-                    continue
-                dest = cache_dir / file_url.rsplit("/", 1)[-1]
-                zip_paths.append(
-                    _download_archive(file_url, dest, client=http, force=force_download)
+            zip_paths = [
+                download_file(
+                    part["file"],
+                    cache_dir / part["file"].rsplit("/", 1)[-1],
+                    http,
+                    force=force_download,
                 )
+                for part in list_partitions(http, settings, "event")
+                if _partition_matches_years(part, years)
+            ]
 
         for zip_path in zip_paths:
-            for raw in _stream_openfda_zip_events(zip_path):
+            for raw in stream_zip_items(zip_path):
                 records_read += 1
                 bundle = transform_maude_event(
                     raw,
@@ -541,14 +476,7 @@ def _group_and_balance_recalls_by_code(
                     g.res_key,
                 )
             )
-        ordered_years = sorted(by_year.keys())
-        out: list[_RecallSliceGroup] = []
-        max_len = max(len(v) for v in by_year.values())
-        for idx in range(max_len):
-            for yr in ordered_years:
-                if idx < len(by_year[yr]):
-                    out.append(by_year[yr][idx])
-        return out
+        return _interleave(*(by_year[year] for year in sorted(by_year)))
 
     balanced_by_code: dict[str, list[_RecallSliceGroup]] = {}
     for pc in codes:
@@ -556,31 +484,32 @@ def _group_and_balance_recalls_by_code(
         test_ordered = _order_year_balanced(by_code_buckets[pc]["test"])
         other_ordered = _order_year_balanced(by_code_buckets[pc]["other"])
 
-        interleaved: list[_RecallSliceGroup] = []
-        max_pair = max(len(train_ordered), len(test_ordered))
-        for idx in range(max_pair):
-            if idx < len(train_ordered):
-                interleaved.append(train_ordered[idx])
-            if idx < len(test_ordered):
-                interleaved.append(test_ordered[idx])
-        interleaved.extend(other_ordered)
-        balanced_by_code[pc] = interleaved
+        balanced_by_code[pc] = [*_interleave(train_ordered, test_ordered), *other_ordered]
 
     return balanced_by_code
 
 
-def _round_robin_specs(
-    per_code_specs: Mapping[str, Sequence[tuple[str, str, int, str | None]]],
-    codes: Sequence[str],
-) -> list[tuple[str, str, int, str | None]]:
-    out: list[tuple[str, str, int, str | None]] = []
-    max_len = max((len(per_code_specs.get(pc, ())) for pc in codes), default=0)
-    for idx in range(max_len):
-        for pc in codes:
-            specs = per_code_specs.get(pc, ())
-            if idx < len(specs):
-                out.append(specs[idx])
-    return out
+def _interleave(*queues: Sequence[_T]) -> list[_T]:
+    """Take the first item of every queue, then the second of every queue, and so on."""
+    longest = max((len(queue) for queue in queues), default=0)
+    return [queue[i] for i in range(longest) for queue in queues if i < len(queue)]
+
+
+def _year_before(initiation_date: date) -> str:
+    """Return the openFDA date clause for the 365 days before a recall began."""
+    start = (initiation_date - timedelta(days=365)).strftime("%Y%m%d")
+    end = (initiation_date - timedelta(days=1)).strftime("%Y%m%d")
+    return f"date_received:[{start} TO {end}]"
+
+
+@dataclass(frozen=True, slots=True)
+class _Slice:
+    """One openFDA query: the clauses to AND together, how many rows, and which recall it serves."""
+
+    product_code: str
+    expression: str
+    max_rows: int
+    res_key: str | None = None
 
 
 def sync_maude_api_slice(
@@ -643,10 +572,7 @@ def sync_maude_api_slice(
     max_h9_groups_per_code = 30
 
     owns_client = client is None
-    http = client or httpx.Client(
-        timeout=60.0,
-        headers={"User-Agent": "revamp-maude-vigilance/0.1"},
-    )
+    http = client or open_client(60.0)
 
     records_read = 0
     records_written = 0
@@ -689,12 +615,13 @@ def sync_maude_api_slice(
 
     def _run_phase(
         phase_name: str,
-        specs: Sequence[tuple[str, str, int, str | None]],
+        slices: Mapping[str, Sequence[_Slice]],
         phase_code_ceiling: int,
         group_cap: int | None = None,
     ) -> None:
         nonlocal records_read, records_written, leakage_flagged, slices_executed
-        for pc, search_expr, slice_cap, res_key in specs:
+        for spec in _interleave(*(slices[code] for code in codes)):
+            pc, slice_cap, res_key = spec.product_code, spec.max_rows, spec.res_key
             if len(seen_mdr_keys) >= max_total:
                 break
             if per_code_counts.get(pc, 0) >= min(per_code_budget, phase_code_ceiling):
@@ -725,10 +652,11 @@ def sync_maude_api_slice(
                 page_limit = min(100, remaining)
                 if page_limit <= 0:
                     break
-                data = _openfda_get_json(
+                data = get_json(
                     http,
+                    settings,
                     OPENFDA_EVENT_URL,
-                    {"search": search_expr, "limit": page_limit, "skip": skip},
+                    {"search": spec.expression, "limit": page_limit, "skip": skip},
                 )
                 if not data:
                     break
@@ -772,158 +700,83 @@ def sync_maude_api_slice(
                     break
                 skip += len(rows)
 
+    def _new_phase() -> dict[str, list[_Slice]]:
+        return {pc: [] for pc in codes}
+
+    def _add(
+        slices: dict[str, list[_Slice]],
+        pc: str,
+        clauses: Sequence[str],
+        max_rows: int,
+        res_key: str | None = None,
+    ) -> None:
+        """Queue a query, unless an earlier phase has already asked it."""
+        expr = " AND ".join([f"device.device_report_product_code:{pc}", *clauses])
+        if expr not in seen_exprs:
+            seen_exprs.add(expr)
+            slices[pc].append(_Slice(pc, expr, max_rows, res_key))
+
+    def _h9_clauses(grp: _RecallSliceGroup) -> list[str]:
+        ids = list(grp.recall_numbers[:2])
+        if grp.res_event_number and grp.res_event_number not in grp.recall_numbers:
+            ids.append(grp.res_event_number)
+        return [f'removal_correction_number:"{recall_id}"' for recall_id in ids]
+
+    def _matched_first(groups: Sequence[_RecallSliceGroup]) -> list[_RecallSliceGroup]:
+        """Put recalls that already have a Box H9 report first, alternating train and test."""
+        matched = [g for g in groups if matched_groups_any.get(g.res_key, 0) > 0]
+        return [
+            *_interleave(
+                [g for g in matched if g.split == "train"],
+                [g for g in matched if g.split == "test"],
+            ),
+            *(g for g in matched if g.split == "other"),
+            *(g for g in groups if matched_groups_any.get(g.res_key, 0) == 0),
+        ]
+
     try:
-        # Phase 1: Pre-recall Box-H9 harvest (Z-number OR RES ID in [init-365d, init-1d])
-        p1_by_code: dict[str, list[tuple[str, str, int, str | None]]] = {pc: [] for pc in codes}
+        # Phase 1: reports naming the recall in Box H9, received in the year before it
+        slices = _new_phase()
         for pc in codes:
             for grp in balanced_by_code[pc][:max_h9_groups_per_code]:
-                if grp.initiation_date is None:
+                clauses = _h9_clauses(grp)
+                if grp.initiation_date is None or not clauses:
                     continue
-                h9_clauses: list[str] = []
-                for z_num in grp.recall_numbers[:2]:
-                    h9_clauses.append(f'removal_correction_number:"{z_num}"')
-                if grp.res_event_number and grp.res_event_number not in grp.recall_numbers:
-                    h9_clauses.append(f'removal_correction_number:"{grp.res_event_number}"')
-                if not h9_clauses:
-                    continue
-                h9_expr_part = (
-                    h9_clauses[0] if len(h9_clauses) == 1 else f"({' OR '.join(h9_clauses)})"
-                )
-                win_start = (grp.initiation_date - timedelta(days=365)).strftime("%Y%m%d")
-                win_end = (grp.initiation_date - timedelta(days=1)).strftime("%Y%m%d")
-                expr = (
-                    f"device.device_report_product_code:{pc} AND "
-                    f"{h9_expr_part} AND "
-                    f"date_received:[{win_start} TO {win_end}]"
-                )
-                if expr not in seen_exprs:
-                    seen_exprs.add(expr)
-                    p1_by_code[pc].append((pc, expr, h9_pre_cap, grp.res_key))
+                any_id = clauses[0] if len(clauses) == 1 else f"({' OR '.join(clauses)})"
+                window = _year_before(grp.initiation_date)
+                _add(slices, pc, [any_id, window], h9_pre_cap, grp.res_key)
+        _run_phase("h9_pre_recall", slices, p1_ceiling, group_cap=h9_pre_cap)
 
-        _run_phase(
-            "h9_pre_recall",
-            _round_robin_specs(p1_by_code, codes),
-            phase_code_ceiling=p1_ceiling,
-            group_cap=h9_pre_cap,
-        )
-
-        # Phase 2: All-time Box-H9 harvest via BOTH Z-number AND RES event ID
-        p2_by_code: dict[str, list[tuple[str, str, int, str | None]]] = {pc: [] for pc in codes}
+        # Phase 2: reports naming the recall in Box H9 at any time, by Z-number and by RES ID
+        slices = _new_phase()
         for pc in codes:
             for grp in balanced_by_code[pc][:max_h9_groups_per_code]:
-                for z_num in grp.recall_numbers[:2]:
-                    z_expr = (
-                        f"device.device_report_product_code:{pc} AND "
-                        f'removal_correction_number:"{z_num}"'
-                    )
-                    if z_expr not in seen_exprs:
-                        seen_exprs.add(z_expr)
-                        p2_by_code[pc].append((pc, z_expr, h9_group_cap, grp.res_key))
-                if grp.res_event_number and grp.res_event_number not in grp.recall_numbers:
-                    res_expr = (
-                        f"device.device_report_product_code:{pc} AND "
-                        f'removal_correction_number:"{grp.res_event_number}"'
-                    )
-                    if res_expr not in seen_exprs:
-                        seen_exprs.add(res_expr)
-                        p2_by_code[pc].append((pc, res_expr, h9_group_cap, grp.res_key))
+                for clause in _h9_clauses(grp):
+                    _add(slices, pc, [clause], h9_group_cap, grp.res_key)
+        _run_phase("h9_all", slices, p2_ceiling, group_cap=h9_group_cap)
 
-        _run_phase(
-            "h9_all",
-            _round_robin_specs(p2_by_code, codes),
-            phase_code_ceiling=p2_ceiling,
-            group_cap=h9_group_cap,
-        )
-
-        def _prioritize_matched_train_test(
-            groups: Sequence[_RecallSliceGroup],
-        ) -> list[_RecallSliceGroup]:
-            matched_train = [
-                g for g in groups if matched_groups_any.get(g.res_key, 0) > 0 and g.split == "train"
-            ]
-            matched_test = [
-                g for g in groups if matched_groups_any.get(g.res_key, 0) > 0 and g.split == "test"
-            ]
-            matched_other = [
-                g for g in groups if matched_groups_any.get(g.res_key, 0) > 0 and g.split == "other"
-            ]
-            unmatched = [g for g in groups if matched_groups_any.get(g.res_key, 0) == 0]
-            ordered: list[_RecallSliceGroup] = []
-            max_m = max(len(matched_train), len(matched_test))
-            for idx in range(max_m):
-                if idx < len(matched_train):
-                    ordered.append(matched_train[idx])
-                if idx < len(matched_test):
-                    ordered.append(matched_test[idx])
-            ordered.extend(matched_other)
-            ordered.extend(unmatched)
-            return ordered
-
-        # Phase 3: Pre-recall window MDRs (`date_received:[init-365d TO init-1d]`)
-        p3_by_code: dict[str, list[tuple[str, str, int, str | None]]] = {pc: [] for pc in codes}
+        # Phase 3: all reports on the recalled devices in the year before the recall
+        slices = _new_phase()
         for pc in codes:
-            prioritized = _prioritize_matched_train_test(balanced_by_code[pc])
-            for grp in prioritized:
+            for grp in _matched_first(balanced_by_code[pc]):
                 if grp.initiation_date is None:
                     continue
-                win_start = (grp.initiation_date - timedelta(days=365)).strftime("%Y%m%d")
-                win_end = (grp.initiation_date - timedelta(days=1)).strftime("%Y%m%d")
-                if grp.k_numbers:
-                    for k_clean in grp.k_numbers[:2]:
-                        expr = (
-                            f"device.device_report_product_code:{pc} AND "
-                            f"pma_pmn_number:{k_clean} AND "
-                            f"date_received:[{win_start} TO {win_end}]"
-                        )
-                        if expr not in seen_exprs:
-                            seen_exprs.add(expr)
-                            p3_by_code[pc].append((pc, expr, pre_win_cap, None))
-                else:
-                    expr = (
-                        f"device.device_report_product_code:{pc} AND "
-                        f"date_received:[{win_start} TO {win_end}]"
-                    )
-                    if expr not in seen_exprs:
-                        seen_exprs.add(expr)
-                        p3_by_code[pc].append((pc, expr, min(30, pre_win_cap), None))
+                window = _year_before(grp.initiation_date)
+                for k_number in grp.k_numbers[:2]:
+                    _add(slices, pc, [f"pma_pmn_number:{k_number}", window], pre_win_cap)
+                if not grp.k_numbers:
+                    _add(slices, pc, [window], min(30, pre_win_cap))
+        _run_phase("pre_recall_window", slices, p3_ceiling)
 
-        _run_phase(
-            "pre_recall_window",
-            _round_robin_specs(p3_by_code, codes),
-            phase_code_ceiling=p3_ceiling,
-        )
-
-        # Phase 4: Same-device (`pma_pmn_number`) distractors + product-code fallback
-        p4_by_code: dict[str, list[tuple[str, str, int, str | None]]] = {pc: [] for pc in codes}
+        # Phase 4: other reports on the same devices, then on the whole product code
+        slices = _new_phase()
+        since = f"date_received:[{min_year}0101 TO 20991231]"
         for pc in codes:
-            seen_ks_for_pc: set[str] = set()
-            prioritized = _prioritize_matched_train_test(balanced_by_code[pc])
-            for grp in prioritized:
-                for k_clean in grp.k_numbers[:2]:
-                    if not k_clean or k_clean in seen_ks_for_pc:
-                        continue
-                    seen_ks_for_pc.add(k_clean)
-                    k_expr = (
-                        f"device.device_report_product_code:{pc} AND "
-                        f"date_received:[{min_year}0101 TO 20991231] AND "
-                        f"pma_pmn_number:{k_clean}"
-                    )
-                    if k_expr not in seen_exprs:
-                        seen_exprs.add(k_expr)
-                        p4_by_code[pc].append((pc, k_expr, max_per_slice, None))
-            fallback_expr = (
-                f"device.device_report_product_code:{pc} AND "
-                f"date_received:[{min_year}0101 TO 20991231]"
-            )
-            if fallback_expr not in seen_exprs:
-                seen_exprs.add(fallback_expr)
-                p4_by_code[pc].append((pc, fallback_expr, max_per_slice, None))
-
-        _run_phase(
-            "device_distractor",
-            _round_robin_specs(p4_by_code, codes),
-            phase_code_ceiling=p4_ceiling,
-        )
+            for grp in _matched_first(balanced_by_code[pc]):
+                for k_number in grp.k_numbers[:2]:
+                    _add(slices, pc, [since, f"pma_pmn_number:{k_number}"], max_per_slice)
+            _add(slices, pc, [since], max_per_slice)
+        _run_phase("device_distractor", slices, p4_ceiling)
 
         if batch:
             records_written += repo.upsert_maude_batch(batch)
@@ -944,43 +797,3 @@ def sync_maude_api_slice(
         "phase_counts": phase_counts,
     }
     return stats, date_key_pairs
-
-
-def sync_maude(
-    repo: Repository,
-    settings: Settings,
-    mode: Literal["api-slice", "bulk"] = "api-slice",
-    product_codes: Sequence[str] | None = None,
-    years: Sequence[int] = (2019, 2020, 2021, 2022, 2023, 2024, 2025),
-    recalls: Sequence[RecallEventRecord] | None = None,
-    max_per_slice: int = 200,
-    max_total: int = 4000,
-    batch_size: int = 500,
-    force_download: bool = False,
-    k_lookup: Mapping[str, Fda510kRecord] | None = None,
-    client: httpx.Client | None = None,
-) -> tuple[dict[str, Any], list[tuple[date, int]]]:
-    """Dispatch MAUDE ingestion in either `api-slice` or `bulk` streaming mode."""
-    if mode == "bulk":
-        return sync_maude_bulk(
-            repo=repo,
-            settings=settings,
-            product_codes=product_codes,
-            years=years,
-            batch_size=batch_size,
-            force_download=force_download,
-            k_lookup=k_lookup,
-            client=client,
-        )
-    return sync_maude_api_slice(
-        repo=repo,
-        settings=settings,
-        product_codes=product_codes,
-        recalls=recalls,
-        min_year=min(years) if years else 2019,
-        max_per_slice=max_per_slice,
-        max_total=max_total,
-        batch_size=min(batch_size, 250),
-        k_lookup=k_lookup,
-        client=client,
-    )
