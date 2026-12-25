@@ -50,6 +50,7 @@ export interface ResolvedEntityProfile {
   total_mdrs_as_of: number;
   /** Set when the name matched inside stored names and is not a whole manufacturer. */
   partial_name?: string;
+  number_spellings?: string[];
   whole_manufacturer?: string;
 }
 

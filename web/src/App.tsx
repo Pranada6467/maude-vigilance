@@ -1,11 +1,12 @@
 import "./styles.css";
 import { DevicePlate } from "./components/DevicePlate";
 import demos from "./demos.json";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   buildDossierUrl,
   fetchHealth,
   fetchTopEntities,
+  NotFoundError,
   parseDeviceInput,
   resolveDeviceEntity,
   type ParsedDeviceScope,
@@ -53,7 +54,7 @@ interface EntityRequest {
   asOfDate: string;
   jumpContext: (TemporalJumpContext & { previousDate?: string }) | null;
   /** Search to run once this entity is on screen. */
-  followUp?: { query?: string; openCompare?: boolean };
+  followUp?: { query?: string; openCompare?: boolean; mode?: RetrievalMode };
 }
 
 /** Evidence on screen together with the exact scope and cutoff it was fetched for. */
@@ -64,8 +65,17 @@ interface LoadedEntity {
   data: EntityResolveResponse;
 }
 
+/** A date before the first report of the device that was on screen, and the way back. */
+interface MissedDate extends Pick<EntityRequest, "scope" | "asOfDate" | "followUp"> {
+  previousDate: string;
+}
+
 function describeScope(scope: ParsedDeviceScope): string {
   return scope.k_number ?? scope.brand_or_oem ?? scope.product_code ?? "";
+}
+
+function isSameScope(a: ParsedDeviceScope, b: ParsedDeviceScope): boolean {
+  return describeScope(a) === describeScope(b) && a.product_code === b.product_code;
 }
 
 function todayIso(): string {
@@ -85,6 +95,7 @@ export function App() {
   const entityRequests = useLatestRequest();
   const [loaded, setLoaded] = useState<LoadedEntity | null>(null);
   const [pending, setPending] = useState<EntityRequest | null>(null);
+  const [missed, setMissed] = useState<MissedDate | null>(null);
   const [resolveError, setResolveError] = useState<string | null>(null);
   const [activeScenarioId, setActiveScenarioId] = useState<string | null>(null);
   // The search that ran, which exports repeat. Comparing shows every method, so it exports hybrid.
@@ -96,6 +107,9 @@ export function App() {
       compare: ["1", "true"].includes(params.get("compare") ?? ""),
     };
   });
+  // A request that ends later reads the search that ran meanwhile here.
+  const latestSearch = useRef(searched);
+  latestSearch.current = searched;
   const [injectedCodeQuery, setInjectedCodeQuery] = useState<{ query: string; seq: number }>();
   const injectQuery = (query: string) =>
     setInjectedCodeQuery((prev) => ({ query, seq: (prev?.seq ?? 0) + 1 }));
@@ -181,14 +195,39 @@ export function App() {
     }
   }, [inviteCode]);
 
+  /** Make the address name the device and date on screen, and only a search that is still there. */
+  const showDevice = (
+    scope: ParsedDeviceScope,
+    cutoff: string,
+    keepSearch: boolean,
+    followUp?: EntityRequest["followUp"]
+  ) => {
+    const url = new URL(window.location.href);
+    const params = url.searchParams;
+    params.delete("k");
+    params.delete("product");
+    params.set("device", describeScope(scope));
+    if (scope.brand_or_oem && scope.product_code) params.set("product", scope.product_code);
+    params.set("as_of", cutoff);
+    if (!keepSearch) {
+      params.delete("q");
+      params.delete("compare");
+      params.delete("mode");
+    }
+    if (followUp?.query) params.set("q", followUp.query);
+    if (followUp?.openCompare) params.set("compare", "1");
+    if (loaded) url.hash = "";
+    window.history.replaceState(window.history.state, "", url);
+  };
+
   const loadEntity = async (
     request: EntityRequest,
-    displayLabel: string,
+    displayLabel: string | null,  // Null keeps what is in the device box.
     options?: { preserveSearch?: boolean }
   ) => {
     const { scope, asOfDate: cutoff, jumpContext, followUp } = request;
     const ticket = entityRequests.begin();
-    setDeviceInput(displayLabel);
+    if (displayLabel !== null) setDeviceInput(displayLabel);
     setPending(request);
     setResolveError(null);
     if (!options?.preserveSearch) setInjectedCodeQuery(undefined);
@@ -196,26 +235,14 @@ export function App() {
     try {
       const data = await resolveDeviceEntity(scope, cutoff || undefined, ticket.signal);
       if (!ticket.isLatest()) return;
-      const url = new URL(window.location.href);
-      const params = url.searchParams;
-      params.delete("k");
-      params.delete("product");
-      params.set("device", describeScope(scope));
-      if (scope.brand_or_oem && scope.product_code) params.set("product", scope.product_code);
-      params.set("as_of", cutoff);
-      if (!options?.preserveSearch || followUp?.query) {
-        params.delete("q");
-        params.delete("compare");
-        params.delete("mode");
-      }
-      if (followUp?.query) params.set("q", followUp.query);
-      if (followUp?.openCompare) params.set("compare", "1");
-      if (loaded) url.hash = "";
-      window.history.replaceState(window.history.state, "", url);
+      showDevice(scope, cutoff, Boolean(options?.preserveSearch && !followUp?.query), followUp);
       setLoaded({ scope, asOfDate: cutoff, jumpContext, data });
+      setMissed(null);
       setPending(null);
       // Only now, because the old device keeps its search and exports until this one replaces it.
       if (!options?.preserveSearch) setSearched((prev) => ({ ...prev, query: "" }));
+      const mode = followUp?.mode;
+      if (mode) setSearched((prev) => ({ ...prev, mode }));
       if (followUp?.query) injectQuery(followUp.query);
       if (followUp?.openCompare) {
         setCompareModeTrigger((n) => n + 1);
@@ -223,11 +250,24 @@ export function App() {
     } catch (err) {
       // Also covers AbortError: a request is only ever aborted after it stops being the latest.
       if (!ticket.isLatest()) return;
+      const shown = loaded ?? missed;
+      if (err instanceof NotFoundError && cutoff && shown && isSameScope(shown.scope, scope)) {
+        // Going back also brings back the search that was on screen.
+        const { query, mode, compare } = latestSearch.current;
+        const back = loaded
+          ? { previousDate: loaded.asOfDate, followUp: { query, mode, openCompare: compare && Boolean(query) } }
+          : missed!;
+        setMissed({ ...back, scope, asOfDate: cutoff });
+        showDevice(scope, cutoff, false);
+      } else {
+        setMissed(null);
+        setResolveError(err instanceof Error ? err.message : "Unable to resolve device entity.");
+      }
       setLoaded(null);
       setPending(null);
       setSearched({ query: "", mode: "hybrid", compare: false });
+      setInjectedCodeQuery(undefined);  // Or a search cleared since would run again on the way back.
       setCompareModeTrigger(0);  // The search panel closes, so its last comparison is over.
-      setResolveError(err instanceof Error ? err.message : "Unable to resolve device entity.");
     }
   };
 
@@ -246,24 +286,23 @@ export function App() {
 
   /** Re-request the current device, including one whose first load has not finished yet. */
   const reloadAt = (cutoff: string) => {
-    const current = pending ?? loaded;
+    const current = pending ?? loaded ?? missed;
     if (!current) return;
     void loadEntity(
       {
         scope: current.scope,
         asOfDate: cutoff,
         jumpContext: null,
-        followUp: pending?.followUp,
+        followUp: (pending ?? missed)?.followUp,
       },
-      describeScope(current.scope),
+      null,  // The box may hold another device that is not inspected yet.
       { preserveSearch: true }
     );
   };
 
   // Choosing the device already on screen keeps its search, its address and its exports.
   const isLoadedScope = (scope: ParsedDeviceScope): boolean =>
-    activeScope !== null && describeScope(activeScope) === describeScope(scope)
-    && activeScope.product_code === scope.product_code;
+    activeScope !== null && isSameScope(activeScope, scope);
 
   const handleResolveSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -468,6 +507,23 @@ export function App() {
         </div>
         {resolveError && <div className="error-banner">{resolveError}</div>}
 
+        {missed && !pending && (
+          <div className="watermark-banner watermark-banner-historical" role="status">
+            <div>
+              <strong>
+                No reports for {describeScope(missed.scope)} before {missed.asOfDate}
+              </strong>
+              <div className="watermark-banner-text">
+                This sample has none on file by that date. Choose a later date or go back.
+              </div>
+            </div>
+            <button type="button" className="btn btn-secondary btn-sm"
+              onClick={() => handleCutoffChange(missed.previousDate)}>
+              Back to {missed.previousDate || "all dates"}
+            </button>
+          </div>
+        )}
+
         {pending && loaded && (
           <div className="refresh-notice" role="status" aria-live="polite">
             <strong>
@@ -557,7 +613,10 @@ export function App() {
                     </div>
                     {resolved.entity.partial_name && (
                       <p className="muted-note">
-                        Only reports with “{resolved.entity.partial_name}” in a brand, model, catalog number or company name.{" "}
+                        {resolved.entity.number_spellings?.length
+                          ? `Only reports with the model or catalog number ${resolved.entity.number_spellings
+                              .map((number) => `“${number}”`).join(" or ")}, for “${resolved.entity.partial_name}”.`
+                          : `Only reports with “${resolved.entity.partial_name}” in a brand, model, catalog number or company name.`}{" "}
                         {resolved.entity.whole_manufacturer && (
                           <button type="button" className="report-link" disabled={resolving}
                             onClick={() => handleWholeManufacturer(resolved.entity.whole_manufacturer!)}>

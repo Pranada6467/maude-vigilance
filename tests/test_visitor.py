@@ -762,6 +762,60 @@ def test_a_name_a_visitor_types_is_not_kept(store) -> None:
     assert _stored_plain.cache_info().currsize == kept
 
 
+def test_a_part_number_is_found_in_another_spelling(client, store) -> None:
+    models = {"3": "BI70002000", "4": "BI70002000X", "5": "Z800F", "6": "Z-800F", "7": "SOLO-X",
+              "8": "MSIII 3.5", "9": "8 100"}
+    devices = [
+        _device(key, "K100009" if key == "3" else "", "CBK", f"UNIT {'I' * int(key)}")
+        for key in models
+    ]
+    for device in devices:
+        device.event.model_number = models[device.event.mdr_report_key]
+    devices[0].event.model_number, devices[0].event.catalog_number = "", "BI70002000"
+    store.upsert_maude_batch(devices)
+    store.upsert_recall_events([_recall("Z-1", "RIVAL", "K999999", about="REF BI-700-02000")])
+
+    def found(name: str) -> set[str]:
+        scope = store.name_scope(name)
+        filters = SearchFilters(brand_or_oem=scope.text, filed_as=scope.filed_as)
+        return {event.mdr_report_key for event in store.get_asof_events(filters, limit=99)}
+
+    assert found("BI70002000") == {"3", "4"}  # As stored, it is also part of a longer number.
+    # Written another way it is only the whole number, so it cannot open some other device.
+    for name in ("BI-700-02000", "bi 700_02000", "BI\u2013700\u201302000"):
+        assert found(name) == {"3"}
+        assert _linked(store, brand_or_oem=name) == {"Z-1": "Lists the number BI-700-02000"}
+        sent = client.post("/api/search", json={"raw_query": f"brand: {name}"}).json()
+        assert sent["filters"]["filed_as"] == ["BI70002000"]
+        reply = client.get("/api/entities/resolve", params={"brand_or_oem": name}).json()
+        assert reply["entity"]["number_spellings"] == ["BI70002000"]
+        assert reply["entity"]["total_mdrs_as_of"] == 1
+        assert "“BI70002000”, for" in reply["entity"]["provenance"][0]["detail"]
+    both = store.resolve_entity(brand_or_oem="Z-800-F")
+    assert both and both.number_spellings == ["Z-800F", "Z800F"]
+    assert store.resolve_entity(brand_or_oem="Z-800F").number_spellings == []
+    # A spelling first filed later is not known at an earlier cutoff, on the page or in a search.
+    devices[2].event.date_received = date(2023, 6, 1)
+    store.upsert_maude_batch([devices[2]])
+    for cutoff, stored in (("2023-03-01", ["Z-800F"]), ("2024-01-01", ["Z-800F", "Z800F"])):
+        params = {"brand_or_oem": "Z-800-F", "as_of_date": cutoff}
+        reply = client.get("/api/entities/resolve", params=params).json()
+        assert reply["entity"]["number_spellings"] == stored
+        sent = client.post("/api/search", json={**params, "query_text": "alarm"}).json()
+        assert sent["filters"]["filed_as"] == stored
+    # Beside a clearance the page still names the stored spelling.
+    params = {"brand_or_oem": "BI-700-02000", "k_number": devices[0].event.pma_pmn_number}
+    assert store.resolve_entity(**params).number_spellings == ["BI70002000"]
+    assert found("Z-800-F") == {"5", "6"}
+    assert found("Z-800F") == {"6"}  # As typed it finds a report, so nothing else is tried.
+    assert found("81-00") == {"9"}
+    for name in ("BI-700-02", "I-700-02000", "BI-700-02000 pump", "So-lo X", "MSIII 35"):
+        assert found(name) == set()
+    kept = _stored_plain.cache_info().currsize
+    store.name_scope("Someone's private note 7")
+    assert _stored_plain.cache_info().currsize == kept
+
+
 @pytest.fixture
 def released():
     database = Path(__file__).parents[1] / "data" / "revamp.db"
@@ -795,6 +849,36 @@ def test_every_released_name_finds_every_report_that_carries_it(released) -> Non
                 )
                 found = released.get_asof_events(filters, limit=100_000)
                 assert keys <= {report.mdr_report_key for report in found}, name
+
+
+def test_a_released_part_number_reads_the_same_in_another_spelling(released) -> None:
+    day = date(2025, 12, 31)
+    for stored, typed, count in (
+        ("BI70002000", "BI-700-02000", 50), ("AZURION 5M20", "AZURION 5 M20", 5)
+    ):
+        evidence = _load(released, brand_or_oem=typed, as_of_date=day)
+        as_stored = _load(released, brand_or_oem=stored, as_of_date=day)
+        for part in ("recent_events", "timeline", "linked_recalls", "clusters"):
+            assert getattr(evidence, part) == getattr(as_stored, part)
+        assert evidence.entity.total_mdrs_as_of == count
+        assert evidence.entity.number_spellings == [stored]
+    # Smiths Medical's 2110 is also inside Philips' DS2110X11B, and was first reported later.
+    pump = _load(released, brand_or_oem="21-10", as_of_date=day)
+    assert {event.model_number for event in pump.recent_events} == {"2110"}
+    with pytest.raises(LookupError):
+        _load(released, brand_or_oem="21-10", as_of_date=date(2024, 1, 1))
+    # Z800WF was first filed in December 2023, so an earlier page cannot know it.
+    for cutoff, stored in (("2023-11-30", ["Z-800WF"]), ("2025-12-31", ["Z-800WF", "Z800WF"])):
+        for clearance in (None, "K130690"):
+            scoped = {"k_number": clearance, "brand_or_oem": "Z_800_WF"}
+            loaded = _load(released, **scoped, as_of_date=date.fromisoformat(cutoff))
+            assert loaded.entity.number_spellings == stored
+            assert loaded.scope.filed_as == stored
+            text = " or ".join(f"“{number}”" for number in stored)
+            assert any(f"number {text}, for" in item["detail"] for item in loaded.entity.provenance)
+    for name in ("Évo", "Plum Solo", "Dräger Evita V300", "Philips Trilogy 100"):
+        with pytest.raises(LookupError):
+            _load(released, brand_or_oem=name, as_of_date=day)
 
 
 def test_the_stories_show_what_the_workbench_shows(released) -> None:

@@ -58,7 +58,7 @@ def load_device_evidence(
         raise LookupError(f"No matching device entity found{when}.")
 
     # One scope for the count, chart, groups, search and exports, so they describe the same reports.
-    named = repo.name_scope(brand_or_oem or "")
+    named = repo.name_scope(brand_or_oem or "", as_of_date)
     scope = SearchFilters(
         k_number=k_number,
         product_code=product_code,

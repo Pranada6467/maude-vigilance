@@ -452,6 +452,138 @@ it("replays cluster clicks, attributes votes to results, and resets drafts on de
   expect(input.value).toBe("");
 });
 
+describe("a date before the device's first report", () => {
+  const NOTHING = { detail: "No matching device entity found on record before 2021-01-01." };
+  const dateField = () => (screen.getByLabelText("As-Of Date") as HTMLInputElement).value;
+  const address = () => Object.fromEntries(new URLSearchParams(window.location.search));
+
+  it("says so and leads back to the date and search that were on screen", async () => {
+    await openAt("2023-06-01", "&q=alarm&mode=bm25");
+    await lastCall(SEARCH).respond(searchBody("2023-06-01", "bm25"));
+    pickDate("2021-01-01");
+    await lastCall(RESOLVE).respond(NOTHING, 404);
+
+    expect(banner()).toContain("No reports for K111275 before 2021-01-01");
+    expect(errorBanner()).toBeNull();
+    expect(dateField()).toBe("2021-01-01");
+    expect(address()).toEqual({ device: "K111275", as_of: "2021-01-01" });
+    expect(document.querySelector(".workspace-evidence")).toBeNull();
+    expect(screen.queryByText("REPORT-2023-06-01")).toBeNull();
+    expect(screen.queryByRole("link", { name: "Export PDF" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Back to 2023-06-01" }));
+    expect(banner()).toBe("");
+    await lastCall(RESOLVE, "2023-06-01").respond(entityBody("2023-06-01"));
+    expect(kpi()).toBe("2,306");
+    expect(dateField()).toBe("2023-06-01");
+    expect(address()).toEqual(
+      { device: "K111275", as_of: "2023-06-01", q: "alarm", mode: "bm25" }
+    );
+    expect(callsTo(SEARCH).map((c) => [c.query, c.mode, c.asOf])).toEqual(
+      [["alarm", "bm25", "2023-06-01"], ["alarm", "bm25", "2023-06-01"]]
+    );
+  });
+
+  it("leads back from a jump to before a recall", async () => {
+    window.history.replaceState(null, "", "/?device=722063&as_of=2024-01-01");
+    render(<App />);
+    await lastCall(RESOLVE).respond({
+      ...entityBody("2024-01-01"),
+      linked_recalls: [{ res_event_number: "1", recall_number: "Z-0835-2024", k_numbers: [],
+        classification: "Class II", initiation_date: "2023-12-12", reason_for_recall: "",
+        root_cause_description: "", link_reason: "" }],
+    });
+    fireEvent.click(screen.getByRole("button", { name: /180 days earlier/ }));
+    await lastCall(RESOLVE, "2023-06-15").respond(NOTHING, 404);
+    expect(banner()).toContain("No reports for 722063 before 2023-06-15");
+    expect(address()).toEqual({ device: "722063", as_of: "2023-06-15" });
+    fireEvent.click(screen.getByRole("button", { name: "Back to 2024-01-01" }));
+    await lastCall(RESOLVE, "2024-01-01").respond(entityBody("2024-01-01"));
+    expect(kpi()).toBe("2,401");
+  });
+
+  it("keeps the way back over a second empty date and still takes another date", async () => {
+    await openAt("2023-06-01");
+    for (const date of ["2021-01-01", "2020-01-01"]) {
+      pickDate(date);
+      await lastCall(RESOLVE, date).respond(NOTHING, 404);
+    }
+    expect(banner()).toContain("before 2020-01-01");
+    expect(screen.getByRole("button", { name: "Back to 2023-06-01" })).toBeTruthy();
+    pickDate("2024-01-01");
+    await lastCall(RESOLVE, "2024-01-01").respond(entityBody("2024-01-01"));
+    expect(kpi()).toBe("2,401");
+    expect(banner()).not.toContain("No reports");
+  });
+
+  const reportsBack = async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Back to 2023-06-01" }));
+    await lastCall(RESOLVE, "2023-06-01").respond(entityBody("2023-06-01"));
+  };
+  const queryBox = () => document.querySelector<HTMLInputElement>("#reports input")!;
+
+  it("brings back a search that ran while the empty date was loading", async () => {
+    await openAt("2023-06-01", "&q=alarm&mode=bm25");
+    pickDate("2021-01-01");
+    fireEvent.change(queryBox(), { target: { value: "battery" } });
+    fireEvent.submit(queryBox().closest("form")!);
+    await lastCall(RESOLVE, "2021-01-01").respond(NOTHING, 404);
+    await reportsBack();
+    expect(address().q).toBe("battery");
+    expect(lastCall(SEARCH).query).toBe("battery");
+  });
+
+  it("keeps another device typed while the message shows", async () => {
+    await openAt("2023-06-01");
+    pickDate("2021-01-01");
+    await lastCall(RESOLVE).respond(NOTHING, 404);
+    const device = screen.getByLabelText(/Device Target/) as HTMLInputElement;
+    fireEvent.change(device, { target: { value: "AZURION 5M20" } });
+    pickDate("2024-01-01");
+    await lastCall(RESOLVE, "2024-01-01").respond(entityBody("2024-01-01"));
+    expect(device.value).toBe("AZURION 5M20");
+    fireEvent.submit(device.closest("form")!);
+    await lastCall(RESOLVE).respond(entityBody("2024-01-01", "Philips"));
+    expect(address()).toEqual({ device: "AZURION 5M20", as_of: "2024-01-01" });
+  });
+
+  it("does not bring back a search that was cleared", async () => {
+    await openAt("2023-06-01", "&q=alarm");
+    await lastCall(SEARCH).respond(searchBody("2023-06-01"));
+    fireEvent.change(queryBox(), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: /Compare/ }));
+    const before = calls.length;
+    pickDate("2021-01-01");
+    await lastCall(RESOLVE, "2021-01-01").respond(NOTHING, 404);
+    await reportsBack();
+    expect(address().q).toBeUndefined();
+    expect(calls.slice(before).map((call) => call.path)).toEqual([RESOLVE, RESOLVE]);
+    expect(screen.queryByText(/Enter a search term/)).toBeNull();
+  });
+
+  it("does not call an unknown device or a failed request a lack of reports", async () => {
+    await openAt("2023-06-01");
+    const device = screen.getByLabelText(/Device Target/);
+    fireEvent.change(device, { target: { value: "Plum Solo" } });
+    fireEvent.submit(device.closest("form")!);
+    await lastCall(RESOLVE).respond(NOTHING, 404);
+    expect(errorBanner()?.textContent).toBe(NOTHING.detail);
+    expect(banner()).toBe("");
+
+    // A stopped host answers 404 too, but not with this app's reason.
+    for (const [body, status] of [[{ detail: "Broken" }, 500], ["app stopped", 404],
+      [{ detail: "API endpoint not found." }, 404]] as const) {
+      cleanup();
+      await openAt("2023-06-01");
+      pickDate("2021-01-01");
+      await lastCall(RESOLVE, "2021-01-01").respond(body, status);
+      expect(errorBanner()?.textContent).toMatch(/Broken|HTTP 404|endpoint/);
+      expect(banner()).toBe("");
+      expect(kpi()).toBe("");
+    }
+  });
+});
+
 it("updates the workbench link after a successful date change", async () => {
   await openAt("2023-06-01");
   pickDate("2024-01-01");
