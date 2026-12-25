@@ -202,5 +202,23 @@ In the full FDA data, the filed name alone is right about as often as gate G2 as
 mostly a feature of the sample picked around recalls. One firm causes 264 of its 855 errors by
 filing the city "ST PAUL" as its name.
 
+### One name fix after the held-out result
+
+Two applicants were not joined to the firm that files the reports. "Sigma Intl.", which cleared
+the Spectrum pump, was kept apart from Baxter. "Cardinal Health 303", which cleared the Alaris
+pumps, was kept apart from Becton Dickinson. In the 2019-2025 files, all but 16 of the reports on
+K042121 and K091308 that name a firm were filed by Baxter or CareFusion.
+
+Both are now joined, and the table was fitted again on the same 2019-2022 reports. The held-out
+reports had been opened by then, so 99.1% above remains the result. Scored again for information:
+
+| Test 2, answers given as sure | Share of reports | Right | 95% interval over sites | Average over sites |
+| --- | ---: | ---: | --- | --- |
+| As scored once | 97.2% | 99.1% | 93.0% to 100.0% | 95.4% (91.2% to 98.6%) |
+| After the name fix | 99.5% | 99.8% | 98.8% to 100.0% | 96.1% (91.9% to 99.2%) |
+
+Test 1 is unchanged, so the target is still missed. The released database keeps the old names until
+it is built again.
+
 `docs/manufacturer-review-sheet.csv` lists unclear held-out reports for a person to label. Its
 answer columns are blank, and no person has checked any label here.
