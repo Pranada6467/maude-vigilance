@@ -132,6 +132,21 @@ The last row is mostly ages, dates, ranges and quantities, so being harder to fi
 A report in capitals can hold `LED` as a verb. "THIS ALSO LED TO A DELAY" is stored as the code
 `LED`, so a search for `LED` can show it as an exact match. This is an open fault.
 
+## The full database
+
+Built and measured on one laptop on 2026-12-25. `scripts/build_full_database.py check` repeats the first four rows.
+
+| Claim | Check | Result |
+| --- | --- | --- |
+| No report is missing | Yearly counts per code against openFDA, and each record's hash against the archive | Holds. All 21 counts match and all 1,621,147 records are the same. |
+| No hidden report can be found | The keyword index against the hidden flags | Holds for all 1,106,240. |
+| Nothing is shown before it was on file | 14 cutoff dates on each code, up to 5,000 reports each | Holds for 180,626 reports read. |
+| No contact names are stored | Every stored raw record, and `test_the_slim_copy_keeps_what_the_evaluation_reads_and_no_contact` | Holds. |
+| The first page does not read the whole database | `test_the_summary_is_worked_out_once_until_the_data_changes`, `test_a_write_during_the_count_is_not_missed` | Holds. It took 32 seconds and now takes under 0.01. |
+| The app says whether its reports are a sample | `test_only_a_finished_full_load_makes_the_database_complete`, `test_the_app_and_dossier_say_whether_the_reports_are_a_sample` | Holds. |
+| A search takes under a second | 384 searches: recall notices and short queries, each in eight scopes | 94.5%, with a median of 0.47 seconds and a worst of 1.6. The slowest are long notices about one kind of device, searched among another kind. |
+| Search quality is as it was on the test copy | [ANSWER-KEY.md](ANSWER-KEY.md) | The same scores exactly. |
+
 ## Do the tests notice a broken rule?
 
 `scripts/mutate.py` breaks one rule at a time in a copy of the project and runs the tests. A break counts as caught only when a test fails, not when a file cannot be imported.
@@ -139,7 +154,7 @@ A report in capitals can hold `LED` as a verb. "THIS ALSO LED TO A DELAY" is sto
 | | Caught |
 | --- | --- |
 | Audit's 23 breaks, before | 16 |
-| All 187 breaks now | 187 |
+| All 221 breaks now | 221 |
 
 The audit's breaks are all covered. Two were in precursor code that has been deleted. Several separate cutoff breaks are now one, because the rule is written once. Two breaks turned out to change nothing, so the redundant code behind them was deleted instead: a recall phrase already covered by `recall`, and a second merge of excluded words. The PostgreSQL connection code is not covered by this script, because it needs a server.
 
@@ -166,7 +181,8 @@ The audit's breaks are all covered. Two were in precursor code that has been del
 
 - ParadeDB's own keyword ranking. A plain PostgreSQL server ran the other database tests, with that part replaced. CI runs the real thing on synthetic data.
 - Reading stored vectors back from ParadeDB, which the new ranking needs. A test covers it in CI, and it was not run here.
-- The full load of about 1.6 million reports.
+- The full load on ParadeDB. On SQLite it is done, see below.
+- `data_summary` on PostgreSQL. The tests that would use it need a server.
 - Whether any of this helps a person do their work.
 
 ## Repeated narratives in the workbench

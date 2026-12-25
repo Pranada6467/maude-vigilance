@@ -38,7 +38,7 @@ _FTS_BM25_WEIGHTS_SQL = ", ".join(
 _FTS_SCORE_SQL = f"ROUND(-bm25(maude_events_fts, {_FTS_BM25_WEIGHTS_SQL}), 6)"
 _FTS_COLUMNS = ("mdr_report_key", *(column for column, _ in LEXICAL_FIELD_WEIGHTS))
 # A search that matches no more reports than this reads them all to rank them by meaning.
-_FEW_REPORTS = 20_000
+_FEW_REPORTS = 50_000
 # Otherwise it goes through the narratives best first, starting with this many.
 _FIRST_NARRATIVES = 100
 # A keyword search looks up this many times the reports it was asked for before it tries them all.

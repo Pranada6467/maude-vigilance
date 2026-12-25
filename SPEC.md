@@ -30,6 +30,14 @@ FDA totals: openFDA, data of 2026-12-09, asked on 2026-12-24. Sample: content SH
 | Clearances openFDA lists on one infusion pump recall | 850 |
 <!-- end of facts -->
 
+### The full database
+
+`scripts/build_full_database.py` builds a second database with every report from 2019-2025 on the same three codes. It is not released, and the demo and the published evaluation do not use it. Built on 2026-12-25, it holds 1,621,147 reports. Of these, 514,907 can be searched and 1,106,240 are hidden because their text mentions a recall or correction. The file is 3.6 GB.
+
+FDA's records are kept whole in a separate archive of compressed files. The database keeps only what search and the evaluation read, so it has no contact names and leaves `maude_texts` empty. The app calls its data complete only if the database records a finished full build.
+
+The page shows how many reports are hidden in total, never for one device or date. A rising number of hidden reports would hint at a recall before it happened.
+
 ## 2. Data rules
 
 1. **Recalls.** openFDA splits a recall over two datasets. `device/enforcement` has the class and dates but no product code or K-number, so each row of `device/recall` is joined to it on the recall number, or failing that on the recall event.
@@ -55,6 +63,8 @@ FDA totals: openFDA, data of 2026-12-09, asked on 2026-12-24. Sample: content SH
 - **ParadeDB/PostgreSQL** (`postgres.py`, `db/migrations/001_schema.sql`): `pg_search`, `pgvector` and `pg_trgm`. CI tests it on synthetic data.
 
 `DATABASE_URL` picks the backend.
+
+The fingerprint and report counts are saved in `data_summary` with the data revision they belong to, and worked out again only after a write. On the full database that takes about half a minute. An edit made with another program does not raise the revision, so it is not noticed.
 
 ## 4. Search
 
@@ -97,5 +107,6 @@ The released database holds too few recalls to compare search with date order. [
 - `src/revamp/eval/`: evaluation cases, scoring, gates and the report (`revamp-eval`).
 - `src/revamp/api/`, `src/revamp/dossier/`: the web service and the dossier export (`revamp-api`).
 - `scripts/fetch_benchmark_data.py`, `scripts/build_benchmark.py`, `scripts/score_benchmark.py`: the separate search benchmark.
+- `scripts/build_full_database.py`: downloads, builds and checks the full database.
 - `scripts/fit_linkage.py`: fits and scores the manufacturer lookups.
 - `scripts/mutate.py`: breaks one rule at a time and checks that a test fails.

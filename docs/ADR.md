@@ -57,3 +57,9 @@ A separate benchmark evens out the dates over 86 fresh recalls, and there search
 The firm that files a report is often not the one that was granted the clearance, because firms are bought and supply each other. One name cannot answer both questions. A valid clearance number settles the holder. Without one, a small table of sites, brands and models gives an answer, a short list, or nothing.
 
 **Cost.** The table goes out of date when a firm changes hands. That made it miss its accuracy target on later years.
+
+## 9. Keep FDA's records outside the search database
+
+The full database holds 1.6 million reports. Storing each raw record in it as well would make it several times larger and would put contact names next to the search. The records are kept whole in compressed files instead, and the database has the few filed fields that gate G2 reads. It can be rebuilt from those files in about ten minutes.
+
+**Cost.** The archive has to be kept. Without it, a rebuild means downloading 11.4 GB again.

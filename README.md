@@ -99,6 +99,16 @@ uv run revamp-eval run --output-dir data/eval-reports
 uv run revamp-api
 ```
 
+#### Every report instead of the sample (SQLite, 3.6 GB)
+
+```bash
+# Reads about 11.4 GB from FDA and stores 0.5 GB; can be stopped and restarted
+uv run python scripts/build_full_database.py fetch data/fda/events
+uv run python scripts/build_full_database.py build data/fda/events data/full.db
+uv run python scripts/build_full_database.py check data/fda/events data/full.db
+DATABASE_URL="sqlite:///data/full.db" uv run revamp-api
+```
+
 ### 2. Production Database (ParadeDB v0.28.3-pg18: `pg_search` + `pgvector` + `pg_trgm`)
 
 ```bash
