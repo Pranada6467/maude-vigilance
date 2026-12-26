@@ -1,7 +1,9 @@
 # Benchmark for search and manufacturer names
 
-This is separate from the published evaluation in the README. That run scores the released database.
-This one uses public FDA data that was downloaded for the purpose and is not in the repository.
+This is separate from the two published evaluations: the [README](../README.md#evaluation) scores the
+full database and [SAMPLE-EVALUATION.md](SAMPLE-EVALUATION.md) the 5,413-report sample. Below, "the
+released database" means that sample. This benchmark uses public FDA data that was downloaded for
+the purpose and is not in the repository.
 
 `scripts/fetch_benchmark_data.py` gets the data without an API key. It reads 11.4 GB of 2019-2025
 report files and keeps about 0.6 GB. Files from 2026 are never requested, and recalls that began in
@@ -149,7 +151,7 @@ Six of the 86 fresh pools do hold a copied narrative, so the change moves that s
 ### Why gate G2 asks the wrong question
 
 G2 scores whether the filed name alone gives the *applicant of the clearance*. That mixes two
-questions, and it scores them on a sample picked around recalls.
+questions. On the sample, it also scores them on reports picked around recalls.
 
 - **Who reported it?** The firm that filed the report.
 - **Who holds the clearance?** The applicant of the 510(k), who may since have been bought.
@@ -198,8 +200,8 @@ fitted: one former Smiths Medical site now files as ICU Medical. So the table go
 needs a new fit each year or so. For the 9,731 reports with a choice, the right holder was among
 those listed 98.4% of the time, but only 76.4% as an average over sites.
 
-In the full FDA data, the filed name alone is right about as often as gate G2 asks. G2's 84.1% is
-mostly a feature of the sample picked around recalls. One firm causes 264 of its 855 errors by
+In the full FDA data, the filed name alone is right about as often as gate G2 asks. The sample's
+G2 score of 84.1% is mostly a feature of how it was picked, around recalls. One firm causes 264 of its 855 errors by
 filing the city "ST PAUL" as its name.
 
 ### One name fix after the held-out result
