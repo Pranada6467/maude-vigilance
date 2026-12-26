@@ -316,13 +316,14 @@ def fetch_scope_events(
     """Fetch every event under `scope` with no row cap.
 
     An event is searchable when it has a narrative and a usable embedding for it. Events without
-    a narrative are left out, since no embedding is expected for them.
+    a narrative are left out, since no embedding is expected for them. That includes one that FDA
+    redacted entirely, such as "(b)(4)", which ingestion marks by leaving its text hash empty.
     """
     total = repo.count_asof_events(scope)
     events = {
         ev.mdr_report_key: ev
         for ev in repo.get_asof_events(scope, limit=total)
-        if ev.earliest_description.strip()
+        if ev.earliest_description_sha256
     }
     usable = repo.get_usable_embedding_hashes(
         [ev.earliest_description_sha256 for ev in events.values()], embedding_dim

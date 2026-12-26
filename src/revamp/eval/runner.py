@@ -215,6 +215,7 @@ def cmd_publish(database_url: _DatabaseUrl = None) -> None:
         raise typer.Exit(code=1)
     repo = create_repository(database_url=database_url, settings=get_settings())
     try:
+        repo.init_schema()  # The released sample is older than the newest tables.
         kept = FULL if repo.complete_years() else SAMPLE
         report = run_evaluation(repo, persist=False)
     finally:

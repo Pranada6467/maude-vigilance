@@ -909,6 +909,36 @@ MUTANTS = [
         "",
     ),
     Mutant(
+        "labels: date matching prefers the earlier day to the lower number",
+        DATASET,
+        "unused[min(on_file, key=lambda day: unused[day][-1])]",
+        "unused[on_file[0]]",
+    ),
+    Mutant(
+        "labels: date matching takes the last report of a day",
+        DATASET,
+        "sorted(received.keys() - case.positive_ids, reverse=True)",
+        "sorted(received.keys() - case.positive_ids)",
+    ),
+    Mutant(
+        "search: in a large ranking a narrative supports itself",
+        FUSION,
+        "        near[rows, start + rows] = 0.0\n",
+        "",
+    ),
+    Mutant(
+        "search: in a large ranking copies count separately",
+        FUSION,
+        "np.bincount(narrative, weights=shared) / copies",
+        "np.bincount(narrative, weights=shared)",
+    ),
+    Mutant(
+        "labels: a wholly redacted narrative counts as a missing embedding",
+        DATASET,
+        "        if ev.earliest_description_sha256\n",
+        "        if ev.earliest_description.strip()\n",
+    ),
+    Mutant(
         "labels: tiny date-matched pools are scored",
         ABLATION,
         "if len(matched.positive_ids) >= dataset.min_positives_threshold else None",
@@ -1056,6 +1086,12 @@ MUTANTS = [
         ROUTES,
         "if run.db_sha256 == served",
         "if run.db_sha256",
+    ),
+    Mutant(
+        "report: the sample's run replaces the full one",
+        RUNNER,
+        "kept = FULL if repo.complete_years() else SAMPLE",
+        "kept = FULL",
     ),
     Mutant(
         "report: published from uncommitted code",

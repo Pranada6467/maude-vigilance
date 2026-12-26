@@ -1,4 +1,4 @@
-"""The private test site: nothing is served without the password, and its database copy is exact."""
+"""The hosted sites: the private one needs its password, and the database copy is exact."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 modal_full = pytest.importorskip("modal_full", reason="needs the modal package")
+modal_app = modal_full.modal_app
 
 
 def _auth(text: str) -> dict[str, str]:
@@ -42,8 +43,8 @@ def test_an_empty_password_is_refused() -> None:
 
 @pytest.mark.parametrize("size", [0, 9, 10, 11, 35])
 def test_the_copy_is_exact(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, size: int) -> None:
-    monkeypatch.setattr(modal_full, "_CHUNK", 10)
+    monkeypatch.setattr(modal_app, "_CHUNK", 10)
     source = tmp_path / "a"
     source.write_bytes(bytes(range(size)))
-    modal_full.copy_file(str(source), str(tmp_path / "b"))
+    modal_app.copy_file(str(source), str(tmp_path / "b"))
     assert (tmp_path / "b").read_bytes() == source.read_bytes()

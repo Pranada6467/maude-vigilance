@@ -1,5 +1,5 @@
 {
-  "database": {
+  "sample_database": {
     "content_sha256": "dae8f60aa29bb64bdbb412157f2e87979a39743301e0c2e8e7d8fe08752b4111",
     "reports": 5413,
     "reports_by_code": {
@@ -41,5 +41,33 @@
     "enforcement_reports": 40821,
     "enforcement_reports_with_a_device_code": 0,
     "clearances_listed_on_one_pump_recall": 850
+  },
+  "full_database": {
+    "content_sha256": "c4cc59a02673ea9c22fb901d20698c56ceea9eb2f0b73c677aaeea2a99a7c48a",
+    "reports": 1621147,
+    "reports_by_code": {
+      "CBK": {
+        "searchable": 106067,
+        "hidden": 2888
+      },
+      "FRN": {
+        "searchable": 371126,
+        "hidden": 1103327
+      },
+      "OWB": {
+        "searchable": 37714,
+        "hidden": 25
+      }
+    },
+    "first_received": "2019-01-01",
+    "last_received": "2025-12-31",
+    "reports_repeating_a_problem_code": null,
+    "days_with_reports": 2456,
+    "days_with_a_key_below_an_earlier_day": 2454,
+    "clearances": 177138,
+    "recalls": 841,
+    "recalls_without_a_k_number": 54,
+    "reports_naming_a_recall_in_box_h9": 1041025,
+    "distinct_narratives": 277343
   }
 }

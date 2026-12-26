@@ -7,27 +7,30 @@ MAUDE Vigilance (Python package `revamp`) searches a small sample of FDA device 
 The sample was gathered mostly around devices that were later recalled. Its counts describe the sample, not FDA totals or failure rates.
 
 <!-- facts: written by scripts/measure_facts.py -->
-| Code | Devices | FDA reports, 2019-2025 | In this sample: searchable | In this sample: hidden |
-| --- | --- | ---: | ---: | ---: |
-| `FRN` | Infusion pumps | 1,474,453 | 1,676 | 52 |
-| `CBK` | Facility ventilators | 108,955 | 1,907 | 40 |
-| `OWB` | Interventional fluoroscopic X-ray | 37,739 | 1,725 | 13 |
+| Code | Devices | FDA reports, 2019-2025 | Full: searchable | Full: hidden | Sample: searchable | Sample: hidden |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| `FRN` | Infusion pumps | 1,474,453 | 371,126 | 1,103,327 | 1,676 | 52 |
+| `CBK` | Facility ventilators | 108,955 | 106,067 | 2,888 | 1,907 | 40 |
+| `OWB` | Interventional fluoroscopic X-ray | 37,739 | 37,714 | 25 | 1,725 | 13 |
 
-FDA totals: openFDA, data of 2026-12-09, asked on 2026-12-24. Sample: content SHA-256 `dae8f60aa29b…`.
+FDA totals: openFDA, data of 2026-12-09, asked on 2026-12-24. Content SHA-256: full `c4cc59a02673…`, sample `dae8f60aa29b…`.
 
-| Measured | Value |
+| Measured | Full | Sample |
+| --- | ---: | ---: |
+| Reports | 1,621,147 | 5,413 |
+| Received | 2019-01-01 to 2025-12-31 | 2018-11-08 to 2026-11-23 |
+| Reports whose raw record repeats a problem code | not stored | 5,283 |
+| Days that contain a text key below one from an earlier day | 2,454 of 2,456 | 1,083 of 1,312 |
+| 510(k) clearances | 177,138 | 177,138 |
+| Recalls, and how many name no K-number | 841, 54 | 450, 28 |
+| Reports that name a recall in Box H9 | 1,041,025 | 467 |
+| Distinct narratives, each embedded once | 277,343 | 4,607 |
+
+| Asked of openFDA | Value |
 | --- | ---: |
-| Reports in the sample | 5,413 |
-| Received | 2018-11-08 to 2026-11-23 |
-| Reports whose raw record repeats a problem code | 5,283 |
-| Days that contain a text key below one from an earlier day | 1,083 of 1,312 |
-| 510(k) clearances | 177,138 |
-| Recalls, and how many name no K-number | 450, 28 |
-| Reports that name a recall in Box H9 | 467 |
-| Distinct narratives, each embedded once | 4,607 |
-| openFDA event reports whose texts have a date | 0 |
-| openFDA enforcement reports, and how many have a product code | 40,821, 0 |
-| Clearances openFDA lists on one infusion pump recall | 850 |
+| Event reports whose texts have a date | 0 |
+| Enforcement reports, and how many have a product code | 40,821, 0 |
+| Clearances listed on one infusion pump recall | 850 |
 <!-- end of facts -->
 
 ### The full database

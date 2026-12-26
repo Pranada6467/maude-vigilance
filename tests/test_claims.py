@@ -108,20 +108,22 @@ def test_documents_quote_the_measured_facts() -> None:
     assert measure_facts.render(facts) in (ROOT / "SPEC.md").read_text(encoding="utf-8")
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     total = sum(facts["openfda"]["reports_by_code"].values())
-    assert f"holds {facts['database']['reports']:,} reports" in readme
+    assert f"holds {facts['full_database']['reports']:,} reports" in readme
     assert f"roughly {total / 1e6:.1f} million" in readme
-    assert f"{facts['database']['reports']:,}-report SQLite sample" in readme
-    published = SAMPLE.load()
-    assert published is not None and published.db_sha256 == facts["database"]["content_sha256"]
+    assert f"{facts['sample_database']['reports']:,}-report sample" in readme
+    for kept, name in ((FULL, "full_database"), (SAMPLE, "sample_database")):
+        published = kept.load()
+        assert published is not None and published.db_sha256 == facts[name]["content_sha256"]
 
 
 def test_the_facts_are_still_true_of_the_released_database() -> None:
-    if not measure_facts.DATABASE.is_file():
+    sample = measure_facts.DATABASES["sample_database"]
+    if not sample.is_file():
         pytest.skip("The released database is not in this checkout.")
-    measured = measure_facts.measure_database(measure_facts.DATABASE)
-    if measured["content_sha256"] != _facts()["database"]["content_sha256"]:
+    measured = measure_facts.measure_database(sample)
+    if measured["content_sha256"] != _facts()["sample_database"]["content_sha256"]:
         pytest.skip("This checkout holds a different database.")
-    assert measured == _facts()["database"]
+    assert measured == _facts()["sample_database"]
 
 
 @pytest.mark.parametrize(
