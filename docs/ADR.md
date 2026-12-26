@@ -26,7 +26,7 @@ It comes in three forms: recall numbers, recall event ids, and a firm number wit
 
 ## 4. Write each rule once and keep two databases
 
-SQLite runs everywhere without setup and serves the demo. ParadeDB is there for a full load of more than a million reports. The two once had separate copies of every query. Now both inherit one set, and each adds only what differs.
+SQLite runs everywhere without setup and serves the demo, now with every report. ParadeDB was added for a full load, before SQLite was shown to manage one. The two once had separate copies of every query. Now both inherit one set, and each adds only what differs.
 
 **Cost.** ParadeDB has been tested in CI on synthetic data only, never with the full load.
 
@@ -48,7 +48,7 @@ Rerankers were tried again on 74 development recalls, in two kinds, and added at
 
 ## 7. Judge search against simple baselines
 
-A search score means little alone. The evaluation therefore includes a random order, newest first, and each search method by itself, with intervals. On the original candidates, newest first scored higher than the default search on the test recalls, though the interval includes zero. This happens because reports about one recall arrive together. The README shows this.
+A search score means little alone. The evaluation therefore includes a random order, newest first, and each search method by itself, with intervals. In the small sample, newest first scored higher than the default search on the test recalls, because reports about one recall arrive together. With every report, search leads when it can see them all, and has no clear lead when it sees only those from before a recall. The [README](../README.md#evaluation) and [SAMPLE-EVALUATION.md](SAMPLE-EVALUATION.md) have the two runs.
 
 A separate benchmark evens out the dates over 86 fresh recalls, and there search wins clearly. See [BENCHMARK.md](BENCHMARK.md).
 

@@ -1,10 +1,10 @@
 # MAUDE Vigilance: design and rules
 
-MAUDE Vigilance (Python package `revamp`) searches a small sample of FDA device reports as they stood on a chosen date. This file states the rules it follows. [docs/EVIDENCE.md](docs/EVIDENCE.md) lists the check behind each one, and [README.md](README.md) shows the current evaluation.
+MAUDE Vigilance (Python package `revamp`) searches FDA device reports as they stood on a chosen date. This file states the rules it follows. [docs/EVIDENCE.md](docs/EVIDENCE.md) lists the check behind each one, and [README.md](README.md) shows the current evaluation.
 
 ## 1. The data
 
-The sample was gathered mostly around devices that were later recalled. Its counts describe the sample, not FDA totals or failure rates.
+There are two databases. The **full** one has every report from 2019 to 2025, and the live demo serves it. The **sample** is small, was gathered mostly around devices that were later recalled, and is what Docker downloads. Counts from either are not failure rates.
 
 <!-- facts: written by scripts/measure_facts.py -->
 | Code | Devices | FDA reports, 2019-2025 | Full: searchable | Full: hidden | Sample: searchable | Sample: hidden |
@@ -35,7 +35,7 @@ FDA totals: openFDA, data of 2026-12-09, asked on 2026-12-24. Content SHA-256: f
 
 ### The full database
 
-`scripts/build_full_database.py` builds a second database with every report from 2019-2025 on the same three codes. It is not released, and the demo and the published evaluation do not use it. Built on 2026-12-25, it holds 1,621,147 reports. Of these, 514,907 can be searched and 1,106,240 are hidden because their text mentions a recall or correction. The file is 3.6 GB.
+`scripts/build_full_database.py` builds it. It is too large for a GitHub release, so anyone who wants it builds it. It was built on 2026-12-25 and does not update itself. A report is hidden when its text mentions a recall or correction, which three in four infusion pump reports do. The file is 3.6 GB.
 
 FDA's records are kept whole in a separate archive of compressed files. The database keeps only what search and the evaluation read, so it has no contact names and leaves `maude_texts` empty. The app calls its data complete only if the database records a finished full build.
 
@@ -97,9 +97,11 @@ Reports about one recall arrive close together, so sorting by date alone scores 
 | G3 | On Track 2 test recalls, hybrid beats the best single method by at least 0.05 nDCG@10 and the 95% interval stays above zero. If the interval allows both a pass and a fail, the result is inconclusive, which is not a pass. |
 | G4 | Every quote shown with a failure group is an exact piece of the report it cites. |
 
-`revamp-eval publish` runs from a clean commit and writes `src/revamp/eval/published_report.json` and the README results together. The app serves that run only if its fingerprint matches the database being served. CI runs the gates on a small synthetic database to check the code, which says nothing about search quality.
+`revamp-eval publish` runs from a clean commit and writes a report and the page that shows it together: `src/revamp/eval/published_report.json` and the README for the full database, `src/revamp/eval/published_sample_report.json` and [docs/SAMPLE-EVALUATION.md](docs/SAMPLE-EVALUATION.md) for the sample. The app serves a run only if its fingerprint matches the database being served. CI runs the gates on a small synthetic database to check the code, which says nothing about search quality.
 
-The released database holds too few recalls to compare search with date order. [docs/BENCHMARK.md](docs/BENCHMARK.md) does that on 86 other recalls from FDA's public files, kept separate from the published run.
+The evaluation ranks every report in a recall's scope, because its pools need a place for each one. The app weighs only the best 500 from each method, so its order can differ. [docs/ANSWER-KEY.md](docs/ANSWER-KEY.md) scores the first ten results as the app gives them. [docs/BENCHMARK.md](docs/BENCHMARK.md) compares search with date order on 86 recalls, kept separate from the published run.
+
+A narrative that FDA blacked out entirely, such as "(B)(4)", counts as blank and needs no embedding.
 
 ## 6. Code map
 

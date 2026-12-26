@@ -137,7 +137,7 @@ Six of the 86 fresh pools do hold a copied narrative, so the change moves that s
 - **On the released database's old recalls the new hybrid scored lower than the old one.** On the 16
   recalls of Track 2 the change was -0.066 (-0.159 to +0.019) for the ranking as frozen, and is
   -0.080 (-0.169 to -0.005) since the repeat fix, so the drop is no longer within the noise. These
-  recalls had all been seen before, but it is the same data the app serves.
+  recalls had all been seen before, but it was the same data the app served then.
 - That drop was seen after the fresh test. One more check followed, on development recalls, with
   wrong answers from the whole product code and not one clearance. The rule set beforehand was to
   go back to the old hybrid unless the new one led there too. It led by +0.050 (+0.014 to +0.086)
