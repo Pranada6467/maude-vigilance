@@ -85,6 +85,8 @@ Two more cautions. Some recalls in the table were also used to develop the ranki
 
 To start from the sample, [download it with its checksum](https://github.com/Pranada6467/maude-vigilance/releases/tag/v0.2.0-demo-data), run `shasum -a 256 -c revamp.db.gz.sha256` in the download folder, and extract it to a new `data/revamp.db`. Docker does this by itself. For a custom snapshot set both `DEMO_DB_URL` and `DEMO_DB_SHA256`.
 
+`bash scripts/setup.sh` does all of this in a fresh clone: packages, web build and the sample database. Cloud agent sessions run it too ([AGENTS.md](AGENTS.md)).
+
 SQLite is the locally tested path. CI runs the ParadeDB tests on synthetic data. The `--max-total 1800` quickstart builds a smaller subset, so its results will differ from those above.
 
 ### 1. Local Dev (Zero-Docker SQLite + Local ONNX Embeddings)
