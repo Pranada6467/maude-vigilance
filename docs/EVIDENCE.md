@@ -167,7 +167,7 @@ After the site has slept, the first page takes 8 seconds and the first device pa
 | | Caught |
 | --- | --- |
 | Audit's 23 breaks, before | 16 |
-| All 221 breaks now | 221 |
+| All 227 breaks now | 225 |
 
 The audit's breaks are all covered. Two were in precursor code that has been deleted. Several separate cutoff breaks are now one, because the rule is written once. Two breaks turned out to change nothing, so the redundant code behind them was deleted instead: a recall phrase already covered by `recall`, and a second merge of excluded words. The PostgreSQL connection code is not covered by this script, because it needs a server.
 
