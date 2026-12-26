@@ -905,8 +905,8 @@ MUTANTS = [
     Mutant(
         "labels: a negative is paired twice",
         DATASET,
-        "            unused.discard(partner)\n",
-        "",
+        "key=lambda day: unused[day][-1])].pop()",
+        "key=lambda day: unused[day][-1])][-1]",
     ),
     Mutant(
         "labels: date matching prefers the earlier day to the lower number",
@@ -923,7 +923,7 @@ MUTANTS = [
     Mutant(
         "search: in a large ranking a narrative supports itself",
         FUSION,
-        "        near[rows, start + rows] = 0.0\n",
+        "            near[rows, start + rows] = 0.0\n",
         "",
     ),
     Mutant(
