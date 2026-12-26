@@ -25,11 +25,11 @@ The live demo has every report FDA received from 2019 to 2025 on these devices. 
 ## How good is the search?
 
 - **Better than chance** on the retrospective test, by a clear margin.
-- **Better than sorting by date**, by a clear margin, on 86 recalls that had never been scored and with dates evened out ([BENCHMARK.md](BENCHMARK.md)). Where dates are not evened out, reports about one recall arrive together, and newest first can still score higher.
-- **Mixed against its own best single method.** It is better on the 86 recalls. On the released database's seven test recalls it scored lower, with an interval that includes zero.
+- **Better than sorting by date**, by a clear margin, on 86 recalls that had never been scored and with dates evened out ([BENCHMARK.md](BENCHMARK.md)). Reports about one recall arrive together, so where dates are not evened out, newest first can still score higher. It does in the sample. Among only the reports on file before a recall, neither has a clear lead.
+- **Mixed against its own best single method.** It is better on the 86 recalls and on the full database's 15 Track 2 test recalls. On the sample's seven it scored lower, with an interval that includes zero.
 - **Manufacturer names alone are not reliable enough** to pass their own gate. The clearance number is what makes the links work. A new lookup for reports without one missed its target too, because firms change hands.
 
-The main limit in the released database is the number of recalls.
+The main limit in the sample is the number of recalls.
 
 ## Beyond hospitals
 

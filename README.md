@@ -113,7 +113,7 @@ uv run python scripts/build_full_database.py check data/fda/events data/full.db
 DATABASE_URL="sqlite:///data/full.db" uv run revamp-api
 ```
 
-`modal_app.py` puts it online, from a Modal volume that holds the database. `modal_full.py` is a private copy with a password, for trying a change first.
+See [Deploy to Modal](#deploy-to-modal) to put it online.
 
 ### 2. Production Database (ParadeDB v0.28.3-pg18: `pg_search` + `pgvector` + `pg_trgm`)
 
@@ -125,6 +125,36 @@ export DATABASE_URL="postgresql://revamp:revamp@localhost:5432/revamp"
 uv run revamp-ingest sync-all --mode bulk --embed
 uv run revamp-eval run --output-dir data/eval-reports
 uv run revamp-api
+```
+
+## Deploy to Modal
+
+The public site is `modal_app.py`. A new commit reaches it only when someone deploys. The database is different: the site copies it from the Modal volume `maude-vigilance-data` every time it wakes, so **never overwrite the file it is using**. Visitors would get the new one before it was checked. `modal_full.py` is a private copy with a password, for trying a change first. Its app, volume and secret are all named `maude-vigilance-full-test`.
+
+You need the Modal CLI, signed in. Run these from a clean checkout of the commit to deploy.
+
+```bash
+cd web && npm ci && npm run build && cd ..   # Modal uploads web/dist as it is
+
+# Only for a new database. Upload it under a new name, then in modal_app.py
+# set STORED to "/full/<new name>.db" and DB_SHA256 to its hash
+shasum -a 256 data/full.db
+modal volume put maude-vigilance-data data/full.db <new name>.db
+
+modal run modal_app.py::verify   # checks the uploaded file; the site does not check it at startup
+modal deploy modal_app.py
+```
+
+To try it privately first, upload a new database to the `maude-vigilance-full-test` volume under the same name, and run `modal deploy modal_full.py`. `verify` reads only the public volume.
+
+A new database also needs new figures before you deploy, because the app shows an evaluation only for the data it serves. Run `uv run python scripts/measure_facts.py` with the file at `data/full.db`, update the counts in this README, and commit. Then run `revamp-eval publish` on it and commit the results. On the full database that takes about 26 minutes and 6 GB of memory.
+
+**Roll back** to the earlier sample demo, which downloads its database from the release:
+
+```bash
+git switch --detach dd54684
+cd web && npm ci && npm run build && cd ..
+modal deploy modal_app.py
 ```
 
 ## Verification & Tests

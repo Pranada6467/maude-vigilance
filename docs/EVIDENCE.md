@@ -4,6 +4,8 @@ Every claim and rule in MAUDE Vigilance, the check behind it, and what the check
 
 Three results fall short: on the full database gate G2 fails, search shows no clear lead over date order before a recall (Track 1), and the manufacturer lookup missed its target. [README.md](../README.md#evaluation) has the current figures, and [BENCHMARK.md](BENCHMARK.md) has the separate benchmark.
 
+On this page, "the released database" means the 5,413-report sample.
+
 ## What the page, documents and dossier say
 
 | Claim | Check | Result |
@@ -85,7 +87,7 @@ Three results fall short: on the full database gate G2 fails, search shows no cl
 Choices a reader should know about:
 
 - The minimum of five date-matched pairs was applied to Track 1 after its results had been seen.
-- G2 requires a ceiling of at least 95%. That figure was chosen knowing the real ceiling is 96%.
+- G2 requires a ceiling of at least 95%. That figure was chosen knowing the sample's ceiling is 96%.
 - The 90-day window was chosen from the number of recalls that survive, not from scores.
 - The test split has influenced one earlier choice, the negation threshold. Its recalls were also used to develop the current ranking, so its scores are no longer a test of it.
 - The first run on the full database failed G1 and G3 because 45 reports say only "(B)(4)" and have no embedding. They hold no text, so they now count as blank (`test_a_wholly_redacted_narrative_needs_no_embedding`). This was decided after that run's scores were seen. No score changed, but both gates went from fail to pass.
@@ -150,15 +152,27 @@ Built and measured on one laptop on 2026-12-25. `scripts/build_full_database.py 
 
 ### On a cloud host
 
-`modal_full.py` runs the full database as a private site, apart from the demo. Every request needs a password (`test_nothing_is_served_without_the_password`). Measured on 2026-12-25 over the internet from India to a host in the eastern US, with two processor cores:
+The public site (`modal_app.py`) has served the full database since 2026-12-26. `modal_full.py` runs it as a private copy, where every request needs a password (`test_nothing_is_served_without_the_password`). Both use two processor cores on a host in the eastern US. Both tables were measured over the internet from India.
 
-| | Current demo | Full database |
+**Public site, 2026-12-26.** Each request opened a new connection. About 0.9 seconds of each time is connection and round trip.
+
+| Request | Time |
+| --- | ---: |
+| Short searches | 1.1 to 2.4 s |
+| First search after a deploy | about 6 s |
+| First page after a deploy | about 7 s |
+| Device report (`/api/dossier` as JSON), four devices, twice each | 2.6 to 6.9 s |
+| PDF export | 7 to 9 s |
+
+**Private copy, 2026-12-25.** A different script measured these, so they cannot be compared directly with the table above. The sample column is the public site as it was then, serving the sample.
+
+| | Public sample site | Full database, private copy |
 | --- | ---: | ---: |
 | Ten short searches, twice each, median | 0.79 s | 0.83 s |
 | Device page, median | 1.28 s | 1.91 s |
 | 76 searches, mostly long recall notices, median | not measured | 1.20 s |
 
-After the site has slept, the first page takes 8 seconds and the first device page another 8. Twice the processor cores did not reliably help. The first ten results matched the laptop's on 76 of 77 searches. The one difference is expected, because processors round the model's numbers differently.
+After the private copy had slept, the first page took 8 seconds and the first device page another 8. Twice the processor cores did not reliably help. The first ten results matched the laptop's on 76 of 77 searches. The one difference is expected, because processors round the model's numbers differently.
 
 ## Do the tests notice a broken rule?
 

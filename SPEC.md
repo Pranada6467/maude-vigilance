@@ -113,5 +113,6 @@ A narrative that FDA blacked out entirely, such as "(B)(4)", counts as blank and
 - `src/revamp/api/`, `src/revamp/dossier/`: the web service and the dossier export (`revamp-api`).
 - `scripts/fetch_benchmark_data.py`, `scripts/build_benchmark.py`, `scripts/score_benchmark.py`: the separate search benchmark.
 - `scripts/build_full_database.py`: downloads, builds and checks the full database.
+- `modal_app.py`, `modal_full.py`: the public site and its private copy on Modal. [README.md](README.md#deploy-to-modal) has the steps.
 - `scripts/fit_linkage.py`: fits and scores the manufacturer lookups.
 - `scripts/mutate.py`: breaks one rule at a time and checks that a test fails.
