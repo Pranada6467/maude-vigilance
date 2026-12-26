@@ -197,6 +197,7 @@ def run_sync_maude(
         entities_written, aliases_written = build_entities_and_aliases_from_repo(
             repo, product_codes=codes, k_lookup=lookup
         )
+        repo.refresh_statistics()
         summary.update(
             mode=mode,
             **stats,

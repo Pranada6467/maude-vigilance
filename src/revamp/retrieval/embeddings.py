@@ -16,6 +16,7 @@ from revamp.db.repository import Repository
 
 logger = logging.getLogger(__name__)
 
+_TEXTS_PER_READ = 20_000
 _WORD_RE = re.compile(r"[a-z0-9]+(?:[-_.][a-z0-9]+)*")
 
 
@@ -182,35 +183,21 @@ def backfill_embeddings(
         return 0
 
     total_written = 0
-    seen_shas: set[str] = set()
-
     while True:
+        # Finding the missing texts reads every report, so take many at a time. Each small batch is
+        # still saved as soon as it is done, and a run that stops continues where it was.
+        limit = _TEXTS_PER_READ
         if max_texts is not None:
-            remaining = max_texts - total_written
-            if remaining <= 0:
-                break
-            fetch_limit = min(batch_size, remaining)
-        else:
-            fetch_limit = batch_size
-
-        missing = repo.get_missing_embedding_texts(limit=fetch_limit)
+            limit = min(limit, max_texts - total_written)
+        missing = repo.get_missing_embedding_texts(limit=limit) if limit > 0 else []
         if not missing:
-            break
-
-        batch = [(sha, txt) for sha, txt in missing if sha not in seen_shas]
-        if not batch:
-            break
-
-        shas = [sha for sha, _ in batch]
-        texts = [txt for _, txt in batch]
-        vectors = embedder.embed_texts(texts)
-
-        rows = {sha: vec for sha, vec in zip(shas, vectors, strict=True)}
-        written = repo.upsert_embeddings(rows, model_name=embedder.model_name)
-        seen_shas.update(shas)
-        total_written += written
-
-        if len(missing) < fetch_limit:
-            break
-
-    return total_written
+            return total_written
+        for start in range(0, len(missing), batch_size):
+            batch = missing[start : start + batch_size]
+            vectors = embedder.embed_texts([text for _, text in batch])
+            total_written += repo.upsert_embeddings(
+                {sha: vector for (sha, _), vector in zip(batch, vectors, strict=True)},
+                model_name=embedder.model_name,
+            )
+        if len(missing) < limit:
+            return total_written

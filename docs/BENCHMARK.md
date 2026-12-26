@@ -137,7 +137,7 @@ Six of the 86 fresh pools do hold a copied narrative, so the change moves that s
 - **On the released database's old recalls the new hybrid scored lower than the old one.** On the 16
   recalls of Track 2 the change was -0.066 (-0.159 to +0.019) for the ranking as frozen, and is
   -0.080 (-0.169 to -0.005) since the repeat fix, so the drop is no longer within the noise. These
-  recalls had all been seen before, but it is the same data the app serves.
+  recalls had all been seen before, but it was the same data the app served then.
 - That drop was seen after the fresh test. One more check followed, on development recalls, with
   wrong answers from the whole product code and not one clearance. The rule set beforehand was to
   go back to the old hybrid unless the new one led there too. It led by +0.050 (+0.014 to +0.086)
@@ -201,6 +201,24 @@ those listed 98.4% of the time, but only 76.4% as an average over sites.
 In the full FDA data, the filed name alone is right about as often as gate G2 asks. G2's 84.1% is
 mostly a feature of the sample picked around recalls. One firm causes 264 of its 855 errors by
 filing the city "ST PAUL" as its name.
+
+### One name fix after the held-out result
+
+Two applicants were not joined to the firm that files the reports. "Sigma Intl.", which cleared
+the Spectrum pump, was kept apart from Baxter. "Cardinal Health 303", which cleared the Alaris
+pumps, was kept apart from Becton Dickinson. In the 2019-2025 files, all but 16 of the reports on
+K042121 and K091308 that name a firm were filed by Baxter or CareFusion.
+
+Both are now joined, and the table was fitted again on the same 2019-2022 reports. The held-out
+reports had been opened by then, so 99.1% above remains the result. Scored again for information:
+
+| Test 2, answers given as sure | Share of reports | Right | 95% interval over sites | Average over sites |
+| --- | ---: | ---: | --- | --- |
+| As scored once | 97.2% | 99.1% | 93.0% to 100.0% | 95.4% (91.2% to 98.6%) |
+| After the name fix | 99.5% | 99.8% | 98.8% to 100.0% | 96.1% (91.9% to 99.2%) |
+
+Test 1 is unchanged, so the target is still missed. The released database keeps the old names until
+it is built again.
 
 `docs/manufacturer-review-sheet.csv` lists unclear held-out reports for a person to label. Its
 answer columns are blank, and no person has checked any label here.

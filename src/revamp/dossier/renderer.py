@@ -20,6 +20,12 @@ _K_NUMBER_RE = re.compile(r"^(?:K\d{6}|P\d{6}(?:/S\d+)?|DEN\d{6})$", re.IGNORECA
 _SCOPE_CODES_LABEL = "FRN / CBK / OWB"
 _SAFE_DOC_SLUG_RE = re.compile(r"[^A-Za-z0-9]+")
 
+COMPLETE_CAVEAT = (
+    "Every Report, Some Hidden: The database holds every FDA MAUDE report received in {first}-"
+    "{last} on these product codes. Reports whose text mentions a recall or correction are hidden "
+    "and not counted here, so counts, percentages and charts are not FDA totals. The reports do "
+    "not show that a recall was foreseeable."
+)
 DEFAULT_DATA_CAVEATS: tuple[str, ...] = (
     "Recall-Selected Sample: The supplied database holds a small part of FDA MAUDE, gathered "
     "mostly around devices that were later recalled. Counts, percentages and charts describe that "
@@ -94,6 +100,8 @@ def build_dossier_payload(
     )
     clean_query = (search_query or "").strip()
     caveats = list(DEFAULT_DATA_CAVEATS)
+    if years := repo.complete_years():
+        caveats[0] = COMPLETE_CAVEAT.format(first=years[0], last=years[1])
 
     if clean_query:
         if retriever is None:
@@ -226,8 +234,8 @@ def render_markdown(payload: DossierPayload) -> str:
         f"- **Entity Provenance Summary:** {_md_escape(meta['provenance_summary'])}",
         f"- **Exact-Quote Check:** {meta['quote_check']}",
         f"- **Query Input:** {_md_code(ent.query_input)}",
-        f"- **Reports In This Sample Before Cutoff:** `{ent.total_mdrs_as_of:,}` "
-        "(a recall-selected sample, not an FDA total)",
+        f"- **Searchable Reports Before Cutoff:** `{ent.total_mdrs_as_of:,}` "
+        "(not an FDA total, see the data caveats)",
     ]
     if payload.search_query:
         lines.append(
@@ -250,7 +258,7 @@ def render_markdown(payload: DossierPayload) -> str:
             f"| Model Numbers | {_md_escape(', '.join(ent.model_numbers[:12])) or '—'} |",
             f"| Catalog Numbers | {_md_escape(', '.join(ent.catalog_numbers[:12])) or '—'} |",
             f"| Company names on file | {_md_escape(', '.join(ent.oem_aliases[:12])) or '—'} |",
-            f"| Reports In This Sample | {ent.total_mdrs_as_of:,} |",
+            f"| Searchable Reports | {ent.total_mdrs_as_of:,} |",
             "",
         ]
     )
@@ -346,11 +354,11 @@ def render_markdown(payload: DossierPayload) -> str:
         lines.extend(["_No failure clusters available for the current scope._", ""])
 
     # 4. Monthly Adverse Event Timeline
-    lines.extend(["## 4. Reports In This Sample By Month Received", ""])
+    lines.extend(["## 4. Searchable Reports By Month Received", ""])
     if payload.timeline:
         lines.extend(
             [
-                "| Month | Reports in sample | Event Type Breakdown |",
+                "| Month | Searchable reports | Event Type Breakdown |",
                 "| --- | ---: | --- |",
             ]
         )
@@ -361,7 +369,7 @@ def render_markdown(payload: DossierPayload) -> str:
             lines.append(f"| `{bucket.period}` | {bucket.count:,} | {_md_escape(breakdown)} |")
         lines.append("")
     else:
-        lines.extend(["_No reports in this sample before the cutoff._", ""])
+        lines.extend(["_No searchable reports before the cutoff._", ""])
 
     # 5. Scoped Evidence Excerpts
     heading = (

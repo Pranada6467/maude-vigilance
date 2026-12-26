@@ -1,34 +1,45 @@
 # MAUDE Vigilance: design and rules
 
-MAUDE Vigilance (Python package `revamp`) searches a small sample of FDA device reports as they stood on a chosen date. This file states the rules it follows. [docs/EVIDENCE.md](docs/EVIDENCE.md) lists the check behind each one, and [README.md](README.md) shows the current evaluation.
+MAUDE Vigilance (Python package `revamp`) searches FDA device reports as they stood on a chosen date. This file states the rules it follows. [docs/EVIDENCE.md](docs/EVIDENCE.md) lists the check behind each one, and [README.md](README.md) shows the current evaluation.
 
 ## 1. The data
 
-The sample was gathered mostly around devices that were later recalled. Its counts describe the sample, not FDA totals or failure rates.
+There are two databases. The **full** one has every report from 2019 to 2025, and the live demo serves it. The **sample** is small, was gathered mostly around devices that were later recalled, and is what Docker downloads. Counts from either are not failure rates.
 
 <!-- facts: written by scripts/measure_facts.py -->
-| Code | Devices | FDA reports, 2019-2025 | In this sample: searchable | In this sample: hidden |
-| --- | --- | ---: | ---: | ---: |
-| `FRN` | Infusion pumps | 1,474,453 | 1,676 | 52 |
-| `CBK` | Facility ventilators | 108,955 | 1,907 | 40 |
-| `OWB` | Interventional fluoroscopic X-ray | 37,739 | 1,725 | 13 |
+| Code | Devices | FDA reports, 2019-2025 | Full: searchable | Full: hidden | Sample: searchable | Sample: hidden |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| `FRN` | Infusion pumps | 1,474,453 | 371,126 | 1,103,327 | 1,676 | 52 |
+| `CBK` | Facility ventilators | 108,955 | 106,067 | 2,888 | 1,907 | 40 |
+| `OWB` | Interventional fluoroscopic X-ray | 37,739 | 37,714 | 25 | 1,725 | 13 |
 
-FDA totals: openFDA, data of 2026-12-09, asked on 2026-12-24. Sample: content SHA-256 `dae8f60aa29b…`.
+FDA totals: openFDA, data of 2026-12-09, asked on 2026-12-24. Content SHA-256: full `c4cc59a02673…`, sample `dae8f60aa29b…`.
 
-| Measured | Value |
+| Measured | Full | Sample |
+| --- | ---: | ---: |
+| Reports | 1,621,147 | 5,413 |
+| Received | 2019-01-01 to 2025-12-31 | 2018-11-08 to 2026-11-23 |
+| Reports whose raw record repeats a problem code | not stored | 5,283 |
+| Days that contain a text key below one from an earlier day | 2,454 of 2,456 | 1,083 of 1,312 |
+| 510(k) clearances | 177,138 | 177,138 |
+| Recalls, and how many name no K-number | 841, 54 | 450, 28 |
+| Reports that name a recall in Box H9 | 1,041,025 | 467 |
+| Distinct narratives, each embedded once | 277,343 | 4,607 |
+
+| Asked of openFDA | Value |
 | --- | ---: |
-| Reports in the sample | 5,413 |
-| Received | 2018-11-08 to 2026-11-23 |
-| Reports whose raw record repeats a problem code | 5,283 |
-| Days that contain a text key below one from an earlier day | 1,083 of 1,312 |
-| 510(k) clearances | 177,138 |
-| Recalls, and how many name no K-number | 450, 28 |
-| Reports that name a recall in Box H9 | 467 |
-| Distinct narratives, each embedded once | 4,607 |
-| openFDA event reports whose texts have a date | 0 |
-| openFDA enforcement reports, and how many have a product code | 40,821, 0 |
-| Clearances openFDA lists on one infusion pump recall | 850 |
+| Event reports whose texts have a date | 0 |
+| Enforcement reports, and how many have a product code | 40,821, 0 |
+| Clearances listed on one infusion pump recall | 850 |
 <!-- end of facts -->
+
+### The full database
+
+`scripts/build_full_database.py` builds it. It is too large for a GitHub release, so anyone who wants it builds it. It was built on 2026-12-25 and does not update itself. A report is hidden when its text mentions a recall or correction, which three in four infusion pump reports do. The file is 3.6 GB.
+
+FDA's records are kept whole in a separate archive of compressed files. The database keeps only what search and the evaluation read, so it has no contact names and leaves `maude_texts` empty. The app calls its data complete only if the database records a finished full build.
+
+The page shows how many reports are hidden in total, never for one device or date. A rising number of hidden reports would hint at a recall before it happened.
 
 ## 2. Data rules
 
@@ -51,10 +62,12 @@ FDA totals: openFDA, data of 2026-12-09, asked on 2026-12-24. Sample: content SH
 
 `src/revamp/db/repository.py` holds every rule and query once. Two backends inherit it and add only a connection, keyword search, vector search and a data fingerprint:
 
-- **SQLite** (`sqlite_store.py`): FTS5 and NumPy. This is what the demo and the published evaluation use.
+- **SQLite** (`sqlite_store.py`): FTS5 and NumPy. Keyword search has its own connection, so it runs beside the search by meaning. This is what the demo and the published evaluation use.
 - **ParadeDB/PostgreSQL** (`postgres.py`, `db/migrations/001_schema.sql`): `pg_search`, `pgvector` and `pg_trgm`. CI tests it on synthetic data.
 
 `DATABASE_URL` picks the backend.
+
+The fingerprint and report counts are saved in `data_summary` with the data revision they belong to, and worked out again only after a write. On the full database that takes about half a minute. An edit made with another program does not raise the revision, so it is not noticed.
 
 ## 4. Search
 
@@ -84,9 +97,11 @@ Reports about one recall arrive close together, so sorting by date alone scores 
 | G3 | On Track 2 test recalls, hybrid beats the best single method by at least 0.05 nDCG@10 and the 95% interval stays above zero. If the interval allows both a pass and a fail, the result is inconclusive, which is not a pass. |
 | G4 | Every quote shown with a failure group is an exact piece of the report it cites. |
 
-`revamp-eval publish` runs from a clean commit and writes `src/revamp/eval/published_report.json` and the README results together. The app serves that run only if its fingerprint matches the database being served. CI runs the gates on a small synthetic database to check the code, which says nothing about search quality.
+`revamp-eval publish` runs from a clean commit and writes a report and the page that shows it together: `src/revamp/eval/published_report.json` and the README for the full database, `src/revamp/eval/published_sample_report.json` and [docs/SAMPLE-EVALUATION.md](docs/SAMPLE-EVALUATION.md) for the sample. The app serves a run only if its fingerprint matches the database being served. CI runs the gates on a small synthetic database to check the code, which says nothing about search quality.
 
-The released database holds too few recalls to compare search with date order. [docs/BENCHMARK.md](docs/BENCHMARK.md) does that on 86 other recalls from FDA's public files, kept separate from the published run.
+The evaluation ranks every report in a recall's scope, because its pools need a place for each one. The app weighs only the best 500 from each method, so its order can differ. [docs/ANSWER-KEY.md](docs/ANSWER-KEY.md) scores the first ten results as the app gives them. [docs/BENCHMARK.md](docs/BENCHMARK.md) compares search with date order on 86 recalls, kept separate from the published run.
+
+A narrative that FDA blacked out entirely, such as "(B)(4)", counts as blank and needs no embedding.
 
 ## 6. Code map
 
@@ -97,5 +112,6 @@ The released database holds too few recalls to compare search with date order. [
 - `src/revamp/eval/`: evaluation cases, scoring, gates and the report (`revamp-eval`).
 - `src/revamp/api/`, `src/revamp/dossier/`: the web service and the dossier export (`revamp-api`).
 - `scripts/fetch_benchmark_data.py`, `scripts/build_benchmark.py`, `scripts/score_benchmark.py`: the separate search benchmark.
+- `scripts/build_full_database.py`: downloads, builds and checks the full database.
 - `scripts/fit_linkage.py`: fits and scores the manufacturer lookups.
 - `scripts/mutate.py`: breaks one rule at a time and checks that a test fails.

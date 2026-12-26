@@ -475,7 +475,7 @@ export function App() {
       <main className="workspace-main">
         {!resolved && <div className="intro">
           <h1>Device explorer</h1>
-          <p>Search a sample of FDA adverse event reports as they stood on a date you choose.</p>
+          <p>Search FDA adverse event reports as they stood on a date you choose.</p>
         </div>}
         <div>
           <form className="lookup" onSubmit={handleResolveSubmit}>
@@ -490,7 +490,16 @@ export function App() {
             <button type="submit" className="btn btn-primary" disabled={resolving}>{resolving ? "Loading…" : "Inspect Device"}</button>
           </form>
           <div className="under-search">
-            <span>A sample of public FDA reports, gathered mostly around recalled devices. Don’t enter confidential complaint data.</span>
+            <span>
+              {health?.complete_years
+                ? `Every public FDA report on these three device types, ${health.complete_years.join("–")}. `
+                : "A sample of public FDA reports, gathered mostly around recalled devices. "}
+              {health && <>
+                {health.searchable_reports.toLocaleString()} can be searched.{" "}
+                {health.hidden_reports.toLocaleString()} are hidden because their text mentions a recall or correction.{" "}
+              </>}
+              Don’t enter confidential complaint data.
+            </span>
             {topEntities.length > 0 && <details className="pick">
               <summary>Top devices</summary>
               <div>{topEntities.map(item=>
@@ -514,7 +523,7 @@ export function App() {
                 No reports for {describeScope(missed.scope)} before {missed.asOfDate}
               </strong>
               <div className="watermark-banner-text">
-                This sample has none on file by that date. Choose a later date or go back.
+                None that can be searched were on file by that date. Choose a later date or go back.
               </div>
             </div>
             <button type="button" className="btn btn-secondary btn-sm"
@@ -559,7 +568,7 @@ export function App() {
 
         {resolved && resolved.entity.total_mdrs_as_of === 0 && (
           <div className="refresh-notice" role="status">
-            No reports in this sample for the selected device and date. Try a later date or another device.
+            No searchable reports for the selected device and date. Try a later date or another device.
           </div>
         )}
 
@@ -629,7 +638,7 @@ export function App() {
 
                   <div className="entity-kpi-row">
                     <div className="kpi-box">
-                      <div className="kpi-label">Reports in this sample</div>
+                      <div className="kpi-label">Searchable reports</div>
                       <div className="kpi-value">
                         {resolved.entity.total_mdrs_as_of.toLocaleString()}
                       </div>
@@ -783,7 +792,7 @@ export function App() {
             </nav>
             {/* 2 & 3. Timeline Chart + Linked Recalls */}
             <div className="two-col-grid" id="activity">
-              <TimelineChart timeline={resolved.timeline} recalls={resolved.linked_recalls} />
+              <TimelineChart complete={Boolean(health?.complete_years)} timeline={resolved.timeline} recalls={resolved.linked_recalls} />
               <RecallsPanel
                 recalls={resolved.linked_recalls}
                 activeAsOfDate={loadedAsOf}

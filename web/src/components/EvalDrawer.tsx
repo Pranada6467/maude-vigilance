@@ -67,9 +67,8 @@ function ComparisonTable({ rows }: { rows: EvalComparison[] }) {
         Scores are nDCG@10: 1.0 puts every matching report first. Track 1 searches only reports on
         file before the recall began, and Track 2 searches all of them. In the original candidates,
         matching reports cluster near the recall date, so sorting by date scores well on its own.
-        Date-matched candidates remove that advantage. The samples are small, and the test recalls
-        were also used to develop this ranking, so they no longer test it. The earlier ranking
-        scored higher on the 16 original recalls: 0.612 against 0.532.
+        Date-matched candidates remove that advantage. There are few recalls, and some were
+        also used to develop this ranking, so this is not a fresh test of it.
       </p>
       <div className="scroll-table" tabIndex={0}>
         <table className="data-table">

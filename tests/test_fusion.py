@@ -8,6 +8,7 @@ import pytest
 from revamp.db.sqlite_store import SQLiteRepository
 from revamp.ingest.maude import transform_maude_event
 from revamp.models import SearchFilters
+from revamp.retrieval import fusion
 from revamp.retrieval.embeddings import DeterministicHashEmbedder, backfill_embeddings
 from revamp.retrieval.fusion import combine, failure_wording, share_with_neighbors, standardize
 from revamp.retrieval.hybrid import HybridRetriever
@@ -204,3 +205,16 @@ def test_scores_of_reports_without_codes_stay_between_the_code_tiers(
     assert hits[0].mdr_report_key == "CODE"
     assert "negation_penalty" in hits[0].channel_scores
     assert hits[0].score > 1 > hits[1].score
+
+
+def test_a_large_ranking_is_worked_out_in_blocks_with_the_same_result(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    rng = np.random.default_rng(7)
+    texts = [str(i) for i in rng.integers(0, 90, 200)]
+    by_text = {text: rng.normal(size=16).astype(np.float32) for text in set(texts)}
+    vectors, scores = np.vstack([by_text[text] for text in texts]), rng.normal(size=200)
+    whole = share_with_neighbors(scores, vectors, texts)
+    monkeypatch.setattr(fusion, "_WHOLE_MATRIX", 10)
+    monkeypatch.setattr(fusion, "_BLOCK", 7)
+    assert share_with_neighbors(scores, vectors, texts) == pytest.approx(whole, abs=1e-5)

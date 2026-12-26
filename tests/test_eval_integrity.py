@@ -7,6 +7,7 @@ import hashlib
 import os
 from collections.abc import Iterator
 from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -26,7 +27,7 @@ from revamp.eval.gates import (
     evaluate_g4_span_grounding,
     resolve_oem_name_masked,
 )
-from revamp.eval.report import render_eval_markdown
+from revamp.eval.report import FULL, README_END, README_START, SAMPLE, render_eval_markdown
 from revamp.eval.runner import run_evaluation
 from revamp.ingest.maude import transform_maude_event
 from revamp.models import (
@@ -741,6 +742,8 @@ def _break_embedding(repo: Repository, key: str, defect: str) -> None:
     sha = repo.fetch_events_by_keys([key])[key].earliest_description_sha256
     if defect == "missing":
         _execute(repo, "DELETE FROM text_embeddings WHERE text_sha256 = %s", sha)
+        with repo._session() as session:  # As every writer does, so that readers look again.
+            repo.mark_changed(session)
     else:
         repo.upsert_embeddings({sha: [0.0] * 384})
 
@@ -786,6 +789,21 @@ def test_broken_positive_embedding_before_the_build_fails_g1_and_g3(
     g3, *_ = evaluate_g3_retrieval(dataset, _retriever(repo))
     assert g3.passed is False
     assert g3.details["unembedded_events"] == 1
+
+
+def test_a_wholly_redacted_narrative_needs_no_embedding(repo: Repository) -> None:
+    redacted = _events(300, 1, VENT_K, "NEWPORT")[0]
+    event = redacted.event.model_copy(
+        update={"earliest_description": "(B)(4)", "earliest_description_sha256": ""}
+    )
+    seeded = _events(100, 6, VENT_K, "NEWPORT", "90001") + _events(200, 9, VENT_K, "NEWPORT")
+    _seed_recall(
+        repo, "90001", [VENT_K], [*seeded, redacted.model_copy(update={"event": event})]
+    )
+    dataset = build_dual_track_dataset(repo)
+    assert not dataset.unembedded_event_ids
+    assert "300" not in dataset.track2_cases[0].candidate_pool_ids
+    assert evaluate_g1_dataset_integrity(dataset, repo).passed
 
 
 @pytest.mark.usefixtures("passing_uplift")
@@ -912,7 +930,8 @@ def test_truncated_sqlite_embedding_blob_does_not_crash_g3(tmp_path: Any) -> Non
             ")",
             (b"\x00" * 1535,),
         )
-        store._conn.commit()
+        with store._session() as session:
+            store.mark_changed(session)
 
         g1 = evaluate_g1_dataset_integrity(dataset, store)
         assert g1.passed is False
@@ -1271,6 +1290,37 @@ def test_publishing_refuses_uncommitted_code(monkeypatch: pytest.MonkeyPatch) ->
     monkeypatch.setattr(runner, "create_repository", lambda **_: pytest.fail("started a run"))
     result = CliRunner().invoke(runner.app, ["publish"])
     assert result.exit_code == 1 and "Commit first" in result.output
+
+
+@pytest.mark.parametrize("complete", [True, False])
+def test_each_database_has_its_own_published_run(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, complete: bool
+) -> None:
+    package = tmp_path / "src/revamp/eval"
+    package.mkdir(parents=True)
+    pages = {FULL: tmp_path / FULL.document, SAMPLE: tmp_path / SAMPLE.document}
+    for page in pages.values():
+        page.parent.mkdir(exist_ok=True)
+        page.write_text(f"Before\n{README_START}\nold\n{README_END}\nAfter\n", encoding="utf-8")
+    report = EvalReport(
+        run_id="eval-new",
+        created_at=datetime.now(UTC),
+        backend="sqlite",
+        passed_all_gates=True,
+        gates=[],
+    )
+    repo = SQLiteRepository(":memory:")  # As released, before the newest tables were added.
+    monkeypatch.setattr(runner, "_detect_git_state", lambda: ("abc1234", False))
+    monkeypatch.setattr(runner, "create_repository", lambda **_: repo)
+    monkeypatch.setattr(repo, "complete_years", lambda: (2019, 2025) if complete else None)
+    monkeypatch.setattr(runner, "run_evaluation", lambda *_args, **_kwargs: report)
+    monkeypatch.setattr(runner, "__file__", str(package / "runner.py"))
+    assert CliRunner().invoke(runner.app, ["publish"]).exit_code == 0
+    kept, other = (FULL, SAMPLE) if complete else (SAMPLE, FULL)
+    assert "eval-new" in pages[kept].read_text(encoding="utf-8")
+    assert "eval-new" in (package / kept.report).read_text(encoding="utf-8")
+    assert "old" in pages[other].read_text(encoding="utf-8")
+    assert not (package / other.report).exists()
 
 
 def test_evaluation_refuses_to_run_without_its_model(

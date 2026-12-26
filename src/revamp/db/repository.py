@@ -38,7 +38,11 @@ from revamp.models import (
 )
 
 # Written by evaluations and pilot usage rather than by ingestion, or only counts the writes.
-FINGERPRINT_EXCLUDED_TABLES: tuple[str, ...] = ("eval_runs", "usage_events", "data_revision")
+FINGERPRINT_EXCLUDED_TABLES: tuple[str, ...] = (
+    "eval_runs", "usage_events", "data_revision", "data_summary",
+)
+# The source of an ingestion run that loaded every FDA report of the years in its metadata.
+COMPLETE_SOURCE = "fda_maude:complete"
 # A Box H9 field that names only a firm and a date is linked to that firm's recalls this close by.
 H9_WINDOW = timedelta(days=45)
 
@@ -53,6 +57,16 @@ _EVENT_COLUMNS = (
 _MARKS_RE = re.compile("[®™©¿]")
 
 Row = Mapping[str, Any]
+
+
+class DataSummary(NamedTuple):
+    """What a visitor should know about the stored reports."""
+
+    fingerprint: str
+    searchable: int
+    hidden: int
+
+
 Scores = list[tuple[str, float]]
 
 
@@ -139,6 +153,9 @@ class Repository(ABC):
     quarantined reports and, when a cutoff date is given, those that were not on file by then.
     """
 
+    # The distinct stored names, by the columns they come from, and the revision they were read at.
+    _names_read: tuple[int, dict[tuple[str, ...], list[Row]]] = (-1, {})
+
     # --- What a backend supplies ---
 
     @abstractmethod
@@ -215,7 +232,45 @@ class Repository(ABC):
     def data_version(self) -> int:
         """Return how often fingerprinted data was written, a cheap sign that it may differ."""
         with self._session() as session:
-            rows = session.rows("SELECT revision FROM data_revision")
+            return self._revision(session)
+
+    def data_summary(self) -> DataSummary:
+        """Return the fingerprint and report counts, from the saved copy if no data changed since.
+
+        Working them out reads every row, about half a minute at 1.6 million reports. Like
+        `data_version`, the saved copy does not see edits made around this class.
+        """
+        version = self.data_version()
+        with self._session() as session:
+            saved = session.rows(
+                "SELECT fingerprint, searchable, hidden FROM data_summary WHERE revision = ?",
+                [version],
+            )
+        if saved:
+            return DataSummary(**saved[0])
+        # Data written from here on raises the revision, so this copy is then not used.
+        summary = DataSummary(self.data_sha256(), *self.count_events_by_quarantine())
+        with self._session() as session:
+            row = {"id": 1, "revision": version, **summary._asdict()}
+            self._upsert(session, "data_summary", ["id"], [row])
+        return summary
+
+    def complete_years(self) -> tuple[int, int] | None:
+        """Return the first and last year of which every FDA report is stored, if any."""
+        with self._session() as session:
+            runs = session.rows(
+                f"SELECT {self._column('metadata')} FROM ingest_runs "
+                "WHERE source = ? AND status = ? ORDER BY finished_at DESC LIMIT 1",
+                [COMPLETE_SOURCE, "completed"],
+            )
+        if not runs:
+            return None
+        first, last = runs[0]["metadata"]["years"]
+        return first, last
+
+    @staticmethod
+    def _revision(session: Session) -> int:
+        rows = session.rows("SELECT revision FROM data_revision")
         return rows[0]["revision"] if rows else 0
 
     @abstractmethod
@@ -230,6 +285,9 @@ class Repository(ABC):
     @abstractmethod
     def _index_text(self, session: Session, events: Sequence[Row]) -> None:
         """Update the keyword index after `events` were written."""
+
+    def refresh_statistics(self) -> None:  # noqa: B027
+        """Tell the query planner what is stored, after a load. PostgreSQL does this by itself."""
 
     # --- Writing ---
 
@@ -520,15 +578,28 @@ class Repository(ABC):
                 params += found
         return f"({' OR '.join(matches or ['1 = 0'])})"
 
-    @staticmethod
-    def _names_with(session: Session, part: str) -> dict[str, list[str]]:
+    def _distinct(self, session: Session, *columns: str) -> list[Row]:
+        """Return the distinct values of `columns` over all reports.
+
+        Finding them reads every report and one page asks many times, so they are kept until the
+        data changes. There are few: names repeat far more than reports do.
+        """
+        revision = self._revision(session)
+        if self._names_read[0] != revision:
+            self._names_read = (revision, {})
+        names = self._names_read[1]
+        if columns not in names:
+            names[columns] = session.rows(f"SELECT DISTINCT {', '.join(columns)} FROM maude_events")
+        return names[columns]
+
+    def _names_with(self, session: Session, part: str) -> dict[str, list[str]]:
         """Return the stored names that contain `part`, by column."""
         wanted = _plain(part)
         return {
             column: [
-                row["value"]
-                for row in session.rows(f"SELECT DISTINCT {column} AS value FROM maude_events")
-                if wanted in _stored_plain(row["value"] or "")
+                row[column]
+                for row in self._distinct(session, column)
+                if wanted in _stored_plain(row[column] or "")
             ]
             for column in _NAME_COLUMNS
         }
@@ -635,23 +706,33 @@ class Repository(ABC):
         codes = unique(clean(code).upper() for code in code_tokens)
         if not codes:
             return []
-        count, count_params, may_match, may_match_params = self._code_match(codes)
         with self._session() as session:
             where, params = self._matching(session, filters)
-            rows = session.rows(
-                f"""
-                SELECT mdr_report_key, score FROM (
-                    SELECT e.mdr_report_key, e.date_received, {count} AS score
-                    FROM maude_events e
-                    WHERE {may_match} AND {where}
-                ) matched
-                WHERE score > 0
-                ORDER BY score DESC, date_received DESC, mdr_report_key
-                LIMIT ?
-                """,
-                [*count_params, *may_match_params, *params, limit],
-            )
+            rows = self._code_rows(session, codes, where, params, limit)
             return [(row["mdr_report_key"], float(row["score"])) for row in rows]
+
+    def _code_rows(
+        self,
+        session: Session,
+        codes: Sequence[str],
+        where: str,
+        params: Sequence[Any],
+        limit: int,
+    ) -> list[Row]:
+        count, count_params, may_match, may_match_params = self._code_match(codes)
+        return session.rows(
+            f"""
+            SELECT mdr_report_key, score FROM (
+                SELECT e.mdr_report_key, e.date_received, {count} AS score
+                FROM maude_events e
+                WHERE {may_match} AND {where}
+            ) matched
+            WHERE score > 0
+            ORDER BY score DESC, date_received DESC, mdr_report_key
+            LIMIT ?
+            """,
+            [*count_params, *may_match_params, *params, limit],
+        )
 
     def get_missing_embedding_texts(self, limit: int = 1000) -> list[tuple[str, str]]:
         """Return `(text_sha256, earliest_description)` for texts that have no embedding yet."""
@@ -692,7 +773,7 @@ class Repository(ABC):
         short = words[0] if len(words) == 1 and len(words[0]) > 4 else ""
         owner = _alias_key(canonicalize_oem_name(short)) if short else ""
         with self._session() as session:
-            rows = session.rows("SELECT DISTINCT canonical_oem, raw_manufacturer FROM maude_events")
+            rows = self._distinct(session, "canonical_oem", "raw_manufacturer")
             filers = self._known_makers(session, unique(row["raw_manufacturer"] for row in rows))
             firms = sorted({row["canonical_oem"] for row in rows} | set(filers.values()))
             makers = [
@@ -719,7 +800,7 @@ class Repository(ABC):
                 # A name that reports use as a brand is a product, even if it is an alias too:
                 # "980 VENTILATOR" was once filed as the manufacturer.
                 if makers:
-                    brands = session.rows("SELECT DISTINCT brand_name FROM maude_events")
+                    brands = self._distinct(session, "brand_name")
                     if any(_alias_key(row["brand_name"]) in (key, plain) for row in brands):
                         return NameScope(name if key == plain else plain)
             if not makers:  # Recalls hold more legal names, such as "Philips North America".

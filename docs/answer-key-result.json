@@ -1,0 +1,1146 @@
+{
+ "same_fault": {
+  "recalls": 48,
+  "share_of_first_ten": {
+   "hybrid": 0.24,
+   "previous": 0.198,
+   "bm25": 0.175,
+   "dense": 0.181,
+   "newest": 0.004
+  },
+  "recalls_with_any_in_first_ten": {
+   "hybrid": 31,
+   "previous": 31,
+   "bm25": 30,
+   "dense": 26,
+   "newest": 2
+  },
+  "by_device_code": {
+   "FRN": {
+    "hybrid": 0.331,
+    "previous": 0.281,
+    "bm25": 0.25,
+    "dense": 0.294,
+    "newest": 0.006
+   },
+   "CBK": {
+    "hybrid": 0.294,
+    "previous": 0.225,
+    "bm25": 0.219,
+    "dense": 0.188,
+    "newest": 0.006
+   },
+   "OWB": {
+    "hybrid": 0.094,
+    "previous": 0.087,
+    "bm25": 0.056,
+    "dense": 0.062,
+    "newest": 0.0
+   }
+  },
+  "hybrid_minus": {
+   "previous": {
+    "lead": 0.042,
+    "by_recall": [
+     0.006,
+     0.081
+    ],
+    "by_firm": {
+     "firms": 21,
+     "low": 0.0024,
+     "high": 0.0814
+    }
+   },
+   "bm25": {
+    "lead": 0.065,
+    "by_recall": [
+     -0.002,
+     0.133
+    ],
+    "by_firm": {
+     "firms": 21,
+     "low": -0.0022,
+     "high": 0.1314
+    }
+   },
+   "dense": {
+    "lead": 0.058,
+    "by_recall": [
+     0.017,
+     0.104
+    ],
+    "by_firm": {
+     "firms": 21,
+     "low": 0.0178,
+     "high": 0.0976
+    }
+   },
+   "newest": {
+    "lead": 0.235,
+    "by_recall": [
+     0.154,
+     0.327
+    ],
+    "by_firm": {
+     "firms": 21,
+     "low": 0.15,
+     "high": 0.3304
+    }
+   }
+  },
+  "per_recall": [
+   {
+    "id": "87483",
+    "firm": "PACIFIC MEDICAL GROUP",
+    "product_code": "FRN",
+    "hybrid": 0.5,
+    "previous": 0.4,
+    "bm25": 0.1,
+    "dense": 0.3,
+    "newest": 0.0
+   },
+   {
+    "id": "96721",
+    "firm": "BAXTER",
+    "product_code": "FRN",
+    "hybrid": 0.0,
+    "previous": 0.0,
+    "bm25": 0.0,
+    "dense": 0.0,
+    "newest": 0.0
+   },
+   {
+    "id": "88701",
+    "firm": "SMITHS MEDICAL",
+    "product_code": "FRN",
+    "hybrid": 0.3,
+    "previous": 0.3,
+    "bm25": 0.2,
+    "dense": 0.3,
+    "newest": 0.0
+   },
+   {
+    "id": "94937",
+    "firm": "BECTON DICKINSON",
+    "product_code": "FRN",
+    "hybrid": 1.0,
+    "previous": 0.4,
+    "bm25": 0.9,
+    "dense": 0.3,
+    "newest": 0.0
+   },
+   {
+    "id": "92978",
+    "firm": "B BRAUN",
+    "product_code": "FRN",
+    "hybrid": 0.2,
+    "previous": 0.1,
+    "bm25": 0.1,
+    "dense": 0.1,
+    "newest": 0.1
+   },
+   {
+    "id": "97871",
+    "firm": "BECTON DICKINSON",
+    "product_code": "FRN",
+    "hybrid": 0.4,
+    "previous": 0.4,
+    "bm25": 0.4,
+    "dense": 0.4,
+    "newest": 0.0
+   },
+   {
+    "id": "82997",
+    "firm": "INFUTRONIX",
+    "product_code": "FRN",
+    "hybrid": 0.5,
+    "previous": 0.5,
+    "bm25": 0.1,
+    "dense": 0.6,
+    "newest": 0.0
+   },
+   {
+    "id": "82864",
+    "firm": "MOOG",
+    "product_code": "FRN",
+    "hybrid": 1.0,
+    "previous": 0.8,
+    "bm25": 0.9,
+    "dense": 0.8,
+    "newest": 0.0
+   },
+   {
+    "id": "94451",
+    "firm": "BAXTER",
+    "product_code": "FRN",
+    "hybrid": 0.1,
+    "previous": 0.1,
+    "bm25": 0.1,
+    "dense": 0.1,
+    "newest": 0.0
+   },
+   {
+    "id": "96822",
+    "firm": "BAXTER",
+    "product_code": "FRN",
+    "hybrid": 1.0,
+    "previous": 1.0,
+    "bm25": 0.2,
+    "dense": 1.0,
+    "newest": 0.0
+   },
+   {
+    "id": "85912",
+    "firm": "SMITHS MEDICAL",
+    "product_code": "FRN",
+    "hybrid": 0.0,
+    "previous": 0.0,
+    "bm25": 0.0,
+    "dense": 0.0,
+    "newest": 0.0
+   },
+   {
+    "id": "95287",
+    "firm": "SMITHS MEDICAL",
+    "product_code": "FRN",
+    "hybrid": 0.0,
+    "previous": 0.1,
+    "bm25": 0.0,
+    "dense": 0.2,
+    "newest": 0.0
+   },
+   {
+    "id": "85915",
+    "firm": "BECTON DICKINSON",
+    "product_code": "FRN",
+    "hybrid": 0.2,
+    "previous": 0.2,
+    "bm25": 1.0,
+    "dense": 0.4,
+    "newest": 0.0
+   },
+   {
+    "id": "84985",
+    "firm": "CME",
+    "product_code": "FRN",
+    "hybrid": 0.0,
+    "previous": 0.1,
+    "bm25": 0.0,
+    "dense": 0.1,
+    "newest": 0.0
+   },
+   {
+    "id": "85033",
+    "firm": "CME",
+    "product_code": "FRN",
+    "hybrid": 0.0,
+    "previous": 0.0,
+    "bm25": 0.0,
+    "dense": 0.0,
+    "newest": 0.0
+   },
+   {
+    "id": "96777",
+    "firm": "ICU MEDICAL",
+    "product_code": "FRN",
+    "hybrid": 0.1,
+    "previous": 0.1,
+    "bm25": 0.0,
+    "dense": 0.1,
+    "newest": 0.0
+   },
+   {
+    "id": "93476",
+    "firm": "PERCUSSIONAIRE",
+    "product_code": "CBK",
+    "hybrid": 0.0,
+    "previous": 0.0,
+    "bm25": 0.0,
+    "dense": 0.0,
+    "newest": 0.0
+   },
+   {
+    "id": "89820",
+    "firm": "MEDTRONIC",
+    "product_code": "CBK",
+    "hybrid": 0.4,
+    "previous": 0.2,
+    "bm25": 0.2,
+    "dense": 0.1,
+    "newest": 0.0
+   },
+   {
+    "id": "89366",
+    "firm": "VYAIRE MEDICAL",
+    "product_code": "CBK",
+    "hybrid": 1.0,
+    "previous": 0.6,
+    "bm25": 0.5,
+    "dense": 0.6,
+    "newest": 0.0
+   },
+   {
+    "id": "84406",
+    "firm": "PHILIPS",
+    "product_code": "CBK",
+    "hybrid": 0.1,
+    "previous": 0.0,
+    "bm25": 0.1,
+    "dense": 0.0,
+    "newest": 0.0
+   },
+   {
+    "id": "90076",
+    "firm": "GE HEALTHCARE",
+    "product_code": "CBK",
+    "hybrid": 0.2,
+    "previous": 0.1,
+    "bm25": 0.1,
+    "dense": 0.0,
+    "newest": 0.1
+   },
+   {
+    "id": "86643",
+    "firm": "MEDTRONIC",
+    "product_code": "CBK",
+    "hybrid": 0.2,
+    "previous": 0.1,
+    "bm25": 0.1,
+    "dense": 0.1,
+    "newest": 0.0
+   },
+   {
+    "id": "88987",
+    "firm": "MEDTRONIC",
+    "product_code": "CBK",
+    "hybrid": 0.6,
+    "previous": 0.5,
+    "bm25": 0.2,
+    "dense": 0.5,
+    "newest": 0.0
+   },
+   {
+    "id": "94671",
+    "firm": "HAMILTON MEDICAL",
+    "product_code": "CBK",
+    "hybrid": 0.0,
+    "previous": 0.0,
+    "bm25": 0.1,
+    "dense": 0.0,
+    "newest": 0.0
+   },
+   {
+    "id": "92873",
+    "firm": "HAMILTON MEDICAL",
+    "product_code": "CBK",
+    "hybrid": 0.2,
+    "previous": 0.2,
+    "bm25": 0.7,
+    "dense": 0.0,
+    "newest": 0.0
+   },
+   {
+    "id": "95398",
+    "firm": "BAXTER",
+    "product_code": "CBK",
+    "hybrid": 0.1,
+    "previous": 0.1,
+    "bm25": 0.1,
+    "dense": 0.0,
+    "newest": 0.0
+   },
+   {
+    "id": "91832",
+    "firm": "PHILIPS",
+    "product_code": "CBK",
+    "hybrid": 0.6,
+    "previous": 0.5,
+    "bm25": 0.5,
+    "dense": 0.6,
+    "newest": 0.0
+   },
+   {
+    "id": "88333",
+    "firm": "PHILIPS",
+    "product_code": "CBK",
+    "hybrid": 0.0,
+    "previous": 0.0,
+    "bm25": 0.1,
+    "dense": 0.0,
+    "newest": 0.0
+   },
+   {
+    "id": "93648",
+    "firm": "PERCUSSIONAIRE",
+    "product_code": "CBK",
+    "hybrid": 0.1,
+    "previous": 0.1,
+    "bm25": 0.1,
+    "dense": 0.1,
+    "newest": 0.0
+   },
+   {
+    "id": "93192",
+    "firm": "PERCUSSIONAIRE",
+    "product_code": "CBK",
+    "hybrid": 0.2,
+    "previous": 0.0,
+    "bm25": 0.0,
+    "dense": 0.0,
+    "newest": 0.0
+   },
+   {
+    "id": "88635",
+    "firm": "DRAEGERWERK",
+    "product_code": "CBK",
+    "hybrid": 0.1,
+    "previous": 0.5,
+    "bm25": 0.2,
+    "dense": 0.4,
+    "newest": 0.0
+   },
+   {
+    "id": "92482",
+    "firm": "HAMILTON MEDICAL",
+    "product_code": "CBK",
+    "hybrid": 0.9,
+    "previous": 0.7,
+    "bm25": 0.5,
+    "dense": 0.6,
+    "newest": 0.0
+   },
+   {
+    "id": "97135",
+    "firm": "SIEMENS HEALTHINEERS",
+    "product_code": "OWB",
+    "hybrid": 0.0,
+    "previous": 0.0,
+    "bm25": 0.0,
+    "dense": 0.0,
+    "newest": 0.0
+   },
+   {
+    "id": "96962",
+    "firm": "PHILIPS",
+    "product_code": "OWB",
+    "hybrid": 0.3,
+    "previous": 0.2,
+    "bm25": 0.2,
+    "dense": 0.1,
+    "newest": 0.0
+   },
+   {
+    "id": "83477",
+    "firm": "PHILIPS",
+    "product_code": "OWB",
+    "hybrid": 0.2,
+    "previous": 0.3,
+    "bm25": 0.0,
+    "dense": 0.2,
+    "newest": 0.0
+   },
+   {
+    "id": "87039",
+    "firm": "PHILIPS",
+    "product_code": "OWB",
+    "hybrid": 0.0,
+    "previous": 0.0,
+    "bm25": 0.0,
+    "dense": 0.0,
+    "newest": 0.0
+   },
+   {
+    "id": "91383",
+    "firm": "SIEMENS HEALTHINEERS",
+    "product_code": "OWB",
+    "hybrid": 0.1,
+    "previous": 0.1,
+    "bm25": 0.2,
+    "dense": 0.0,
+    "newest": 0.0
+   },
+   {
+    "id": "97045",
+    "firm": "MEDTRONIC",
+    "product_code": "OWB",
+    "hybrid": 0.0,
+    "previous": 0.0,
+    "bm25": 0.0,
+    "dense": 0.0,
+    "newest": 0.0
+   },
+   {
+    "id": "94566",
+    "firm": "MEDTRONIC",
+    "product_code": "OWB",
+    "hybrid": 0.6,
+    "previous": 0.5,
+    "bm25": 0.1,
+    "dense": 0.5,
+    "newest": 0.0
+   },
+   {
+    "id": "97589",
+    "firm": "CANON MEDICAL",
+    "product_code": "OWB",
+    "hybrid": 0.0,
+    "previous": 0.0,
+    "bm25": 0.0,
+    "dense": 0.0,
+    "newest": 0.0
+   },
+   {
+    "id": "89253",
+    "firm": "SHIMADZU",
+    "product_code": "OWB",
+    "hybrid": 0.0,
+    "previous": 0.0,
+    "bm25": 0.0,
+    "dense": 0.0,
+    "newest": 0.0
+   },
+   {
+    "id": "92230",
+    "firm": "NRT X RAY A S",
+    "product_code": "OWB",
+    "hybrid": 0.1,
+    "previous": 0.1,
+    "bm25": 0.1,
+    "dense": 0.1,
+    "newest": 0.0
+   },
+   {
+    "id": "85416",
+    "firm": "SHIMADZU",
+    "product_code": "OWB",
+    "hybrid": 0.0,
+    "previous": 0.0,
+    "bm25": 0.0,
+    "dense": 0.0,
+    "newest": 0.0
+   },
+   {
+    "id": "86846",
+    "firm": "SHIMADZU",
+    "product_code": "OWB",
+    "hybrid": 0.1,
+    "previous": 0.1,
+    "bm25": 0.2,
+    "dense": 0.0,
+    "newest": 0.0
+   },
+   {
+    "id": "92504",
+    "firm": "GE HEALTHCARE",
+    "product_code": "OWB",
+    "hybrid": 0.0,
+    "previous": 0.0,
+    "bm25": 0.0,
+    "dense": 0.0,
+    "newest": 0.0
+   },
+   {
+    "id": "89673",
+    "firm": "VOLCANO",
+    "product_code": "OWB",
+    "hybrid": 0.0,
+    "previous": 0.0,
+    "bm25": 0.0,
+    "dense": 0.0,
+    "newest": 0.0
+   },
+   {
+    "id": "87322",
+    "firm": "CANON MEDICAL",
+    "product_code": "OWB",
+    "hybrid": 0.1,
+    "previous": 0.1,
+    "bm25": 0.1,
+    "dense": 0.1,
+    "newest": 0.0
+   },
+   {
+    "id": "94305",
+    "firm": "GE HEALTHCARE",
+    "product_code": "OWB",
+    "hybrid": 0.0,
+    "previous": 0.0,
+    "bm25": 0.0,
+    "dense": 0.0,
+    "newest": 0.0
+   }
+  ]
+ },
+ "related": {
+  "recalls": 48,
+  "share_of_first_ten": {
+   "hybrid": 0.504,
+   "previous": 0.496,
+   "bm25": 0.494,
+   "dense": 0.458,
+   "newest": 0.025
+  },
+  "recalls_with_any_in_first_ten": {
+   "hybrid": 41,
+   "previous": 42,
+   "bm25": 39,
+   "dense": 39,
+   "newest": 8
+  },
+  "by_device_code": {
+   "FRN": {
+    "hybrid": 0.713,
+    "previous": 0.731,
+    "bm25": 0.719,
+    "dense": 0.713,
+    "newest": 0.05
+   },
+   "CBK": {
+    "hybrid": 0.531,
+    "previous": 0.494,
+    "bm25": 0.519,
+    "dense": 0.419,
+    "newest": 0.025
+   },
+   "OWB": {
+    "hybrid": 0.269,
+    "previous": 0.263,
+    "bm25": 0.244,
+    "dense": 0.244,
+    "newest": 0.0
+   }
+  },
+  "hybrid_minus": {
+   "previous": {
+    "lead": 0.008,
+    "by_recall": [
+     -0.038,
+     0.052
+    ],
+    "by_firm": {
+     "firms": 21,
+     "low": -0.039,
+     "high": 0.0489
+    }
+   },
+   "bm25": {
+    "lead": 0.01,
+    "by_recall": [
+     -0.077,
+     0.098
+    ],
+    "by_firm": {
+     "firms": 21,
+     "low": -0.0902,
+     "high": 0.1054
+    }
+   },
+   "dense": {
+    "lead": 0.046,
+    "by_recall": [
+     -0.004,
+     0.098
+    ],
+    "by_firm": {
+     "firms": 21,
+     "low": -0.01,
+     "high": 0.0941
+    }
+   },
+   "newest": {
+    "lead": 0.479,
+    "by_recall": [
+     0.379,
+     0.583
+    ],
+    "by_firm": {
+     "firms": 21,
+     "low": 0.3837,
+     "high": 0.5674
+    }
+   }
+  },
+  "per_recall": [
+   {
+    "id": "87483",
+    "firm": "PACIFIC MEDICAL GROUP",
+    "product_code": "FRN",
+    "hybrid": 1.0,
+    "previous": 0.8,
+    "bm25": 0.9,
+    "dense": 0.8,
+    "newest": 0.0
+   },
+   {
+    "id": "96721",
+    "firm": "BAXTER",
+    "product_code": "FRN",
+    "hybrid": 0.6,
+    "previous": 0.5,
+    "bm25": 0.0,
+    "dense": 0.6,
+    "newest": 0.1
+   },
+   {
+    "id": "88701",
+    "firm": "SMITHS MEDICAL",
+    "product_code": "FRN",
+    "hybrid": 0.6,
+    "previous": 0.8,
+    "bm25": 0.9,
+    "dense": 0.8,
+    "newest": 0.1
+   },
+   {
+    "id": "94937",
+    "firm": "BECTON DICKINSON",
+    "product_code": "FRN",
+    "hybrid": 1.0,
+    "previous": 0.9,
+    "bm25": 1.0,
+    "dense": 0.9,
+    "newest": 0.0
+   },
+   {
+    "id": "92978",
+    "firm": "B BRAUN",
+    "product_code": "FRN",
+    "hybrid": 0.7,
+    "previous": 0.6,
+    "bm25": 0.3,
+    "dense": 0.6,
+    "newest": 0.1
+   },
+   {
+    "id": "97871",
+    "firm": "BECTON DICKINSON",
+    "product_code": "FRN",
+    "hybrid": 0.8,
+    "previous": 0.8,
+    "bm25": 0.9,
+    "dense": 0.7,
+    "newest": 0.0
+   },
+   {
+    "id": "82997",
+    "firm": "INFUTRONIX",
+    "product_code": "FRN",
+    "hybrid": 1.0,
+    "previous": 1.0,
+    "bm25": 0.3,
+    "dense": 1.0,
+    "newest": 0.0
+   },
+   {
+    "id": "82864",
+    "firm": "MOOG",
+    "product_code": "FRN",
+    "hybrid": 1.0,
+    "previous": 1.0,
+    "bm25": 1.0,
+    "dense": 1.0,
+    "newest": 0.0
+   },
+   {
+    "id": "94451",
+    "firm": "BAXTER",
+    "product_code": "FRN",
+    "hybrid": 0.5,
+    "previous": 0.6,
+    "bm25": 0.9,
+    "dense": 0.3,
+    "newest": 0.0
+   },
+   {
+    "id": "96822",
+    "firm": "BAXTER",
+    "product_code": "FRN",
+    "hybrid": 1.0,
+    "previous": 1.0,
+    "bm25": 0.9,
+    "dense": 1.0,
+    "newest": 0.0
+   },
+   {
+    "id": "85912",
+    "firm": "SMITHS MEDICAL",
+    "product_code": "FRN",
+    "hybrid": 0.3,
+    "previous": 0.4,
+    "bm25": 0.7,
+    "dense": 0.4,
+    "newest": 0.0
+   },
+   {
+    "id": "95287",
+    "firm": "SMITHS MEDICAL",
+    "product_code": "FRN",
+    "hybrid": 0.7,
+    "previous": 0.7,
+    "bm25": 1.0,
+    "dense": 0.7,
+    "newest": 0.0
+   },
+   {
+    "id": "85915",
+    "firm": "BECTON DICKINSON",
+    "product_code": "FRN",
+    "hybrid": 0.2,
+    "previous": 0.7,
+    "bm25": 1.0,
+    "dense": 0.7,
+    "newest": 0.0
+   },
+   {
+    "id": "84985",
+    "firm": "CME",
+    "product_code": "FRN",
+    "hybrid": 0.5,
+    "previous": 0.7,
+    "bm25": 0.9,
+    "dense": 0.7,
+    "newest": 0.1
+   },
+   {
+    "id": "85033",
+    "firm": "CME",
+    "product_code": "FRN",
+    "hybrid": 1.0,
+    "previous": 0.9,
+    "bm25": 0.8,
+    "dense": 0.9,
+    "newest": 0.4
+   },
+   {
+    "id": "96777",
+    "firm": "ICU MEDICAL",
+    "product_code": "FRN",
+    "hybrid": 0.5,
+    "previous": 0.3,
+    "bm25": 0.0,
+    "dense": 0.3,
+    "newest": 0.0
+   },
+   {
+    "id": "93476",
+    "firm": "PERCUSSIONAIRE",
+    "product_code": "CBK",
+    "hybrid": 0.0,
+    "previous": 0.1,
+    "bm25": 0.0,
+    "dense": 0.1,
+    "newest": 0.0
+   },
+   {
+    "id": "89820",
+    "firm": "MEDTRONIC",
+    "product_code": "CBK",
+    "hybrid": 0.6,
+    "previous": 0.3,
+    "bm25": 0.4,
+    "dense": 0.2,
+    "newest": 0.0
+   },
+   {
+    "id": "89366",
+    "firm": "VYAIRE MEDICAL",
+    "product_code": "CBK",
+    "hybrid": 1.0,
+    "previous": 0.7,
+    "bm25": 0.8,
+    "dense": 0.7,
+    "newest": 0.0
+   },
+   {
+    "id": "84406",
+    "firm": "PHILIPS",
+    "product_code": "CBK",
+    "hybrid": 0.9,
+    "previous": 0.7,
+    "bm25": 0.7,
+    "dense": 0.4,
+    "newest": 0.2
+   },
+   {
+    "id": "90076",
+    "firm": "GE HEALTHCARE",
+    "product_code": "CBK",
+    "hybrid": 0.8,
+    "previous": 0.5,
+    "bm25": 0.3,
+    "dense": 0.4,
+    "newest": 0.1
+   },
+   {
+    "id": "86643",
+    "firm": "MEDTRONIC",
+    "product_code": "CBK",
+    "hybrid": 0.6,
+    "previous": 0.6,
+    "bm25": 0.9,
+    "dense": 0.5,
+    "newest": 0.0
+   },
+   {
+    "id": "88987",
+    "firm": "MEDTRONIC",
+    "product_code": "CBK",
+    "hybrid": 1.0,
+    "previous": 1.0,
+    "bm25": 0.6,
+    "dense": 1.0,
+    "newest": 0.0
+   },
+   {
+    "id": "94671",
+    "firm": "HAMILTON MEDICAL",
+    "product_code": "CBK",
+    "hybrid": 0.3,
+    "previous": 0.2,
+    "bm25": 0.9,
+    "dense": 0.0,
+    "newest": 0.0
+   },
+   {
+    "id": "92873",
+    "firm": "HAMILTON MEDICAL",
+    "product_code": "CBK",
+    "hybrid": 0.2,
+    "previous": 0.3,
+    "bm25": 0.7,
+    "dense": 0.1,
+    "newest": 0.0
+   },
+   {
+    "id": "95398",
+    "firm": "BAXTER",
+    "product_code": "CBK",
+    "hybrid": 0.1,
+    "previous": 0.1,
+    "bm25": 0.1,
+    "dense": 0.0,
+    "newest": 0.0
+   },
+   {
+    "id": "91832",
+    "firm": "PHILIPS",
+    "product_code": "CBK",
+    "hybrid": 1.0,
+    "previous": 0.8,
+    "bm25": 1.0,
+    "dense": 0.8,
+    "newest": 0.1
+   },
+   {
+    "id": "88333",
+    "firm": "PHILIPS",
+    "product_code": "CBK",
+    "hybrid": 0.1,
+    "previous": 0.2,
+    "bm25": 0.2,
+    "dense": 0.2,
+    "newest": 0.0
+   },
+   {
+    "id": "93648",
+    "firm": "PERCUSSIONAIRE",
+    "product_code": "CBK",
+    "hybrid": 0.1,
+    "previous": 0.1,
+    "bm25": 0.1,
+    "dense": 0.1,
+    "newest": 0.0
+   },
+   {
+    "id": "93192",
+    "firm": "PERCUSSIONAIRE",
+    "product_code": "CBK",
+    "hybrid": 0.6,
+    "previous": 0.6,
+    "bm25": 0.3,
+    "dense": 0.7,
+    "newest": 0.0
+   },
+   {
+    "id": "88635",
+    "firm": "DRAEGERWERK",
+    "product_code": "CBK",
+    "hybrid": 0.2,
+    "previous": 0.8,
+    "bm25": 0.3,
+    "dense": 0.7,
+    "newest": 0.0
+   },
+   {
+    "id": "92482",
+    "firm": "HAMILTON MEDICAL",
+    "product_code": "CBK",
+    "hybrid": 1.0,
+    "previous": 0.9,
+    "bm25": 1.0,
+    "dense": 0.8,
+    "newest": 0.0
+   },
+   {
+    "id": "97135",
+    "firm": "SIEMENS HEALTHINEERS",
+    "product_code": "OWB",
+    "hybrid": 0.1,
+    "previous": 0.1,
+    "bm25": 0.0,
+    "dense": 0.1,
+    "newest": 0.0
+   },
+   {
+    "id": "96962",
+    "firm": "PHILIPS",
+    "product_code": "OWB",
+    "hybrid": 1.0,
+    "previous": 0.9,
+    "bm25": 0.8,
+    "dense": 0.9,
+    "newest": 0.0
+   },
+   {
+    "id": "83477",
+    "firm": "PHILIPS",
+    "product_code": "OWB",
+    "hybrid": 0.4,
+    "previous": 0.6,
+    "bm25": 0.0,
+    "dense": 0.5,
+    "newest": 0.0
+   },
+   {
+    "id": "87039",
+    "firm": "PHILIPS",
+    "product_code": "OWB",
+    "hybrid": 0.0,
+    "previous": 0.0,
+    "bm25": 0.0,
+    "dense": 0.0,
+    "newest": 0.0
+   },
+   {
+    "id": "91383",
+    "firm": "SIEMENS HEALTHINEERS",
+    "product_code": "OWB",
+    "hybrid": 0.1,
+    "previous": 0.1,
+    "bm25": 0.3,
+    "dense": 0.0,
+    "newest": 0.0
+   },
+   {
+    "id": "97045",
+    "firm": "MEDTRONIC",
+    "product_code": "OWB",
+    "hybrid": 0.0,
+    "previous": 0.0,
+    "bm25": 0.2,
+    "dense": 0.0,
+    "newest": 0.0
+   },
+   {
+    "id": "94566",
+    "firm": "MEDTRONIC",
+    "product_code": "OWB",
+    "hybrid": 0.8,
+    "previous": 0.7,
+    "bm25": 0.5,
+    "dense": 0.7,
+    "newest": 0.0
+   },
+   {
+    "id": "97589",
+    "firm": "CANON MEDICAL",
+    "product_code": "OWB",
+    "hybrid": 0.0,
+    "previous": 0.0,
+    "bm25": 0.0,
+    "dense": 0.0,
+    "newest": 0.0
+   },
+   {
+    "id": "89253",
+    "firm": "SHIMADZU",
+    "product_code": "OWB",
+    "hybrid": 0.0,
+    "previous": 0.0,
+    "bm25": 0.2,
+    "dense": 0.0,
+    "newest": 0.0
+   },
+   {
+    "id": "92230",
+    "firm": "NRT X RAY A S",
+    "product_code": "OWB",
+    "hybrid": 0.1,
+    "previous": 0.1,
+    "bm25": 0.4,
+    "dense": 0.1,
+    "newest": 0.0
+   },
+   {
+    "id": "85416",
+    "firm": "SHIMADZU",
+    "product_code": "OWB",
+    "hybrid": 0.1,
+    "previous": 0.1,
+    "bm25": 0.2,
+    "dense": 0.1,
+    "newest": 0.0
+   },
+   {
+    "id": "86846",
+    "firm": "SHIMADZU",
+    "product_code": "OWB",
+    "hybrid": 0.2,
+    "previous": 0.2,
+    "bm25": 0.3,
+    "dense": 0.1,
+    "newest": 0.0
+   },
+   {
+    "id": "92504",
+    "firm": "GE HEALTHCARE",
+    "product_code": "OWB",
+    "hybrid": 0.0,
+    "previous": 0.0,
+    "bm25": 0.0,
+    "dense": 0.0,
+    "newest": 0.0
+   },
+   {
+    "id": "89673",
+    "firm": "VOLCANO",
+    "product_code": "OWB",
+    "hybrid": 0.0,
+    "previous": 0.0,
+    "bm25": 0.0,
+    "dense": 0.0,
+    "newest": 0.0
+   },
+   {
+    "id": "87322",
+    "firm": "CANON MEDICAL",
+    "product_code": "OWB",
+    "hybrid": 0.9,
+    "previous": 0.8,
+    "bm25": 0.5,
+    "dense": 0.9,
+    "newest": 0.0
+   },
+   {
+    "id": "94305",
+    "firm": "GE HEALTHCARE",
+    "product_code": "OWB",
+    "hybrid": 0.6,
+    "previous": 0.6,
+    "bm25": 0.5,
+    "dense": 0.5,
+    "newest": 0.0
+   }
+  ]
+ }
+}

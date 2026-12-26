@@ -32,7 +32,7 @@ from revamp.dossier.renderer import (
     render_html,
     render_markdown,
 )
-from revamp.eval.report import load_published_report
+from revamp.eval.report import load_published_reports
 from revamp.evidence import VALID_PRODUCT_CODES, load_device_evidence
 from revamp.ingest.codes import query_codes
 from revamp.models import (
@@ -71,20 +71,17 @@ def _get_retriever(request: Request) -> Any:
     return retriever
 
 
-def _get_eval_report(request: Request) -> EvalReport | None:
-    """Return the published run, else the latest stored one, if it scored exactly this data."""
+def _get_eval_report(request: Request, fingerprint: str | None = None) -> EvalReport | None:
+    """Return a published run, else the latest stored one, if it scored exactly this data."""
     state = request.app.state
     repo = _get_repo(request)
-    if not hasattr(state, "published_eval"):
-        state.published_eval = load_published_report()
-    candidates = [run for run in (state.published_eval, repo.get_latest_eval_run()) if run]
+    if not hasattr(state, "published_evals"):
+        state.published_evals = load_published_reports()
+    candidates = [run for run in (*state.published_evals, repo.get_latest_eval_run()) if run]
     if not candidates:
         return None
-    # Hashing the data takes about a second, so do it again only after something was written.
-    version = repo.data_version()
-    if getattr(state, "data_mark", ("", ""))[0] != version:
-        state.data_mark = (version, repo.data_sha256())
-    return next((run for run in candidates if run.db_sha256 == state.data_mark[1]), None)
+    served = fingerprint or repo.data_summary().fingerprint
+    return next((run for run in candidates if run.db_sha256 == served), None)
 
 
 def _is_chrome_available(settings: Settings) -> bool:
@@ -150,7 +147,9 @@ def get_health(request: Request) -> HealthResponse:
     repo = _get_repo(request)
     settings = _get_settings(request)
 
-    latest_eval = _get_eval_report(request)
+    data = repo.data_summary()
+    years = repo.complete_years()
+    latest_eval = _get_eval_report(request, data.fingerprint)
     eval_summary: dict[str, Any] | None = None
     if latest_eval is not None:
         eval_summary = {
@@ -168,6 +167,9 @@ def get_health(request: Request) -> HealthResponse:
         chrome_available=_is_chrome_available(settings),
         latest_eval_summary=eval_summary,
         top_entity_count=len(top_entities),
+        searchable_reports=data.searchable,
+        hidden_reports=data.hidden,
+        complete_years=list(years) if years else None,
     )
 
 

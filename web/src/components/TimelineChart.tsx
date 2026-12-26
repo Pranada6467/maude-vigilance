@@ -4,6 +4,8 @@ import type { LinkedRecallSummary, TimelineBucket } from "../types";
 interface TimelineChartProps {
   timeline: TimelineBucket[];
   recalls: LinkedRecallSummary[];
+  /** Every FDA report is stored, rather than a sample. */
+  complete?: boolean;
 }
 
 type Granularity = "monthly" | "quarterly";
@@ -39,7 +41,7 @@ function recallPeriodForGranularity(initDate: string, granularity: Granularity):
   return `${year}-Q${q}`;
 }
 
-export function TimelineChart({ timeline, recalls }: TimelineChartProps) {
+export function TimelineChart({ timeline, recalls, complete = false }: TimelineChartProps) {
   const [granularity, setGranularity] = useState<Granularity>("monthly");
   const [hoveredPeriod, setHoveredPeriod] = useState<string | null>(null);
 
@@ -85,9 +87,12 @@ export function TimelineChart({ timeline, recalls }: TimelineChartProps) {
     <section className="panel" aria-label="Failure-Mode Timeline">
       <div className="panel-header">
         <div>
-          <h2 className="panel-title">Reports in this sample</h2>
+          <h2 className="panel-title">Searchable reports</h2>
           <div className="panel-subtitle">
-            By month received. The sample favours recalled devices, so a rise or gap here may not exist in the full FDA data.
+            By month received.{" "}
+            {complete
+              ? "Reports that mention a recall or correction are hidden, so a dip here may not exist in the full FDA data."
+              : "The sample favours recalled devices, so a rise or gap here may not exist in the full FDA data."}
           </div>
         </div>
         <div className="segmented" role="group" aria-label="Timeline granularity">
@@ -111,7 +116,7 @@ export function TimelineChart({ timeline, recalls }: TimelineChartProps) {
       <div className="panel-body">
         {series.length === 0 ? (
           <div className="muted-note">
-            No reports in this sample before the selected date.
+            No searchable reports before the selected date.
           </div>
         ) : (
           <div className="chart-wrap">
@@ -119,7 +124,7 @@ export function TimelineChart({ timeline, recalls }: TimelineChartProps) {
               width="100%"
               viewBox={`0 0 ${svgW} ${svgH}`}
               role="group"
-              aria-label="Reports in this sample by date received"
+              aria-label="Searchable reports by date received"
             >
               {[0, 0.5, 1].map((frac) => {
                 const y = padT + plotH * (1 - frac);

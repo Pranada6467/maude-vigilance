@@ -13,7 +13,7 @@ The figures behind this page are in [README.md](../README.md) (evaluation) and [
 
 ## What the data can and cannot show
 
-The sample is small and was gathered mostly around devices that were later recalled. It cannot give failure rates, compare manufacturers, or show that a recall could have been predicted.
+The live demo has every report FDA received from 2019 to 2025 on these devices. Two thirds are hidden because their text mentions a recall or correction. Reports do not say how many devices are in use, so they cannot give failure rates, compare manufacturers, or show that a recall could have been predicted.
 
 ## Four problems in the public data
 

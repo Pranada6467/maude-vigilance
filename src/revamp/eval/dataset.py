@@ -14,7 +14,7 @@ import random
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field, replace
-from datetime import date
+from datetime import date, timedelta
 from typing import Literal
 
 from revamp.db.repository import Repository
@@ -316,13 +316,14 @@ def fetch_scope_events(
     """Fetch every event under `scope` with no row cap.
 
     An event is searchable when it has a narrative and a usable embedding for it. Events without
-    a narrative are left out, since no embedding is expected for them.
+    a narrative are left out, since no embedding is expected for them. That includes one that FDA
+    redacted entirely, such as "(b)(4)", which ingestion marks by leaving its text hash empty.
     """
     total = repo.count_asof_events(scope)
     events = {
         ev.mdr_report_key: ev
         for ev in repo.get_asof_events(scope, limit=total)
-        if ev.earliest_description.strip()
+        if ev.earliest_description_sha256
     }
     usable = repo.get_usable_embedding_hashes(
         [ev.earliest_description_sha256 for ev in events.values()], embedding_dim
@@ -345,16 +346,16 @@ def date_matched_case(
             repo, case_search_scope(case), embedding_dim=embedding_dim
         ).searchable.items()
     }
-    unused = received.keys() - case.positive_ids
+    unused: dict[date, list[str]] = defaultdict(list)
+    for key in sorted(received.keys() - case.positive_ids, reverse=True):
+        unused[received[key]].append(key)  # The first key of a day is last, where pop() takes it.
     pairs: dict[str, str] = {}
     for positive in sorted(case.positive_ids & received.keys(), key=lambda k: (received[k], k)):
-        gap, partner = min(
-            ((abs((received[key] - received[positive]).days), key) for key in unused),
-            default=(DATE_MATCH_WINDOW_DAYS + 1, ""),
-        )
-        if gap <= DATE_MATCH_WINDOW_DAYS:
-            pairs[positive] = partner
-            unused.discard(partner)
+        for gap in range(DATE_MATCH_WINDOW_DAYS + 1):
+            days = [received[positive] + timedelta(days=days) for days in (-gap, gap)]
+            if on_file := [day for day in days if unused.get(day)]:
+                pairs[positive] = unused[min(on_file, key=lambda day: unused[day][-1])].pop()
+                break
     return replace(
         case,
         positive_ids=set(pairs),

@@ -444,7 +444,7 @@
         <span class="mono">{{ generated_utc }}</span>
       </div>
       <div class="meta-row">
-        <span class="meta-label">Reports in sample</span>
+        <span class="meta-label">Searchable reports</span>
         <span class="mono">{{ "{:,}".format(payload.entity.total_mdrs_as_of) }}</span>
       </div>
     </div>
@@ -476,9 +476,9 @@
       <div class="exec-meta-sub">{{ quote_check }}</div>
     </div>
     <div class="exec-meta-cell">
-      <div class="exec-meta-label">Reports In This Sample</div>
+      <div class="exec-meta-label">Searchable Reports</div>
       <div class="exec-meta-value mono">{{ "{:,}".format(payload.entity.total_mdrs_as_of) }}</div>
-      <div class="exec-meta-sub">A recall-selected sample, not an FDA total</div>
+      <div class="exec-meta-sub">Not an FDA total, see the data caveats</div>
     </div>
   </section>
 
@@ -629,7 +629,7 @@
   </section>
 
   <section>
-    <h2>4. Reports In This Sample By Month Received</h2>
+    <h2>4. Searchable Reports By Month Received</h2>
     {% if payload.timeline %}
     <div class="chart-box">
       {% set buckets = payload.timeline[-36:] %}
@@ -638,7 +638,7 @@
       {% set chart_h = 110 %}
       {% set bar_step = (chart_w / n_bars) if n_bars > 0 else 20 %}
       {% set bar_w = (bar_step * 0.68) if bar_step > 4 else 2 %}
-      <svg width="100%" viewBox="0 0 680 142" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Reports in this sample by month received">
+      <svg width="100%" viewBox="0 0 680 142" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Searchable reports by month received">
         <line x1="10" y1="{{ chart_h + 10 }}" x2="{{ chart_w + 10 }}" y2="{{ chart_h + 10 }}" stroke="#cbd5e1" stroke-width="1" />
         {% for b in buckets %}
           {% set h = ((b.count / max_timeline_count) * chart_h) %}
@@ -656,7 +656,7 @@
       <thead>
         <tr>
           <th style="width: 18%;">Period</th>
-          <th class="num" style="width: 16%;">Reports In Sample</th>
+          <th class="num" style="width: 16%;">Searchable Reports</th>
           <th>Event Type Breakdown</th>
         </tr>
       </thead>
@@ -675,7 +675,7 @@
       </tbody>
     </table>
     {% else %}
-      <div class="empty-note">No reports in this sample before the cutoff.</div>
+      <div class="empty-note">No searchable reports before the cutoff.</div>
     {% endif %}
   </section>
 

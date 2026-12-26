@@ -2,15 +2,15 @@
 
 Every claim and rule in MAUDE Vigilance, the check behind it, and what the check found. The tests named here run with `uv run pytest`. `tests/test_claims.py` fails if this page names a test or file that does not exist.
 
-Three results are plain failures or open questions: gate G2 fails, gate G3 is inconclusive, and the manufacturer lookup missed its target. [README.md](../README.md#evaluation) has the current figures, and [BENCHMARK.md](BENCHMARK.md) has the separate benchmark.
+Three results fall short: on the full database gate G2 fails, search shows no clear lead over date order before a recall (Track 1), and the manufacturer lookup missed its target. [README.md](../README.md#evaluation) has the current figures, and [BENCHMARK.md](BENCHMARK.md) has the separate benchmark.
 
 ## What the page, documents and dossier say
 
 | Claim | Check | Result |
 | --- | --- | --- |
-| The data is a small sample gathered around recalls | `test_every_surface_that_shows_counts_says_the_reports_are_a_sample` | Holds. README, API, dossier and web pages all say so. |
+| The page says whether its data is every report or a sample gathered around recalls | `test_every_surface_that_shows_counts_says_the_reports_are_a_sample` | Holds. README, API, dossier and web pages all do. |
 | Sizes, dates and FDA totals in README and SPEC | `test_documents_quote_the_measured_facts`, `test_the_facts_are_still_true_of_the_released_database` | Holds. `scripts/measure_facts.py` writes them. The database is measured again when it is present. The FDA totals are a dated snapshot and need the network to refresh. |
-| README evaluation is the published run | `test_readme_shows_exactly_the_published_run`, `test_publishing_refuses_uncommitted_code` | Holds. |
+| README evaluation is the published run | `test_each_page_shows_exactly_its_published_run`, `test_publishing_refuses_uncommitted_code` | Holds. |
 | The app shows an evaluation only for the data it serves | `test_published_run_is_served_only_for_the_data_it_scored` | Holds. |
 | Missing months are shown as zero | `test_timeline_keeps_empty_months_and_never_changes_a_count` | Holds. The old chart skipped them. |
 | Every quote is an exact piece of its report | `test_a_quote_that_differs_by_one_character_is_not_exact`, `test_quotes_are_rechecked_against_the_report_they_cite`, `test_an_inexact_quote_is_never_shown` | Holds. An exact quote shows what the report says, not that it is true. |
@@ -30,7 +30,7 @@ Three results are plain failures or open questions: gate G2 fails, gate G3 is in
 | A report received on the cutoff day is excluded | `test_g0_exact_cutoff_date_and_watermark_plus_one_excluded_across_repo_and_retriever` | Holds. |
 | A date typed in a query can only move the cutoff earlier | `test_deterministic_parser_never_widens_caller_as_of_date` | Holds for the phrasings tested. |
 | Choices made in the form beat words in the query | `test_query_cannot_replace_explicit_entity_or_event_scope` | Holds. |
-| Text keys rise with time | `test_the_facts_are_still_true_of_the_released_database` | **False.** On 1,083 of 1,312 days some key is lower than one from an earlier day. The limit is now called an estimate everywhere. |
+| Text keys rise with time | `test_the_facts_are_still_true_of_the_released_database` | **False.** In the full database, 2,454 of 2,456 days have some key lower than one from an earlier day, and in the sample 1,083 of 1,312. The limit is now called an estimate everywhere. |
 | The limit for a day is a running median that never falls | `test_watermark_calibration_enforces_monotonicity` | Holds. |
 | Problem codes are not shown in past views | `test_current_problem_codes_are_left_out_of_historical_views` | Holds. They used to appear. |
 | A recall appears from its publication day | `test_a_recall_is_visible_from_its_publication_day` | Holds. |
@@ -74,8 +74,8 @@ Three results are plain failures or open questions: gate G2 fails, gate G3 is in
 | G2 cannot be passed by editing the reference | `test_changing_a_mismatched_k_number_cannot_improve_g2`, `test_deleting_the_clearance_behind_a_mismatch_cannot_improve_g2` | Holds. |
 | G3 says "inconclusive" when the interval allows both answers, and that is not a pass | `test_g3_outcome`, `test_an_inconclusive_g3_does_not_pass` | Holds. |
 | Tiny numeric differences between machines cannot reorder ties | `test_noise_below_the_sixth_decimal_cannot_reorder_tied_reports`, `test_query_vector_noise_leaves_the_top_ten_alone_on_real_data` | Holds for ties and for the noise tried. Rounding cannot help when two scores fall on either side of a rounding step, so identical order on every machine is not claimed. |
-| Search beats date order | `docs/benchmark-test.json`, scored once on 86 fresh recalls | **Yes**, +0.393 (+0.320 to +0.463) over newest first with dates evened out. In the released database's original pools newest first still scores higher. |
-| Hybrid search beats its own parts | Same, and the published run | Yes on the 86 recalls. **Inconclusive** on the released database, where it scored lower than meaning alone on seven test recalls. |
+| Search beats date order | `docs/benchmark-test.json`, scored once on 86 fresh recalls | **Yes**, +0.393 (+0.320 to +0.463) over newest first with dates evened out. On the full database's Track 2 test recalls the lead is +0.306 (+0.019 to +0.594), or +0.247 (+0.158 to +0.331) with dates evened out. On Track 1 no lead is shown: -0.039 (-0.161 to +0.077). In the sample's original pools newest first scores higher. |
+| Hybrid search beats its own parts | Same, and the published run | Yes on the 86 recalls, and on the full database's 15 Track 2 test recalls by +0.079 (+0.011 to +0.144). With dates evened out, or on the earlier recalls, that lead is not clear. **Inconclusive** on the sample. |
 | The current ranking beats the one before it | Same | Yes on the 86 recalls, by +0.041 (+0.013 to +0.070). On 16 old recalls in the released database it scores **lower**, -0.080 (-0.169 to -0.005), and it shows more repeated narratives. |
 | Wrong answers in the benchmark were received close to a correct one, on the same clearance | `test_each_correct_report_gets_four_others_received_close_to_it`, `test_exempt_does_not_mean_the_same_device`, `test_a_report_linked_to_the_recall_is_never_a_wrong_answer` | Holds. |
 | Fresh recalls were never used before | `test_recalls_seen_before_never_enter_the_fresh_test`, `test_a_fresh_recall_that_shares_a_correct_report_is_dropped`, `test_the_published_case_list_keeps_the_splits_apart` | Holds. |
@@ -88,6 +88,7 @@ Choices a reader should know about:
 - G2 requires a ceiling of at least 95%. That figure was chosen knowing the real ceiling is 96%.
 - The 90-day window was chosen from the number of recalls that survive, not from scores.
 - The test split has influenced one earlier choice, the negation threshold. Its recalls were also used to develop the current ranking, so its scores are no longer a test of it.
+- The first run on the full database failed G1 and G3 because 45 reports say only "(B)(4)" and have no embedding. They hold no text, so they now count as blank (`test_a_wholly_redacted_narrative_needs_no_embedding`). This was decided after that run's scores were seen. No score changed, but both gates went from fail to pass.
 - [BENCHMARK.md](BENCHMARK.md) lists the choices made after seeing benchmark results.
 
 ## Exact codes
@@ -116,7 +117,7 @@ The rule that reads any mixed token after the word "code" as a code was added af
 
 ### After re-indexing
 
-`scripts/reindex_codes.py` recalculated the codes in a copy of the released database. It changed 2,166 of 5,413 reports, removed 133 codes and added 185. The published evaluation uses that re-indexed snapshot, released as `v0.2.0-demo-data`.
+`scripts/reindex_codes.py` recalculated the codes in a copy of the released database. It changed 2,166 of 5,413 reports, removed 133 codes and added 185. The sample's published evaluation uses that re-indexed snapshot, released as `v0.2.0-demo-data`.
 
 Every searchable code with a digit was then searched on both copies, with the same answer key, by the ranking before this one and by the current one. The figure is the share of the first ten results that contain the code, for "X stopped during use".
 
@@ -132,6 +133,33 @@ The last row is mostly ages, dates, ranges and quantities, so being harder to fi
 A report in capitals can hold `LED` as a verb. "THIS ALSO LED TO A DELAY" is stored as the code
 `LED`, so a search for `LED` can show it as an exact match. This is an open fault.
 
+## The full database
+
+Built and measured on one laptop on 2026-12-25. `scripts/build_full_database.py check` repeats the first four rows.
+
+| Claim | Check | Result |
+| --- | --- | --- |
+| No report is missing | Yearly counts per code against openFDA, and each record's hash against the archive | Holds. All 21 counts match and all 1,621,147 records are the same. |
+| No hidden report can be found | The keyword index against the hidden flags | Holds for all 1,106,240. |
+| Nothing is shown before it was on file | 14 cutoff dates on each code, up to 5,000 reports each | Holds for 180,626 reports read. |
+| No contact names are stored | Every stored raw record, and `test_the_slim_copy_keeps_what_the_evaluation_reads_and_no_contact` | Holds. |
+| The first page does not read the whole database | `test_the_summary_is_worked_out_once_until_the_data_changes`, `test_a_write_during_the_count_is_not_missed` | Holds. It took 32 seconds and now takes under 0.01. |
+| The app says whether its reports are a sample | `test_only_a_finished_full_load_makes_the_database_complete`, `test_the_app_and_dossier_say_whether_the_reports_are_a_sample` | Holds. |
+| A search takes under a second | 384 searches: recall notices and short queries, each in eight scopes | 98.4%, with a median of 0.32 seconds and a worst of 1.3. The slowest are long notices about one kind of device, searched among another kind. |
+| Search quality is as it was on the test copy | [ANSWER-KEY.md](ANSWER-KEY.md) | The same scores exactly. |
+
+### On a cloud host
+
+`modal_full.py` runs the full database as a private site, apart from the demo. Every request needs a password (`test_nothing_is_served_without_the_password`). Measured on 2026-12-25 over the internet from India to a host in the eastern US, with two processor cores:
+
+| | Current demo | Full database |
+| --- | ---: | ---: |
+| Ten short searches, twice each, median | 0.79 s | 0.83 s |
+| Device page, median | 1.28 s | 1.91 s |
+| 76 searches, mostly long recall notices, median | not measured | 1.20 s |
+
+After the site has slept, the first page takes 8 seconds and the first device page another 8. Twice the processor cores did not reliably help. The first ten results matched the laptop's on 76 of 77 searches. The one difference is expected, because processors round the model's numbers differently.
+
 ## Do the tests notice a broken rule?
 
 `scripts/mutate.py` breaks one rule at a time in a copy of the project and runs the tests. A break counts as caught only when a test fails, not when a file cannot be imported.
@@ -139,7 +167,7 @@ A report in capitals can hold `LED` as a verb. "THIS ALSO LED TO A DELAY" is sto
 | | Caught |
 | --- | --- |
 | Audit's 23 breaks, before | 16 |
-| All 187 breaks now | 187 |
+| All 227 breaks now | 227 |
 
 The audit's breaks are all covered. Two were in precursor code that has been deleted. Several separate cutoff breaks are now one, because the rule is written once. Two breaks turned out to change nothing, so the redundant code behind them was deleted instead: a recall phrase already covered by `recall`, and a second merge of excluded words. The PostgreSQL connection code is not covered by this script, because it needs a server.
 
@@ -166,7 +194,8 @@ The audit's breaks are all covered. Two were in precursor code that has been del
 
 - ParadeDB's own keyword ranking. A plain PostgreSQL server ran the other database tests, with that part replaced. CI runs the real thing on synthetic data.
 - Reading stored vectors back from ParadeDB, which the new ranking needs. A test covers it in CI, and it was not run here.
-- The full load of about 1.6 million reports.
+- The full load on ParadeDB. On SQLite it is done, see below.
+- `data_summary` on PostgreSQL. The tests that would use it need a server.
 - Whether any of this helps a person do their work.
 
 ## Repeated narratives in the workbench

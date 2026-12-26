@@ -1,10 +1,10 @@
 {
- "run_id": "eval-20261224T183714Z-61e27743",
- "created_at": "2026-12-24T18:37:14.695262Z",
+ "run_id": "eval-20261226T033116Z-a3e66bb2",
+ "created_at": "2026-12-26T03:31:16.003872Z",
  "backend": "sqlite",
- "git_sha": "ac6ced564484186b735df6d15da404310ddc105e",
+ "git_sha": "215d51f133dafbd5f3e0cb3e624b925e832fdb5a",
  "git_dirty": false,
- "db_sha256": "dae8f60aa29bb64bdbb412157f2e87979a39743301e0c2e8e7d8fe08752b4111",
+ "db_sha256": "c4cc59a02673ea9c22fb901d20698c56ceea9eb2f0b73c677aaeea2a99a7c48a",
  "embedder": {
   "model_name": "BAAI/bge-small-en-v1.5",
   "backend": "fastembed-onnx"
@@ -20,9 +20,9 @@
    "measured_value": 0.0,
    "threshold": "== 0, all indexed texts scanned",
    "details": {
-    "scanned_rows": 5308,
-    "total_rows": 5308,
-    "quarantined_rows": 105,
+    "scanned_rows": 514907,
+    "total_rows": 514907,
+    "quarantined_rows": 1106240,
     "full_scan_requested": true,
     "indexed_leakage_hits": 0,
     "sample_violations": [],
@@ -47,74 +47,83 @@
    "threshold": "== 1.0 (searchable prevalence in [0.05, 0.60], >= 1 pool), 0 invalid pools, 0 unembedded events, 0 cross-split shared positives",
    "details": {
     "corpus_scope": "full_corpus",
-    "recall_groups_scanned": 198,
-    "reserved_recall_groups": 17,
-    "track1_cases": 11,
-    "track2_cases": 16,
-    "track2_train": 9,
-    "track2_test": 7,
+    "recall_groups_scanned": 324,
+    "reserved_recall_groups": 44,
+    "track1_cases": 26,
+    "track2_cases": 34,
+    "track2_train": 19,
+    "track2_test": 15,
     "min_positives_threshold": 5,
     "min_prevalence": 0.1429,
-    "max_prevalence": 0.4146,
-    "mean_prevalence": 0.1833,
+    "max_prevalence": 0.2244,
+    "mean_prevalence": 0.1453,
     "out_of_band_pools": [],
     "under_min_positive_pools": [],
     "invalid_pools": [],
     "unembedded_events": 0,
     "sample_unembedded_events": [],
-    "cross_split_shared_candidates": 184,
+    "cross_split_shared_candidates": 870,
     "cross_split_shared_positives": 0,
     "cross_split_shared_oems": [
      "BECTON DICKINSON",
+     "DRAEGERWERK",
      "PHILIPS",
      "SMITHS MEDICAL"
     ],
     "cross_split_shared_k_numbers": [
-     "K133532",
+     "K040899",
+     "K111386",
+     "K161563",
      "K200917"
     ],
     "sample_cross_split_shared_positives": [],
     "track_diagnostics": {
      "track1_pre_recall": {
       "protocol": "prospective pre-recall retrieval (historical simulation, cutoff_date = initiation_date)",
-      "cross_split_shared_candidates": 30,
+      "cross_split_shared_candidates": 37,
       "cross_split_shared_positives": 0,
       "cross_split_shared_oems": [
+       "BECTON DICKINSON",
+       "DRAEGERWERK",
        "PHILIPS"
       ],
       "cross_split_shared_k_numbers": [
+       "K161563",
        "K200917"
       ],
       "positive_timing": {
        "train": {
-        "positives_before_initiation": 59,
+        "positives_before_initiation": 154,
         "positives_on_or_after_initiation": 0
        },
        "test": {
-        "positives_before_initiation": 30,
+        "positives_before_initiation": 84,
         "positives_on_or_after_initiation": 0
        }
       }
      },
      "track2_h9_blinded": {
       "protocol": "retrospective H9-blinded retrieval (cutoff_date = None)",
-      "cross_split_shared_candidates": 29,
+      "cross_split_shared_candidates": 111,
       "cross_split_shared_positives": 0,
       "cross_split_shared_oems": [
-       "BECTON DICKINSON",
-       "PHILIPS"
+       "PHILIPS",
+       "SMITHS MEDICAL"
       ],
       "cross_split_shared_k_numbers": [
-       "K133532"
+       "K040899",
+       "K111386",
+       "K161563",
+       "K200917"
       ],
       "positive_timing": {
        "train": {
-        "positives_before_initiation": 90,
-        "positives_on_or_after_initiation": 138
+        "positives_before_initiation": 218,
+        "positives_on_or_after_initiation": 93409
        },
        "test": {
-        "positives_before_initiation": 27,
-        "positives_on_or_after_initiation": 37
+        "positives_before_initiation": 94,
+        "positives_on_or_after_initiation": 365
        }
       }
      }
@@ -122,146 +131,371 @@
     "undated_recalls_excluded": 0,
     "track1_pools": [
      {
+      "case_id": "t1:85954",
+      "split": "train",
+      "searchable_events": 1001,
+      "candidates": 1001,
+      "positives": 1,
+      "prevalence": 0.001,
+      "dropped_positives": 0
+     },
+     {
+      "case_id": "t1:85900",
+      "split": "train",
+      "searchable_events": 1560,
+      "candidates": 1560,
+      "positives": 1,
+      "prevalence": 0.0006,
+      "dropped_positives": 0
+     },
+     {
+      "case_id": "t1:85962",
+      "split": "train",
+      "searchable_events": 1560,
+      "candidates": 1560,
+      "positives": 2,
+      "prevalence": 0.0013,
+      "dropped_positives": 0
+     },
+     {
       "case_id": "t1:87838",
       "split": "train",
-      "searchable_events": 28,
-      "candidates": 28,
-      "positives": 19,
-      "prevalence": 0.6786,
+      "searchable_events": 94,
+      "candidates": 94,
+      "positives": 54,
+      "prevalence": 0.5745,
       "dropped_positives": 0
      },
      {
       "case_id": "t1:88071",
       "split": "train",
-      "searchable_events": 314,
-      "candidates": 260,
-      "positives": 18,
-      "prevalence": 0.0692,
-      "dropped_positives": 4
+      "searchable_events": 9818,
+      "candidates": 4528,
+      "positives": 73,
+      "prevalence": 0.0161,
+      "dropped_positives": 17
+     },
+     {
+      "case_id": "t1:88635",
+      "split": "train",
+      "searchable_events": 720,
+      "candidates": 196,
+      "positives": 1,
+      "prevalence": 0.0051,
+      "dropped_positives": 0
      },
      {
       "case_id": "t1:89044",
       "split": "train",
-      "searchable_events": 156,
-      "candidates": 38,
+      "searchable_events": 315,
+      "candidates": 37,
       "positives": 21,
-      "prevalence": 0.5526,
-      "dropped_positives": 27
+      "prevalence": 0.5676,
+      "dropped_positives": 45
      },
      {
       "case_id": "t1:90076",
       "split": "train",
-      "searchable_events": 99,
-      "candidates": 99,
+      "searchable_events": 461,
+      "candidates": 216,
       "positives": 1,
-      "prevalence": 0.0101,
+      "prevalence": 0.0046,
       "dropped_positives": 0
+     },
+     {
+      "case_id": "t1:92443",
+      "split": "test",
+      "searchable_events": 42,
+      "candidates": 42,
+      "positives": 1,
+      "prevalence": 0.0238,
+      "dropped_positives": 0
+     },
+     {
+      "case_id": "t1:92782",
+      "split": "test",
+      "searchable_events": 5224,
+      "candidates": 1434,
+      "positives": 4,
+      "prevalence": 0.0028,
+      "dropped_positives": 16
      },
      {
       "case_id": "t1:93105",
       "split": "test",
-      "searchable_events": 31,
-      "candidates": 31,
-      "positives": 8,
-      "prevalence": 0.2581,
+      "searchable_events": 58,
+      "candidates": 58,
+      "positives": 6,
+      "prevalence": 0.1034,
       "dropped_positives": 0
      },
      {
       "case_id": "t1:93474",
       "split": "test",
-      "searchable_events": 60,
-      "candidates": 60,
+      "searchable_events": 160,
+      "candidates": 160,
       "positives": 2,
-      "prevalence": 0.0333,
+      "prevalence": 0.0125,
       "dropped_positives": 0
      },
      {
       "case_id": "t1:93734",
       "split": "test",
-      "searchable_events": 155,
-      "candidates": 155,
+      "searchable_events": 1057,
+      "candidates": 1057,
       "positives": 1,
-      "prevalence": 0.0065,
+      "prevalence": 0.0009,
       "dropped_positives": 0
+     },
+     {
+      "case_id": "t1:93777",
+      "split": "test",
+      "searchable_events": 8046,
+      "candidates": 4112,
+      "positives": 1,
+      "prevalence": 0.0002,
+      "dropped_positives": 0
+     },
+     {
+      "case_id": "t1:93781",
+      "split": "test",
+      "searchable_events": 8046,
+      "candidates": 6195,
+      "positives": 5,
+      "prevalence": 0.0008,
+      "dropped_positives": 2
+     },
+     {
+      "case_id": "t1:93783",
+      "split": "test",
+      "searchable_events": 8046,
+      "candidates": 6270,
+      "positives": 3,
+      "prevalence": 0.0005,
+      "dropped_positives": 1
      },
      {
       "case_id": "t1:94124",
       "split": "test",
-      "searchable_events": 232,
-      "candidates": 182,
+      "searchable_events": 1074,
+      "candidates": 782,
       "positives": 8,
-      "prevalence": 0.044,
+      "prevalence": 0.0102,
       "dropped_positives": 0
      },
      {
       "case_id": "t1:94228",
       "split": "test",
-      "searchable_events": 142,
-      "candidates": 142,
-      "positives": 5,
-      "prevalence": 0.0352,
+      "searchable_events": 278,
+      "candidates": 278,
+      "positives": 19,
+      "prevalence": 0.0683,
+      "dropped_positives": 0
+     },
+     {
+      "case_id": "t1:95891",
+      "split": "test",
+      "searchable_events": 888,
+      "candidates": 888,
+      "positives": 1,
+      "prevalence": 0.0011,
+      "dropped_positives": 0
+     },
+     {
+      "case_id": "t1:96085",
+      "split": "test",
+      "searchable_events": 926,
+      "candidates": 926,
+      "positives": 2,
+      "prevalence": 0.0022,
+      "dropped_positives": 0
+     },
+     {
+      "case_id": "t1:96132",
+      "split": "test",
+      "searchable_events": 14338,
+      "candidates": 9269,
+      "positives": 2,
+      "prevalence": 0.0002,
       "dropped_positives": 0
      },
      {
       "case_id": "t1:96620",
       "split": "test",
-      "searchable_events": 233,
-      "candidates": 233,
+      "searchable_events": 13759,
+      "candidates": 13759,
       "positives": 1,
-      "prevalence": 0.0043,
+      "prevalence": 0.0001,
       "dropped_positives": 0
      },
      {
       "case_id": "t1:96774",
       "split": "test",
-      "searchable_events": 29,
-      "candidates": 29,
+      "searchable_events": 206,
+      "candidates": 206,
       "positives": 5,
-      "prevalence": 0.1724,
+      "prevalence": 0.0243,
+      "dropped_positives": 0
+     },
+     {
+      "case_id": "t1:97249",
+      "split": "test",
+      "searchable_events": 19247,
+      "candidates": 12372,
+      "positives": 7,
+      "prevalence": 0.0006,
+      "dropped_positives": 0
+     },
+     {
+      "case_id": "t1:97669",
+      "split": "test",
+      "searchable_events": 16001,
+      "candidates": 16001,
+      "positives": 2,
+      "prevalence": 0.0001,
+      "dropped_positives": 0
+     },
+     {
+      "case_id": "t1:98096",
+      "split": "test",
+      "searchable_events": 26551,
+      "candidates": 8451,
+      "positives": 14,
+      "prevalence": 0.0017,
       "dropped_positives": 0
      }
     ],
     "track2_pools": [
      {
+      "case_id": "t2:82328",
+      "split": "train",
+      "searchable_events": 15905,
+      "candidates": 98,
+      "positives": 14,
+      "prevalence": 0.1429,
+      "dropped_positives": 0
+     },
+     {
+      "case_id": "t2:84232",
+      "split": "train",
+      "searchable_events": 10709,
+      "candidates": 616,
+      "positives": 88,
+      "prevalence": 0.1429,
+      "dropped_positives": 3
+     },
+     {
+      "case_id": "t2:84579",
+      "split": "train",
+      "searchable_events": 241135,
+      "candidates": 5677,
+      "positives": 811,
+      "prevalence": 0.1429,
+      "dropped_positives": 1
+     },
+     {
+      "case_id": "t2:85691",
+      "split": "train",
+      "searchable_events": 202040,
+      "candidates": 106414,
+      "positives": 15202,
+      "prevalence": 0.1429,
+      "dropped_positives": 51
+     },
+     {
+      "case_id": "t2:85915",
+      "split": "train",
+      "searchable_events": 202040,
+      "candidates": 434,
+      "positives": 62,
+      "prevalence": 0.1429,
+      "dropped_positives": 63
+     },
+     {
+      "case_id": "t2:85919",
+      "split": "train",
+      "searchable_events": 202040,
+      "candidates": 202040,
+      "positives": 45328,
+      "prevalence": 0.2244,
+      "dropped_positives": 688
+     },
+     {
+      "case_id": "t2:85954",
+      "split": "train",
+      "searchable_events": 202040,
+      "candidates": 2884,
+      "positives": 412,
+      "prevalence": 0.1429,
+      "dropped_positives": 4
+     },
+     {
+      "case_id": "t2:85900",
+      "split": "train",
+      "searchable_events": 202040,
+      "candidates": 194474,
+      "positives": 27782,
+      "prevalence": 0.1429,
+      "dropped_positives": 4324
+     },
+     {
+      "case_id": "t2:85962",
+      "split": "train",
+      "searchable_events": 202040,
+      "candidates": 7728,
+      "positives": 1104,
+      "prevalence": 0.1429,
+      "dropped_positives": 7
+     },
+     {
+      "case_id": "t2:86005",
+      "split": "train",
+      "searchable_events": 241135,
+      "candidates": 8414,
+      "positives": 1202,
+      "prevalence": 0.1429,
+      "dropped_positives": 0
+     },
+     {
       "case_id": "t2:87387",
       "split": "train",
-      "searchable_events": 103,
-      "candidates": 103,
-      "positives": 18,
-      "prevalence": 0.1748,
+      "searchable_events": 202040,
+      "candidates": 161,
+      "positives": 23,
+      "prevalence": 0.1429,
       "dropped_positives": 0
      },
      {
       "case_id": "t2:87838",
       "split": "train",
-      "searchable_events": 128,
-      "candidates": 128,
-      "positives": 19,
-      "prevalence": 0.1484,
+      "searchable_events": 4819,
+      "candidates": 399,
+      "positives": 57,
+      "prevalence": 0.1429,
       "dropped_positives": 0
      },
      {
       "case_id": "t2:88071",
       "split": "train",
-      "searchable_events": 591,
-      "candidates": 350,
-      "positives": 50,
+      "searchable_events": 35238,
+      "candidates": 6475,
+      "positives": 925,
       "prevalence": 0.1429,
       "dropped_positives": 0
      },
      {
       "case_id": "t2:89044",
       "split": "train",
-      "searchable_events": 1178,
-      "candidates": 394,
-      "positives": 63,
-      "prevalence": 0.1599,
+      "searchable_events": 26773,
+      "candidates": 854,
+      "positives": 122,
+      "prevalence": 0.1429,
       "dropped_positives": 0
      },
      {
       "case_id": "t2:89437",
       "split": "train",
-      "searchable_events": 1178,
+      "searchable_events": 26773,
       "candidates": 70,
       "positives": 10,
       "prevalence": 0.1429,
@@ -270,7 +504,7 @@
      {
       "case_id": "t2:89820",
       "split": "train",
-      "searchable_events": 84,
+      "searchable_events": 682,
       "candidates": 35,
       "positives": 5,
       "prevalence": 0.1429,
@@ -279,91 +513,163 @@
      {
       "case_id": "t2:89913",
       "split": "train",
-      "searchable_events": 613,
-      "candidates": 196,
-      "positives": 28,
+      "searchable_events": 53157,
+      "candidates": 2135,
+      "positives": 305,
       "prevalence": 0.1429,
       "dropped_positives": 0
      },
      {
       "case_id": "t2:90076",
       "split": "train",
-      "searchable_events": 125,
-      "candidates": 125,
-      "positives": 27,
-      "prevalence": 0.216,
+      "searchable_events": 9880,
+      "candidates": 1162,
+      "positives": 166,
+      "prevalence": 0.1429,
       "dropped_positives": 0
      },
      {
       "case_id": "t2:91293",
       "split": "train",
-      "searchable_events": 591,
-      "candidates": 56,
-      "positives": 8,
+      "searchable_events": 35238,
+      "candidates": 63,
+      "positives": 9,
       "prevalence": 0.1429,
       "dropped_positives": 0
      },
      {
       "case_id": "t2:91874",
       "split": "test",
-      "searchable_events": 31,
-      "candidates": 29,
-      "positives": 8,
-      "prevalence": 0.2759,
+      "searchable_events": 6059,
+      "candidates": 35,
+      "positives": 5,
+      "prevalence": 0.1429,
       "dropped_positives": 0
      },
      {
       "case_id": "t2:92048",
       "split": "test",
-      "searchable_events": 591,
-      "candidates": 70,
-      "positives": 10,
+      "searchable_events": 35238,
+      "candidates": 56,
+      "positives": 8,
+      "prevalence": 0.1429,
+      "dropped_positives": 0
+     },
+     {
+      "case_id": "t2:92782",
+      "split": "test",
+      "searchable_events": 26773,
+      "candidates": 154,
+      "positives": 22,
+      "prevalence": 0.1429,
+      "dropped_positives": 0
+     },
+     {
+      "case_id": "t2:92901",
+      "split": "test",
+      "searchable_events": 26773,
+      "candidates": 119,
+      "positives": 17,
+      "prevalence": 0.1429,
+      "dropped_positives": 0
+     },
+     {
+      "case_id": "t2:92956",
+      "split": "test",
+      "searchable_events": 53157,
+      "candidates": 217,
+      "positives": 31,
       "prevalence": 0.1429,
       "dropped_positives": 0
      },
      {
       "case_id": "t2:93105",
       "split": "test",
-      "searchable_events": 31,
-      "candidates": 31,
+      "searchable_events": 169,
+      "candidates": 56,
       "positives": 8,
-      "prevalence": 0.2581,
+      "prevalence": 0.1429,
       "dropped_positives": 0
      },
      {
-      "case_id": "t2:93106",
+      "case_id": "t2:93771",
       "split": "test",
-      "searchable_events": 148,
-      "candidates": 35,
-      "positives": 5,
+      "searchable_events": 53157,
+      "candidates": 42,
+      "positives": 6,
+      "prevalence": 0.1429,
+      "dropped_positives": 0
+     },
+     {
+      "case_id": "t2:93777",
+      "split": "test",
+      "searchable_events": 26773,
+      "candidates": 126,
+      "positives": 18,
+      "prevalence": 0.1429,
+      "dropped_positives": 0
+     },
+     {
+      "case_id": "t2:93781",
+      "split": "test",
+      "searchable_events": 26773,
+      "candidates": 910,
+      "positives": 130,
+      "prevalence": 0.1429,
+      "dropped_positives": 0
+     },
+     {
+      "case_id": "t2:93783",
+      "split": "test",
+      "searchable_events": 26773,
+      "candidates": 385,
+      "positives": 55,
       "prevalence": 0.1429,
       "dropped_positives": 0
      },
      {
       "case_id": "t2:94124",
       "split": "test",
-      "searchable_events": 287,
-      "candidates": 77,
-      "positives": 11,
+      "searchable_events": 3231,
+      "candidates": 434,
+      "positives": 62,
       "prevalence": 0.1429,
       "dropped_positives": 0
      },
      {
       "case_id": "t2:94228",
       "split": "test",
-      "searchable_events": 142,
-      "candidates": 35,
-      "positives": 5,
+      "searchable_events": 1904,
+      "candidates": 287,
+      "positives": 41,
       "prevalence": 0.1429,
       "dropped_positives": 0
      },
      {
       "case_id": "t2:96774",
       "split": "test",
-      "searchable_events": 41,
-      "candidates": 41,
-      "positives": 17,
-      "prevalence": 0.4146,
+      "searchable_events": 240,
+      "candidates": 210,
+      "positives": 30,
+      "prevalence": 0.1429,
+      "dropped_positives": 0
+     },
+     {
+      "case_id": "t2:97249",
+      "split": "test",
+      "searchable_events": 26773,
+      "candidates": 77,
+      "positives": 11,
+      "prevalence": 0.1429,
+      "dropped_positives": 0
+     },
+     {
+      "case_id": "t2:98096",
+      "split": "test",
+      "searchable_events": 26773,
+      "candidates": 105,
+      "positives": 15,
+      "prevalence": 0.1429,
       "dropped_positives": 0
      }
     ],
@@ -377,6 +683,14 @@
       "unsearchable_positives": 2
      },
      {
+      "case_id": "t1:94994",
+      "track": "track1_pre_recall",
+      "split": "test",
+      "reason": "too_few_searchable_positives",
+      "searchable_positives": 0,
+      "unsearchable_positives": 1
+     },
+     {
       "case_id": "t1:97502",
       "track": "track1_pre_recall",
       "split": "test",
@@ -385,12 +699,20 @@
       "unsearchable_positives": 0
      },
      {
-      "case_id": "t2:84579",
+      "case_id": "t2:94225",
       "track": "track2_h9_blinded",
-      "split": "train",
+      "split": "test",
       "reason": "too_few_searchable_positives",
       "searchable_positives": 4,
-      "unsearchable_positives": 23
+      "unsearchable_positives": 1
+     },
+     {
+      "case_id": "t2:94566",
+      "track": "track2_h9_blinded",
+      "split": "test",
+      "reason": "too_few_searchable_positives",
+      "searchable_positives": 0,
+      "unsearchable_positives": 22
      },
      {
       "case_id": "t2:94589",
@@ -399,6 +721,14 @@
       "reason": "too_few_searchable_positives",
       "searchable_positives": 1,
       "unsearchable_positives": 4
+     },
+     {
+      "case_id": "t2:97669",
+      "track": "track2_h9_blinded",
+      "split": "test",
+      "reason": "too_few_searchable_positives",
+      "searchable_positives": 4,
+      "unsearchable_positives": 1
      }
     ]
    }
@@ -409,19 +739,64 @@
    "passed": false,
    "outcome": "fail",
    "metric_name": "masked_oem_accuracy",
-   "measured_value": 0.841,
-   "threshold": "accuracy >= 0.9408 (98% of the attainable 0.9600, itself >= 0.95), coverage >= 0.95, referential consistency == 1.0",
+   "measured_value": 0.9678,
+   "threshold": "accuracy >= 0.9742 (98% of the attainable 0.9941, itself >= 0.95), coverage >= 0.95, referential consistency == 1.0",
    "details": {
-    "masked_accuracy": 0.841,
-    "masked_coverage": 0.9941,
-    "event_rows": 5413,
-    "resolved_rows": 5381,
-    "eligible_rows": 5410,
-    "missing_reference_rows": 0,
-    "scored_rows": 5378,
-    "correct_rows": 4523,
-    "mismatched_rows": 855,
+    "masked_accuracy": 0.9678,
+    "masked_coverage": 0.9992,
+    "event_rows": 1621147,
+    "resolved_rows": 1619910,
+    "eligible_rows": 1580203,
+    "missing_reference_rows": 60,
+    "scored_rows": 1579666,
+    "correct_rows": 1528826,
+    "mismatched_rows": 50840,
     "sample_mismatches": [
+     {
+      "raw_manufacturer": "ST PAUL",
+      "predicted_oem": "ST PAUL",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Sims Deltec, Inc.",
+      "example_mdr_report_key": "10002564",
+      "example_filed_k_number": "K982838",
+      "rows": 9675
+     },
+     {
+      "raw_manufacturer": "ST PAUL",
+      "predicted_oem": "ST PAUL",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Smiths Medical MD, Inc.",
+      "example_mdr_report_key": "10002720",
+      "example_filed_k_number": "K051568",
+      "rows": 7938
+     },
+     {
+      "raw_manufacturer": "SANMINA -SCI SYSTEMS",
+      "predicted_oem": "SANMINA SCI SYSTEMS",
+      "reference_oem": "MEDTRONIC",
+      "fda_applicant": "Medtronic, Inc.",
+      "example_mdr_report_key": "10000804",
+      "example_filed_k_number": "K151000",
+      "rows": 4395
+     },
+     {
+      "raw_manufacturer": "VYAIRE MEDICAL",
+      "predicted_oem": "VYAIRE MEDICAL",
+      "reference_oem": "CARDINAL HEALTH 207",
+      "fda_applicant": "Cardinal Health 207, Inc.",
+      "example_mdr_report_key": "10001946",
+      "example_filed_k_number": "K093094",
+      "rows": 3540
+     },
+     {
+      "raw_manufacturer": "MOOG MEDICAL DEVICES GROUP",
+      "predicted_oem": "MOOG",
+      "reference_oem": "BECTON DICKINSON",
+      "fda_applicant": "Becton Dickinson Curlin, LLC",
+      "example_mdr_report_key": "10000795",
+      "example_filed_k_number": "K981816",
+      "rows": 3057
+     },
      {
       "raw_manufacturer": "ZOLL MEDICAL CORPORATION",
       "predicted_oem": "ZOLL MEDICAL",
@@ -429,70 +804,34 @@
       "fda_applicant": "Impact Instrumentation, Inc.",
       "example_mdr_report_key": "10001667",
       "example_filed_k_number": "K111473",
-      "rows": 151
+      "rows": 2763
      },
      {
-      "raw_manufacturer": "ST PAUL",
-      "predicted_oem": "ST PAUL",
+      "raw_manufacturer": "ICU MEDICAL, INC.",
+      "predicted_oem": "ICU MEDICAL",
       "reference_oem": "SMITHS MEDICAL",
-      "fda_applicant": "Smiths Medical MD, Inc.",
-      "example_mdr_report_key": "10006406",
-      "example_filed_k_number": "K111386",
-      "rows": 121
-     },
-     {
-      "raw_manufacturer": "ST PAUL",
-      "predicted_oem": "ST PAUL",
-      "reference_oem": "SMITHS MEDICAL",
-      "fda_applicant": "Medex, Inc.",
-      "example_mdr_report_key": "10007387",
-      "example_filed_k_number": "K040899",
-      "rows": 111
-     },
-     {
-      "raw_manufacturer": "INFUTRONIX, LLC.",
-      "predicted_oem": "INFUTRONIX",
-      "reference_oem": "ZYNO MEDICAL",
-      "fda_applicant": "Zyno Medical, LLC",
-      "example_mdr_report_key": "12824067",
-      "example_filed_k_number": "K153193",
-      "rows": 105
-     },
-     {
-      "raw_manufacturer": "INFUTRONIX, LLC",
-      "predicted_oem": "INFUTRONIX",
-      "reference_oem": "ZYNO MEDICAL",
-      "fda_applicant": "Zyno Medical, LLC",
-      "example_mdr_report_key": "10247429",
-      "example_filed_k_number": "K153193",
-      "rows": 80
-     },
-     {
-      "raw_manufacturer": "BAXTER HEALTHCARE CORPORATION",
-      "predicted_oem": "BAXTER",
-      "reference_oem": "SIGMA",
-      "fda_applicant": "Sigma Intl.",
-      "example_mdr_report_key": "10000443",
-      "example_filed_k_number": "K042121",
-      "rows": 73
-     },
-     {
-      "raw_manufacturer": "WELCH ALLYN INC",
-      "predicted_oem": "WELCH ALLYN",
-      "reference_oem": "BREATHE TECHNOLOGIES",
-      "fda_applicant": "Breathe Technologies",
-      "example_mdr_report_key": "15709077",
-      "example_filed_k_number": "K170037",
-      "rows": 47
+      "fda_applicant": "Smiths Medical Asd, Inc.",
+      "example_mdr_report_key": "19197614",
+      "example_filed_k_number": "K111275",
+      "rows": 2472
      },
      {
       "raw_manufacturer": "VYAIRE MEDICAL",
       "predicted_oem": "VYAIRE MEDICAL",
-      "reference_oem": "IMTMEDICAL",
-      "fda_applicant": "Imtmedical AG",
-      "example_mdr_report_key": "19372500",
-      "example_filed_k_number": "K183364",
-      "rows": 39
+      "reference_oem": "CARE FUSION",
+      "fda_applicant": "Care Fusion",
+      "example_mdr_report_key": "10001950",
+      "example_filed_k_number": "K103211",
+      "rows": 1814
+     },
+     {
+      "raw_manufacturer": "ST PAUL",
+      "predicted_oem": "ST PAUL",
+      "reference_oem": "MEDFUSION",
+      "fda_applicant": "Medfusion, Inc.",
+      "example_mdr_report_key": "10062217",
+      "example_filed_k_number": "K890120",
+      "rows": 1502
      },
      {
       "raw_manufacturer": "ST PAUL",
@@ -501,90 +840,90 @@
       "fda_applicant": "Smiths Medical Asd, Inc.",
       "example_mdr_report_key": "10003087",
       "example_filed_k_number": "K111275",
-      "rows": 32
-     },
-     {
-      "raw_manufacturer": "CAREFUSION SD",
-      "predicted_oem": "BECTON DICKINSON",
-      "reference_oem": "CARDINAL HEALTH 303",
-      "fda_applicant": "Cardinal Health 303,Inc.",
-      "example_mdr_report_key": "10552942",
-      "example_filed_k_number": "K091308",
-      "rows": 24
+      "rows": 1422
      }
     ],
     "mismatches": [
      {
-      "raw_manufacturer": "ZOLL MEDICAL CORPORATION",
-      "predicted_oem": "ZOLL MEDICAL",
-      "reference_oem": "IMPACT INSTRUMENTATION",
-      "fda_applicant": "Impact Instrumentation, Inc.",
-      "example_mdr_report_key": "10001667",
-      "example_filed_k_number": "K111473",
-      "rows": 151
+      "raw_manufacturer": "ST PAUL",
+      "predicted_oem": "ST PAUL",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Sims Deltec, Inc.",
+      "example_mdr_report_key": "10002564",
+      "example_filed_k_number": "K982838",
+      "rows": 9675
      },
      {
       "raw_manufacturer": "ST PAUL",
       "predicted_oem": "ST PAUL",
       "reference_oem": "SMITHS MEDICAL",
       "fda_applicant": "Smiths Medical MD, Inc.",
-      "example_mdr_report_key": "10006406",
-      "example_filed_k_number": "K111386",
-      "rows": 121
+      "example_mdr_report_key": "10002720",
+      "example_filed_k_number": "K051568",
+      "rows": 7938
      },
      {
-      "raw_manufacturer": "ST PAUL",
-      "predicted_oem": "ST PAUL",
-      "reference_oem": "SMITHS MEDICAL",
-      "fda_applicant": "Medex, Inc.",
-      "example_mdr_report_key": "10007387",
-      "example_filed_k_number": "K040899",
-      "rows": 111
-     },
-     {
-      "raw_manufacturer": "INFUTRONIX, LLC.",
-      "predicted_oem": "INFUTRONIX",
-      "reference_oem": "ZYNO MEDICAL",
-      "fda_applicant": "Zyno Medical, LLC",
-      "example_mdr_report_key": "12824067",
-      "example_filed_k_number": "K153193",
-      "rows": 105
-     },
-     {
-      "raw_manufacturer": "INFUTRONIX, LLC",
-      "predicted_oem": "INFUTRONIX",
-      "reference_oem": "ZYNO MEDICAL",
-      "fda_applicant": "Zyno Medical, LLC",
-      "example_mdr_report_key": "10247429",
-      "example_filed_k_number": "K153193",
-      "rows": 80
-     },
-     {
-      "raw_manufacturer": "BAXTER HEALTHCARE CORPORATION",
-      "predicted_oem": "BAXTER",
-      "reference_oem": "SIGMA",
-      "fda_applicant": "Sigma Intl.",
-      "example_mdr_report_key": "10000443",
-      "example_filed_k_number": "K042121",
-      "rows": 73
-     },
-     {
-      "raw_manufacturer": "WELCH ALLYN INC",
-      "predicted_oem": "WELCH ALLYN",
-      "reference_oem": "BREATHE TECHNOLOGIES",
-      "fda_applicant": "Breathe Technologies",
-      "example_mdr_report_key": "15709077",
-      "example_filed_k_number": "K170037",
-      "rows": 47
+      "raw_manufacturer": "SANMINA -SCI SYSTEMS",
+      "predicted_oem": "SANMINA SCI SYSTEMS",
+      "reference_oem": "MEDTRONIC",
+      "fda_applicant": "Medtronic, Inc.",
+      "example_mdr_report_key": "10000804",
+      "example_filed_k_number": "K151000",
+      "rows": 4395
      },
      {
       "raw_manufacturer": "VYAIRE MEDICAL",
       "predicted_oem": "VYAIRE MEDICAL",
-      "reference_oem": "IMTMEDICAL",
-      "fda_applicant": "Imtmedical AG",
-      "example_mdr_report_key": "19372500",
-      "example_filed_k_number": "K183364",
-      "rows": 39
+      "reference_oem": "CARDINAL HEALTH 207",
+      "fda_applicant": "Cardinal Health 207, Inc.",
+      "example_mdr_report_key": "10001946",
+      "example_filed_k_number": "K093094",
+      "rows": 3540
+     },
+     {
+      "raw_manufacturer": "MOOG MEDICAL DEVICES GROUP",
+      "predicted_oem": "MOOG",
+      "reference_oem": "BECTON DICKINSON",
+      "fda_applicant": "Becton Dickinson Curlin, LLC",
+      "example_mdr_report_key": "10000795",
+      "example_filed_k_number": "K981816",
+      "rows": 3057
+     },
+     {
+      "raw_manufacturer": "ZOLL MEDICAL CORPORATION",
+      "predicted_oem": "ZOLL MEDICAL",
+      "reference_oem": "IMPACT INSTRUMENTATION",
+      "fda_applicant": "Impact Instrumentation, Inc.",
+      "example_mdr_report_key": "10001667",
+      "example_filed_k_number": "K111473",
+      "rows": 2763
+     },
+     {
+      "raw_manufacturer": "ICU MEDICAL, INC.",
+      "predicted_oem": "ICU MEDICAL",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Smiths Medical Asd, Inc.",
+      "example_mdr_report_key": "19197614",
+      "example_filed_k_number": "K111275",
+      "rows": 2472
+     },
+     {
+      "raw_manufacturer": "VYAIRE MEDICAL",
+      "predicted_oem": "VYAIRE MEDICAL",
+      "reference_oem": "CARE FUSION",
+      "fda_applicant": "Care Fusion",
+      "example_mdr_report_key": "10001950",
+      "example_filed_k_number": "K103211",
+      "rows": 1814
+     },
+     {
+      "raw_manufacturer": "ST PAUL",
+      "predicted_oem": "ST PAUL",
+      "reference_oem": "MEDFUSION",
+      "fda_applicant": "Medfusion, Inc.",
+      "example_mdr_report_key": "10062217",
+      "example_filed_k_number": "K890120",
+      "rows": 1502
      },
      {
       "raw_manufacturer": "ST PAUL",
@@ -593,52 +932,673 @@
       "fda_applicant": "Smiths Medical Asd, Inc.",
       "example_mdr_report_key": "10003087",
       "example_filed_k_number": "K111275",
-      "rows": 32
+      "rows": 1422
+     },
+     {
+      "raw_manufacturer": "ST PAUL",
+      "predicted_oem": "ST PAUL",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Medex, Inc.",
+      "example_mdr_report_key": "10007387",
+      "example_filed_k_number": "K040899",
+      "rows": 1261
+     },
+     {
+      "raw_manufacturer": "VYAIRE MEDICAL",
+      "predicted_oem": "VYAIRE MEDICAL",
+      "reference_oem": "PULMONETIC SYSTEMS",
+      "fda_applicant": "Pulmonetic Systems, Inc.",
+      "example_mdr_report_key": "10001945",
+      "example_filed_k_number": "K051767",
+      "rows": 1188
+     },
+     {
+      "raw_manufacturer": "CAREFUSION",
+      "predicted_oem": "BECTON DICKINSON",
+      "reference_oem": "IMED",
+      "fda_applicant": "Imed Corp.",
+      "example_mdr_report_key": "10008703",
+      "example_filed_k_number": "K950419",
+      "rows": 1145
+     },
+     {
+      "raw_manufacturer": "INFUTRONIX, LLC",
+      "predicted_oem": "INFUTRONIX",
+      "reference_oem": "ZYNO MEDICAL",
+      "fda_applicant": "Zyno Medical, LLC",
+      "example_mdr_report_key": "10247429",
+      "example_filed_k_number": "K153193",
+      "rows": 850
+     },
+     {
+      "raw_manufacturer": "VYAIRE MEDICAL INC.",
+      "predicted_oem": "VYAIRE MEDICAL",
+      "reference_oem": "CARDINAL HEALTH 207",
+      "fda_applicant": "Cardinal Health 207, Inc.",
+      "example_mdr_report_key": "10411299",
+      "example_filed_k_number": "K093094",
+      "rows": 828
      },
      {
       "raw_manufacturer": "CAREFUSION SD",
       "predicted_oem": "BECTON DICKINSON",
-      "reference_oem": "CARDINAL HEALTH 303",
-      "fda_applicant": "Cardinal Health 303,Inc.",
-      "example_mdr_report_key": "10552942",
-      "example_filed_k_number": "K091308",
-      "rows": 24
+      "reference_oem": "SIEMENS HEALTHINEERS",
+      "fda_applicant": "Siemens Infusions Systems",
+      "example_mdr_report_key": "10294277",
+      "example_filed_k_number": "K933545",
+      "rows": 715
+     },
+     {
+      "raw_manufacturer": "ICU MEDICAL, INC.",
+      "predicted_oem": "ICU MEDICAL",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Sims Deltec, Inc.",
+      "example_mdr_report_key": "19731950",
+      "example_filed_k_number": "K982838",
+      "rows": 585
+     },
+     {
+      "raw_manufacturer": "VYAIRE MEDICAL INC.",
+      "predicted_oem": "VYAIRE MEDICAL",
+      "reference_oem": "CARE FUSION",
+      "fda_applicant": "Care Fusion",
+      "example_mdr_report_key": "11127149",
+      "example_filed_k_number": "K103211",
+      "rows": 476
+     },
+     {
+      "raw_manufacturer": "ICU MEDICAL, INC.",
+      "predicted_oem": "ICU MEDICAL",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Smiths Medical MD, Inc.",
+      "example_mdr_report_key": "19533495",
+      "example_filed_k_number": "K051568",
+      "rows": 437
+     },
+     {
+      "raw_manufacturer": "SMITH¿S MEDICAL ASD, INC.",
+      "predicted_oem": "SMITH S MEDICAL ASD",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Smiths Medical Asd, Inc.",
+      "example_mdr_report_key": "19441980",
+      "example_filed_k_number": "K111275",
+      "rows": 395
+     },
+     {
+      "raw_manufacturer": "VYAIRE MEDICAL",
+      "predicted_oem": "VYAIRE MEDICAL",
+      "reference_oem": "IMTMEDICAL",
+      "fda_applicant": "Imtmedical AG",
+      "example_mdr_report_key": "10003550",
+      "example_filed_k_number": "K163127",
+      "rows": 302
+     },
+     {
+      "raw_manufacturer": "VYAIRE MEDICAL, INC",
+      "predicted_oem": "VYAIRE MEDICAL",
+      "reference_oem": "IMTMEDICAL",
+      "fda_applicant": "Imtmedical AG",
+      "example_mdr_report_key": "19074172",
+      "example_filed_k_number": "K163127",
+      "rows": 295
+     },
+     {
+      "raw_manufacturer": "ICU MEDICAL, INC",
+      "predicted_oem": "ICU MEDICAL",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Smiths Medical Asd, Inc.",
+      "example_mdr_report_key": "19340234",
+      "example_filed_k_number": "K111275",
+      "rows": 240
+     },
+     {
+      "raw_manufacturer": "DATEX-OHMEDA, INC.",
+      "predicted_oem": "GE HEALTHCARE",
+      "reference_oem": "VERSAMED MEDICAL SYSTEMS",
+      "fda_applicant": "Versamed Medical Systems, Inc.",
+      "example_mdr_report_key": "10004856",
+      "example_filed_k_number": "K073694",
+      "rows": 203
+     },
+     {
+      "raw_manufacturer": "VYAIRE MEDICAL INC.",
+      "predicted_oem": "VYAIRE MEDICAL",
+      "reference_oem": "PULMONETIC SYSTEMS",
+      "fda_applicant": "Pulmonetic Systems, Inc.",
+      "example_mdr_report_key": "11143080",
+      "example_filed_k_number": "K083688",
+      "rows": 184
+     },
+     {
+      "raw_manufacturer": "VYAIRE MEDICAL",
+      "predicted_oem": "VYAIRE MEDICAL",
+      "reference_oem": "SENSOR MEDICS",
+      "fda_applicant": "Sensor Medics Corp.",
+      "example_mdr_report_key": "10026204",
+      "example_filed_k_number": "K031745",
+      "rows": 178
+     },
+     {
+      "raw_manufacturer": "INFUTRONIX,  LLC",
+      "predicted_oem": "INFUTRONIX",
+      "reference_oem": "ZYNO MEDICAL",
+      "fda_applicant": "Zyno Medical, LLC",
+      "example_mdr_report_key": "18627968",
+      "example_filed_k_number": "K153193",
+      "rows": 168
+     },
+     {
+      "raw_manufacturer": "ST PAUL",
+      "predicted_oem": "ST PAUL",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Deltec Systems, Inc.",
+      "example_mdr_report_key": "10053074",
+      "example_filed_k_number": "K843772",
+      "rows": 163
+     },
+     {
+      "raw_manufacturer": "CAREFUSION SD",
+      "predicted_oem": "BECTON DICKINSON",
+      "reference_oem": "IMED",
+      "fda_applicant": "Imed Corp.",
+      "example_mdr_report_key": "10052919",
+      "example_filed_k_number": "K950419",
+      "rows": 151
+     },
+     {
+      "raw_manufacturer": "MOOG MEDICAL DEVICES",
+      "predicted_oem": "MOOG",
+      "reference_oem": "BECTON DICKINSON",
+      "fda_applicant": "Becton Dickinson Curlin, LLC",
+      "example_mdr_report_key": "19568637",
+      "example_filed_k_number": "K981816",
+      "rows": 147
+     },
+     {
+      "raw_manufacturer": "INFUTRONIX, LLC.",
+      "predicted_oem": "INFUTRONIX",
+      "reference_oem": "ZYNO MEDICAL",
+      "fda_applicant": "Zyno Medical, LLC",
+      "example_mdr_report_key": "12824067",
+      "example_filed_k_number": "K153193",
+      "rows": 145
+     },
+     {
+      "raw_manufacturer": "RESPORINOC INC",
+      "predicted_oem": "RESPORINOC",
+      "reference_oem": "PHILIPS",
+      "fda_applicant": "Respironics Inc., Sleep & Home Respiratory Group",
+      "example_mdr_report_key": "12202641",
+      "example_filed_k_number": "K083526",
+      "rows": 101
+     },
+     {
+      "raw_manufacturer": "MILLYARD ADVANCED MEDICAL PRODUCTS, LLC",
+      "predicted_oem": "MILLYARD ADVANCED MEDICAL PRODUCTS",
+      "reference_oem": "DEKA RESEARCH AND DEVELOPMENT",
+      "fda_applicant": "DEKA Research & Development",
+      "example_mdr_report_key": "16471318",
+      "example_filed_k_number": "K190182",
+      "rows": 101
+     },
+     {
+      "raw_manufacturer": "VYAIRE MEDICAL INC",
+      "predicted_oem": "VYAIRE MEDICAL",
+      "reference_oem": "CARDINAL HEALTH 207",
+      "fda_applicant": "Cardinal Health 207, Inc.",
+      "example_mdr_report_key": "18906205",
+      "example_filed_k_number": "K093094",
+      "rows": 91
+     },
+     {
+      "raw_manufacturer": "VYAIRE MEDICAL INC",
+      "predicted_oem": "VYAIRE MEDICAL",
+      "reference_oem": "CARE FUSION",
+      "fda_applicant": "Care Fusion",
+      "example_mdr_report_key": "18951880",
+      "example_filed_k_number": "K103211",
+      "rows": 88
+     },
+     {
+      "raw_manufacturer": "VYAIRE MEDICAL, INC",
+      "predicted_oem": "VYAIRE MEDICAL",
+      "reference_oem": "PULMONETIC SYSTEMS",
+      "fda_applicant": "Pulmonetic Systems, Inc.",
+      "example_mdr_report_key": "17302827",
+      "example_filed_k_number": "K070594",
+      "rows": 87
+     },
+     {
+      "raw_manufacturer": "SMITH¿S MEDICAL ASD, INC.",
+      "predicted_oem": "SMITH S MEDICAL ASD",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Smiths Medical MD, Inc.",
+      "example_mdr_report_key": "19442047",
+      "example_filed_k_number": "K051568",
+      "rows": 81
+     },
+     {
+      "raw_manufacturer": "BELMONT MEDICAL TECHNOLOGIES",
+      "predicted_oem": "BELMONT MEDICAL TECHNOLOGIES",
+      "reference_oem": "BELMONT INSTRUMENT",
+      "fda_applicant": "Belmont Instrument Corporation",
+      "example_mdr_report_key": "14240976",
+      "example_filed_k_number": "K141654",
+      "rows": 78
+     },
+     {
+      "raw_manufacturer": "WELCH ALLYN INC",
+      "predicted_oem": "WELCH ALLYN",
+      "reference_oem": "BREATHE TECHNOLOGIES",
+      "fda_applicant": "Breathe Technologies",
+      "example_mdr_report_key": "15709077",
+      "example_filed_k_number": "K170037",
+      "rows": 78
+     },
+     {
+      "raw_manufacturer": "SMITH¿S MEDICAL ASD, INC.",
+      "predicted_oem": "SMITH S MEDICAL ASD",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Sims Deltec, Inc.",
+      "example_mdr_report_key": "19476473",
+      "example_filed_k_number": "K982838",
+      "rows": 78
+     },
+     {
+      "raw_manufacturer": "ICU MEDICAL, INC., OAKDALE MN",
+      "predicted_oem": "ICU MEDICAL",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Smiths Medical Asd, Inc.",
+      "example_mdr_report_key": "21103755",
+      "example_filed_k_number": "K111275",
+      "rows": 67
+     },
+     {
+      "raw_manufacturer": "VYAIRE MEDICAL, INC",
+      "predicted_oem": "VYAIRE MEDICAL",
+      "reference_oem": "CARDINAL HEALTH 207",
+      "fda_applicant": "Cardinal Health 207, Inc.",
+      "example_mdr_report_key": "17367789",
+      "example_filed_k_number": "K093094",
+      "rows": 62
+     },
+     {
+      "raw_manufacturer": "VYAIRE MEDICAL INC",
+      "predicted_oem": "VYAIRE MEDICAL",
+      "reference_oem": "PULMONETIC SYSTEMS",
+      "fda_applicant": "Pulmonetic Systems, Inc.",
+      "example_mdr_report_key": "19392238",
+      "example_filed_k_number": "K060647",
+      "rows": 61
+     },
+     {
+      "raw_manufacturer": "ICU MEDICAL, INC",
+      "predicted_oem": "ICU MEDICAL",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Sims Deltec, Inc.",
+      "example_mdr_report_key": "19919715",
+      "example_filed_k_number": "K982836",
+      "rows": 58
+     },
+     {
+      "raw_manufacturer": "VYAIRE MEDICAL INC.",
+      "predicted_oem": "VYAIRE MEDICAL",
+      "reference_oem": "SENSOR MEDICS",
+      "fda_applicant": "Sensor Medics Corp.",
+      "example_mdr_report_key": "12054094",
+      "example_filed_k_number": "K031745",
+      "rows": 50
+     },
+     {
+      "raw_manufacturer": "ICU MEDICAL, INC",
+      "predicted_oem": "ICU MEDICAL",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Smiths Medical MD, Inc.",
+      "example_mdr_report_key": "21657891",
+      "example_filed_k_number": "K111386",
+      "rows": 50
+     },
+     {
+      "raw_manufacturer": "VYAIRE MEDICAL, INC",
+      "predicted_oem": "VYAIRE MEDICAL",
+      "reference_oem": "CARE FUSION",
+      "fda_applicant": "Care Fusion",
+      "example_mdr_report_key": "17302740",
+      "example_filed_k_number": "K103211",
+      "rows": 45
+     },
+     {
+      "raw_manufacturer": "COSTA MESA MFG DC",
+      "predicted_oem": "COSTA MESA MFG DC",
+      "reference_oem": "NEWPORT MEDICAL INSTRUMENTS",
+      "fda_applicant": "Newport Medical Instruments, Inc.",
+      "example_mdr_report_key": "10570074",
+      "example_filed_k_number": "K111146",
+      "rows": 44
+     },
+     {
+      "raw_manufacturer": "ST PAUL",
+      "predicted_oem": "ST PAUL",
+      "reference_oem": "PNEUPAC",
+      "fda_applicant": "Pneupac, Inc.",
+      "example_mdr_report_key": "10302251",
+      "example_filed_k_number": "K970158",
+      "rows": 43
+     },
+     {
+      "raw_manufacturer": "KORU MEDICAL SYSTEMS",
+      "predicted_oem": "KORU MEDICAL SYSTEMS",
+      "reference_oem": "REPRO MED SYSTEMS",
+      "fda_applicant": "Repro-Med Systems, Inc. Dba Koru Medical Systems",
+      "example_mdr_report_key": "15465727",
+      "example_filed_k_number": "K200176",
+      "rows": 42
+     },
+     {
+      "raw_manufacturer": "ICU MEDICAL COSTA RICA LTD.",
+      "predicted_oem": "ICU MEDICAL",
+      "reference_oem": "ABBOTT LABORATORIES",
+      "fda_applicant": "Abbott Laboratories",
+      "example_mdr_report_key": "10118931",
+      "example_filed_k_number": "K982159",
+      "rows": 38
      },
      {
       "raw_manufacturer": "VYAIRE MEDICAL INC.",
       "predicted_oem": "VYAIRE MEDICAL",
       "reference_oem": "IMTMEDICAL",
       "fda_applicant": "Imtmedical AG",
-      "example_mdr_report_key": "19588769",
-      "example_filed_k_number": "K183364",
-      "rows": 11
-     },
-     {
-      "raw_manufacturer": "VYAIRE MEDICAL INC",
-      "predicted_oem": "VYAIRE MEDICAL",
-      "reference_oem": "IMTMEDICAL",
-      "fda_applicant": "Imtmedical AG",
-      "example_mdr_report_key": "19932606",
-      "example_filed_k_number": "K183364",
-      "rows": 10
+      "example_mdr_report_key": "12081383",
+      "example_filed_k_number": "K163127",
+      "rows": 34
      },
      {
       "raw_manufacturer": "COVIDIEN",
       "predicted_oem": "MEDTRONIC",
       "reference_oem": "NEWPORT MEDICAL INSTRUMENTS",
       "fda_applicant": "Newport Medical Instruments, Inc.",
-      "example_mdr_report_key": "19397528",
+      "example_mdr_report_key": "10033380",
       "example_filed_k_number": "K111146",
+      "rows": 32
+     },
+     {
+      "raw_manufacturer": "VYAIRE MEDICAL, INC PALM SPRINGS",
+      "predicted_oem": "VYAIRE MEDICAL INC PALM SPRINGS",
+      "reference_oem": "CARDINAL HEALTH 207",
+      "fda_applicant": "Cardinal Health 207, Inc.",
+      "example_mdr_report_key": "16782080",
+      "example_filed_k_number": "K093094",
+      "rows": 32
+     },
+     {
+      "raw_manufacturer": "VYAIRE MEDICAL.",
+      "predicted_oem": "VYAIRE MEDICAL",
+      "reference_oem": "CARDINAL HEALTH 207",
+      "fda_applicant": "Cardinal Health 207, Inc.",
+      "example_mdr_report_key": "9678508",
+      "example_filed_k_number": "K093094",
+      "rows": 31
+     },
+     {
+      "raw_manufacturer": "CAREFUSION",
+      "predicted_oem": "BECTON DICKINSON",
+      "reference_oem": "SIEMENS HEALTHINEERS",
+      "fda_applicant": "Siemens Infusions Systems",
+      "example_mdr_report_key": "10291838",
+      "example_filed_k_number": "K933545",
+      "rows": 25
+     },
+     {
+      "raw_manufacturer": "VYAIRE MEDICAL INC",
+      "predicted_oem": "VYAIRE MEDICAL",
+      "reference_oem": "IMTMEDICAL",
+      "fda_applicant": "Imtmedical AG",
+      "example_mdr_report_key": "19913324",
+      "example_filed_k_number": "K163127",
+      "rows": 25
+     },
+     {
+      "raw_manufacturer": "MAZOR ROBOTICS LTD",
+      "predicted_oem": "MAZOR ROBOTICS",
+      "reference_oem": "MEDTRONIC",
+      "fda_applicant": "Medtronic, Inc.",
+      "example_mdr_report_key": "10494205",
+      "example_filed_k_number": "K151000",
+      "rows": 24
+     },
+     {
+      "raw_manufacturer": "VYAIRE MEDICAL.",
+      "predicted_oem": "VYAIRE MEDICAL",
+      "reference_oem": "CARE FUSION",
+      "fda_applicant": "Care Fusion",
+      "example_mdr_report_key": "9678564",
+      "example_filed_k_number": "K103211",
+      "rows": 23
+     },
+     {
+      "raw_manufacturer": "ICU MEDICAL, INC., OAKDALE MN",
+      "predicted_oem": "ICU MEDICAL",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Sims Deltec, Inc.",
+      "example_mdr_report_key": "21809175",
+      "example_filed_k_number": "K982836",
+      "rows": 22
+     },
+     {
+      "raw_manufacturer": "ICU MEDICAL, INC.",
+      "predicted_oem": "ICU MEDICAL",
+      "reference_oem": "",
+      "fda_applicant": "",
+      "example_mdr_report_key": "23486557",
+      "example_filed_k_number": "K111276",
+      "rows": 18
+     },
+     {
+      "raw_manufacturer": "SMITHS MEDICAL ASD, INC.",
+      "predicted_oem": "SMITHS MEDICAL",
+      "reference_oem": "PNEUPAC",
+      "fda_applicant": "Pneupac, Inc.",
+      "example_mdr_report_key": "18432379",
+      "example_filed_k_number": "K970158",
+      "rows": 17
+     },
+     {
+      "raw_manufacturer": "ICU MEDICAL, INC., OAKDALE MN",
+      "predicted_oem": "ICU MEDICAL",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Smiths Medical MD, Inc.",
+      "example_mdr_report_key": "21620201",
+      "example_filed_k_number": "K111386",
+      "rows": 16
+     },
+     {
+      "raw_manufacturer": "ICU MEDICAL, INC.",
+      "predicted_oem": "ICU MEDICAL",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Smiths Medical Ads, Inc.",
+      "example_mdr_report_key": "21792865",
+      "example_filed_k_number": "K170982",
+      "rows": 16
+     },
+     {
+      "raw_manufacturer": "VYAIRE MEDICAL.",
+      "predicted_oem": "VYAIRE MEDICAL",
+      "reference_oem": "PULMONETIC SYSTEMS",
+      "fda_applicant": "Pulmonetic Systems, Inc.",
+      "example_mdr_report_key": "11089732",
+      "example_filed_k_number": "K070594",
+      "rows": 15
+     },
+     {
+      "raw_manufacturer": "NEWPORT",
+      "predicted_oem": "NEWPORT",
+      "reference_oem": "NEWPORT MEDICAL INSTRUMENTS",
+      "fda_applicant": "Newport Medical Instruments, Inc.",
+      "example_mdr_report_key": "8313532",
+      "example_filed_k_number": "K111146",
+      "rows": 15
+     },
+     {
+      "raw_manufacturer": "RESPIRONICS, INC.",
+      "predicted_oem": "PHILIPS",
+      "reference_oem": "LIFECARE SERVICES",
+      "fda_applicant": "Lifecare Services, Inc.",
+      "example_mdr_report_key": "10460655",
+      "example_filed_k_number": "K832467",
+      "rows": 13
+     },
+     {
+      "raw_manufacturer": "INFUTRONIX LLC",
+      "predicted_oem": "INFUTRONIX",
+      "reference_oem": "ZYNO MEDICAL",
+      "fda_applicant": "Zyno Medical, LLC",
+      "example_mdr_report_key": "19046956",
+      "example_filed_k_number": "K153193",
+      "rows": 13
+     },
+     {
+      "raw_manufacturer": "RESPIRONICS, INC",
+      "predicted_oem": "PHILIPS",
+      "reference_oem": "LIFECARE SERVICES",
+      "fda_applicant": "Lifecare Services, Inc.",
+      "example_mdr_report_key": "10934428",
+      "example_filed_k_number": "K832467",
+      "rows": 12
+     },
+     {
+      "raw_manufacturer": "RESPIRONICS, INC",
+      "predicted_oem": "PHILIPS",
+      "reference_oem": "",
+      "fda_applicant": "",
+      "example_mdr_report_key": "10244316",
+      "example_filed_k_number": "K083529",
+      "rows": 11
+     },
+     {
+      "raw_manufacturer": "AVANOS MEDICAL INC.",
+      "predicted_oem": "AVANOS MEDICAL",
+      "reference_oem": "SUMMIT MEDICAL PRODUCTS",
+      "fda_applicant": "Summit Medical Products, Inc.",
+      "example_mdr_report_key": "10608376",
+      "example_filed_k_number": "K162165",
+      "rows": 11
+     },
+     {
+      "raw_manufacturer": "VYAIRE MEDICAL, INC.",
+      "predicted_oem": "VYAIRE MEDICAL",
+      "reference_oem": "CARE FUSION",
+      "fda_applicant": "Care Fusion",
+      "example_mdr_report_key": "17144849",
+      "example_filed_k_number": "K103211",
+      "rows": 11
+     },
+     {
+      "raw_manufacturer": "ICU MEDICAL, INC",
+      "predicted_oem": "ICU MEDICAL",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Smiths Medical Ads, Inc.",
+      "example_mdr_report_key": "21769639",
+      "example_filed_k_number": "K170982",
+      "rows": 11
+     },
+     {
+      "raw_manufacturer": "VYAIRE MEDICAL, INC",
+      "predicted_oem": "VYAIRE MEDICAL",
+      "reference_oem": "SENSOR MEDICS",
+      "fda_applicant": "Sensor Medics Corp.",
+      "example_mdr_report_key": "17367772",
+      "example_filed_k_number": "K031745",
+      "rows": 10
+     },
+     {
+      "raw_manufacturer": "SMITHS MEDICAL INTERNATIONAL, LTD.",
+      "predicted_oem": "SMITHS MEDICAL",
+      "reference_oem": "PNEUPAC",
+      "fda_applicant": "Pneupac, Inc.",
+      "example_mdr_report_key": "13170187",
+      "example_filed_k_number": "K970158",
+      "rows": 9
+     },
+     {
+      "raw_manufacturer": "MEDTRONIC PUERTO RICO OPERATIONS CO.",
+      "predicted_oem": "MEDTRONIC",
+      "reference_oem": "MINIMED",
+      "fda_applicant": "Minimed, Inc.",
+      "example_mdr_report_key": "17726762",
+      "example_filed_k_number": "K001828",
+      "rows": 9
+     },
+     {
+      "raw_manufacturer": "INFU TRONIX, LLC",
+      "predicted_oem": "INFU TRONIX",
+      "reference_oem": "ZYNO MEDICAL",
+      "fda_applicant": "Zyno Medical, LLC",
+      "example_mdr_report_key": "18807097",
+      "example_filed_k_number": "K153193",
+      "rows": 9
+     },
+     {
+      "raw_manufacturer": "MEDTRONIC NAVIGATION, INC (LITTLETON)",
+      "predicted_oem": "MEDTRONIC",
+      "reference_oem": "BREAKAWAY IMAGING",
+      "fda_applicant": "Breakaway Imaging, LLC",
+      "example_mdr_report_key": "10245944",
+      "example_filed_k_number": "K050996",
+      "rows": 8
+     },
+     {
+      "raw_manufacturer": "VYAIRE MEDICAL, INC PALM SPRINGS",
+      "predicted_oem": "VYAIRE MEDICAL INC PALM SPRINGS",
+      "reference_oem": "PULMONETIC SYSTEMS",
+      "fda_applicant": "Pulmonetic Systems, Inc.",
+      "example_mdr_report_key": "16763854",
+      "example_filed_k_number": "K060647",
+      "rows": 8
+     },
+     {
+      "raw_manufacturer": "RESPIRONICS, INC.",
+      "predicted_oem": "PHILIPS",
+      "reference_oem": "",
+      "fda_applicant": "",
+      "example_mdr_report_key": "15964287",
+      "example_filed_k_number": "K093906",
       "rows": 7
      },
      {
-      "raw_manufacturer": "BAXTER HEALTHCARE - CORPORATION",
-      "predicted_oem": "BAXTER",
-      "reference_oem": "SIGMA",
-      "fda_applicant": "Sigma Intl.",
-      "example_mdr_report_key": "10024232",
-      "example_filed_k_number": "K042121",
-      "rows": 6
+      "raw_manufacturer": "DATEX-OHMEDA, INC.",
+      "predicted_oem": "GE HEALTHCARE",
+      "reference_oem": "VERSAMED MEDICAL SYSTEMS",
+      "fda_applicant": "Versamed Medical Systems , Ltd.",
+      "example_mdr_report_key": "16591012",
+      "example_filed_k_number": "K112754",
+      "rows": 7
+     },
+     {
+      "raw_manufacturer": "VYAIRE MEDICAL, INC PALM SPRINGS",
+      "predicted_oem": "VYAIRE MEDICAL INC PALM SPRINGS",
+      "reference_oem": "CARE FUSION",
+      "fda_applicant": "Care Fusion",
+      "example_mdr_report_key": "16763983",
+      "example_filed_k_number": "K103211",
+      "rows": 7
+     },
+     {
+      "raw_manufacturer": "VYAIRE MEDICAL, INC.",
+      "predicted_oem": "VYAIRE MEDICAL",
+      "reference_oem": "CARDINAL HEALTH 207",
+      "fda_applicant": "Cardinal Health 207, Inc.",
+      "example_mdr_report_key": "17144906",
+      "example_filed_k_number": "K093094",
+      "rows": 7
+     },
+     {
+      "raw_manufacturer": "MOOG MEDICAL DEVICES GROUP",
+      "predicted_oem": "MOOG",
+      "reference_oem": "ZEVEX",
+      "fda_applicant": "Zevex, Inc.",
+      "example_mdr_report_key": "22127062",
+      "example_filed_k_number": "K232793",
+      "rows": 7
      },
      {
       "raw_manufacturer": "CME AMERICA LLC",
@@ -647,6 +1607,24 @@
       "fda_applicant": "Caesarea Medical Electronics , Ltd.",
       "example_mdr_report_key": "10098136",
       "example_filed_k_number": "K042696",
+      "rows": 6
+     },
+     {
+      "raw_manufacturer": "CANÈ S.P.A.",
+      "predicted_oem": "CANE S P A",
+      "reference_oem": "CANE",
+      "fda_applicant": "Cane S.R.L.",
+      "example_mdr_report_key": "10348797",
+      "example_filed_k_number": "K052218",
+      "rows": 6
+     },
+     {
+      "raw_manufacturer": "BECTON DICKINSON AND CO.",
+      "predicted_oem": "BECTON DICKINSON",
+      "reference_oem": "SIEMENS HEALTHINEERS",
+      "fda_applicant": "Siemens Infusions Systems",
+      "example_mdr_report_key": "10782521",
+      "example_filed_k_number": "K933545",
       "rows": 6
      },
      {
@@ -659,21 +1637,273 @@
       "rows": 6
      },
      {
-      "raw_manufacturer": "ICU Medical, Inc.",
-      "predicted_oem": "ICU MEDICAL",
+      "raw_manufacturer": "SMITHS HEALTHCARE MANUFACTURING S.A. DE C.V.",
+      "predicted_oem": "SMITHS HEALTHCARE MANUFACTURING S A DE C V",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Deltec Systems, Inc.",
+      "example_mdr_report_key": "18479844",
+      "example_filed_k_number": "K843772",
+      "rows": 6
+     },
+     {
+      "raw_manufacturer": "SMITHS MEDICAL ASD; INC.",
+      "predicted_oem": "SMITHS MEDICAL",
+      "reference_oem": "PNEUPAC",
+      "fda_applicant": "Pneupac, Inc.",
+      "example_mdr_report_key": "10025195",
+      "example_filed_k_number": "K970158",
+      "rows": 5
+     },
+     {
+      "raw_manufacturer": "MAQUET CRITICAL CARE AB",
+      "predicted_oem": "GETINGE",
+      "reference_oem": "SIEMENS HEALTHINEERS",
+      "fda_applicant": "Siemens Elema AB",
+      "example_mdr_report_key": "10592167",
+      "example_filed_k_number": "K871354",
+      "rows": 5
+     },
+     {
+      "raw_manufacturer": "NEW PORT MEDICAL INSTRUMENT, INC",
+      "predicted_oem": "NEW PORT MEDICAL INSTRUMENT",
+      "reference_oem": "NEWPORT MEDICAL INSTRUMENTS",
+      "fda_applicant": "Newport Medical Instruments, Inc.",
+      "example_mdr_report_key": "12129619",
+      "example_filed_k_number": "K101803",
+      "rows": 5
+     },
+     {
+      "raw_manufacturer": "SMITHS MEDIAL ASD, INC.",
+      "predicted_oem": "SMITHS MEDIAL ASD",
       "reference_oem": "SMITHS MEDICAL",
       "fda_applicant": "Smiths Medical Asd, Inc.",
-      "example_mdr_report_key": "50256957",
+      "example_mdr_report_key": "19702428",
       "example_filed_k_number": "K111275",
       "rows": 5
      },
      {
-      "raw_manufacturer": "SANMINA -SCI SYSTEMS",
-      "predicted_oem": "SANMINA SCI SYSTEMS",
-      "reference_oem": "MEDTRONIC",
-      "fda_applicant": "Medtronic, Inc.",
-      "example_mdr_report_key": "8084149",
-      "example_filed_k_number": "K151000",
+      "raw_manufacturer": "CONMED UTICA",
+      "predicted_oem": "CONMED UTICA",
+      "reference_oem": "VALLEY WEST",
+      "fda_applicant": "Valley West, Inc.",
+      "example_mdr_report_key": "20226586",
+      "example_filed_k_number": "K980089",
+      "rows": 5
+     },
+     {
+      "raw_manufacturer": "ZOLL Medical Corporation",
+      "predicted_oem": "ZOLL MEDICAL",
+      "reference_oem": "IMTMEDICAL",
+      "fda_applicant": "Imtmedical AG",
+      "example_mdr_report_key": "22309622",
+      "example_filed_k_number": "K183364",
+      "rows": 5
+     },
+     {
+      "raw_manufacturer": "RESPIRONICS INC.",
+      "predicted_oem": "PHILIPS",
+      "reference_oem": "",
+      "fda_applicant": "",
+      "example_mdr_report_key": "10020148",
+      "example_filed_k_number": "K803526",
+      "rows": 4
+     },
+     {
+      "raw_manufacturer": "ST PAUL",
+      "predicted_oem": "ST PAUL",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Smiths Medical Ads, Inc.",
+      "example_mdr_report_key": "10992771",
+      "example_filed_k_number": "K170982",
+      "rows": 4
+     },
+     {
+      "raw_manufacturer": "ST PAUL",
+      "predicted_oem": "ST PAUL",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Deltec, Inc.",
+      "example_mdr_report_key": "13832264",
+      "example_filed_k_number": "K031361",
+      "rows": 4
+     },
+     {
+      "raw_manufacturer": "SMITH¿S MEDICAL ASD, INC.",
+      "predicted_oem": "SMITH S MEDICAL ASD",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Medex, Inc.",
+      "example_mdr_report_key": "20524324",
+      "example_filed_k_number": "K040899",
+      "rows": 4
+     },
+     {
+      "raw_manufacturer": "NEWPORT MEDICAL",
+      "predicted_oem": "NEWPORT MEDICAL",
+      "reference_oem": "NEWPORT MEDICAL INSTRUMENTS",
+      "fda_applicant": "Newport Medical Instruments, Inc.",
+      "example_mdr_report_key": "9689070",
+      "example_filed_k_number": "K111146",
+      "rows": 4
+     },
+     {
+      "raw_manufacturer": "RESPIRONICS INC.",
+      "predicted_oem": "PHILIPS",
+      "reference_oem": "AESCULAP",
+      "fda_applicant": "Aesculap, Inc.",
+      "example_mdr_report_key": "10157338",
+      "example_filed_k_number": "K053526",
+      "rows": 3
+     },
+     {
+      "raw_manufacturer": "ST PAUL",
+      "predicted_oem": "ST PAUL",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Level 1 Technologies, Inc.",
+      "example_mdr_report_key": "10261817",
+      "example_filed_k_number": "K911383",
+      "rows": 3
+     },
+     {
+      "raw_manufacturer": "WALKMED, LLC",
+      "predicted_oem": "WALKMED",
+      "reference_oem": "MCKINLEY",
+      "fda_applicant": "Mckinley, Inc.",
+      "example_mdr_report_key": "10477835",
+      "example_filed_k_number": "K991275",
+      "rows": 3
+     },
+     {
+      "raw_manufacturer": "MINDY.FABER@VYAIRE.COM",
+      "predicted_oem": "MINDY FABER VYAIRE COM",
+      "reference_oem": "CARE FUSION",
+      "fda_applicant": "Care Fusion",
+      "example_mdr_report_key": "10498253",
+      "example_filed_k_number": "K103211",
+      "rows": 3
+     },
+     {
+      "raw_manufacturer": "RESPIRONICS, INC",
+      "predicted_oem": "PHILIPS",
+      "reference_oem": "NUVASIVE",
+      "fda_applicant": "Nuvasive, Inc.",
+      "example_mdr_report_key": "12366821",
+      "example_filed_k_number": "K111866",
+      "rows": 3
+     },
+     {
+      "raw_manufacturer": "SMITHS MEDICAL ASD, INC.",
+      "predicted_oem": "SMITHS MEDICAL",
+      "reference_oem": "ACCLARENT",
+      "fda_applicant": "Acclarent, Inc.",
+      "example_mdr_report_key": "13584690",
+      "example_filed_k_number": "K111875",
+      "rows": 3
+     },
+     {
+      "raw_manufacturer": "BELMONT MEDICAL TECHNOLOGIES",
+      "predicted_oem": "BELMONT MEDICAL TECHNOLOGIES",
+      "reference_oem": "BELMONT INSTRUMENT",
+      "fda_applicant": "Belmont Instrument Corp.",
+      "example_mdr_report_key": "14240777",
+      "example_filed_k_number": "K091855",
+      "rows": 3
+     },
+     {
+      "raw_manufacturer": "PHILIPS MEDICAL SYSTEMS NEDERLAND B.V.",
+      "predicted_oem": "PHILIPS",
+      "reference_oem": "",
+      "fda_applicant": "",
+      "example_mdr_report_key": "15657179",
+      "example_filed_k_number": "K136038",
+      "rows": 3
+     },
+     {
+      "raw_manufacturer": "INFUTRONIX, LLC",
+      "predicted_oem": "INFUTRONIX",
+      "reference_oem": "",
+      "fda_applicant": "",
+      "example_mdr_report_key": "18474816",
+      "example_filed_k_number": "K153183",
+      "rows": 3
+     },
+     {
+      "raw_manufacturer": "COVIDIEN",
+      "predicted_oem": "MEDTRONIC",
+      "reference_oem": "ARRINEX",
+      "fda_applicant": "Arrinex, Inc.",
+      "example_mdr_report_key": "18519343",
+      "example_filed_k_number": "K190356",
+      "rows": 3
+     },
+     {
+      "raw_manufacturer": "SMITSH MEDICAL ASD, INC.",
+      "predicted_oem": "SMITSH MEDICAL ASD",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Smiths Medical Asd, Inc.",
+      "example_mdr_report_key": "19476865",
+      "example_filed_k_number": "K111275",
+      "rows": 3
+     },
+     {
+      "raw_manufacturer": "VYAIRE MEDICAL INC",
+      "predicted_oem": "VYAIRE MEDICAL",
+      "reference_oem": "SENSOR MEDICS",
+      "fda_applicant": "Sensor Medics Corp.",
+      "example_mdr_report_key": "19960892",
+      "example_filed_k_number": "K031745",
+      "rows": 3
+     },
+     {
+      "raw_manufacturer": "PUMP, INFUSION",
+      "predicted_oem": "PUMP INFUSION",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Smiths Medical MD, Inc.",
+      "example_mdr_report_key": "20003449",
+      "example_filed_k_number": "K051568",
+      "rows": 3
+     },
+     {
+      "raw_manufacturer": "26125 N. RIVERWOODS BLVD.",
+      "predicted_oem": "26125 N RIVERWOODS BLVD",
+      "reference_oem": "IMTMEDICAL",
+      "fda_applicant": "Imtmedical AG",
+      "example_mdr_report_key": "20153768",
+      "example_filed_k_number": "K163127",
+      "rows": 3
+     },
+     {
+      "raw_manufacturer": "BELLAVISTA",
+      "predicted_oem": "BELLAVISTA",
+      "reference_oem": "IMTMEDICAL",
+      "fda_applicant": "Imtmedical AG",
+      "example_mdr_report_key": "20229460",
+      "example_filed_k_number": "K163127",
+      "rows": 3
+     },
+     {
+      "raw_manufacturer": "SMITIHS MEDICAL ASD, INC.",
+      "predicted_oem": "SMITIHS MEDICAL ASD",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Smiths Medical Asd, Inc.",
+      "example_mdr_report_key": "20524342",
+      "example_filed_k_number": "K111275",
+      "rows": 3
+     },
+     {
+      "raw_manufacturer": "SMITHS HEALTHCARE MANUFACTURING S.A. DE C.V.",
+      "predicted_oem": "SMITHS HEALTHCARE MANUFACTURING S A DE C V",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Smiths Medical MD, Inc.",
+      "example_mdr_report_key": "22413258",
+      "example_filed_k_number": "K040636",
+      "rows": 3
+     },
+     {
+      "raw_manufacturer": "RESPIRONICS",
+      "predicted_oem": "PHILIPS",
+      "reference_oem": "SLEEPNET",
+      "fda_applicant": "Sleepnet Corporation",
+      "example_mdr_report_key": "8310781",
+      "example_filed_k_number": "K090935",
       "rows": 3
      },
      {
@@ -686,6 +1916,114 @@
       "rows": 3
      },
      {
+      "raw_manufacturer": "RESPIRONICS INC.",
+      "predicted_oem": "PHILIPS",
+      "reference_oem": "LIFECARE SERVICES",
+      "fda_applicant": "Lifecare Services, Inc.",
+      "example_mdr_report_key": "8408433",
+      "example_filed_k_number": "K832467",
+      "rows": 3
+     },
+     {
+      "raw_manufacturer": "SMITHS MEDICAL ASD, INC",
+      "predicted_oem": "SMITHS MEDICAL",
+      "reference_oem": "PNEUPAC",
+      "fda_applicant": "Pneupac, Inc.",
+      "example_mdr_report_key": "8804848",
+      "example_filed_k_number": "K970158",
+      "rows": 3
+     },
+     {
+      "raw_manufacturer": "MINDY.FABER@VYAIRE.COM",
+      "predicted_oem": "MINDY FABER VYAIRE COM",
+      "reference_oem": "CARDINAL HEALTH 207",
+      "fda_applicant": "Cardinal Health 207, Inc.",
+      "example_mdr_report_key": "10498246",
+      "example_filed_k_number": "K093094",
+      "rows": 2
+     },
+     {
+      "raw_manufacturer": "RESPIRONICS, INC",
+      "predicted_oem": "PHILIPS",
+      "reference_oem": "PHYSIO CONTROL",
+      "fda_applicant": "Physio-Control, Inc.",
+      "example_mdr_report_key": "11251005",
+      "example_filed_k_number": "K093925",
+      "rows": 2
+     },
+     {
+      "raw_manufacturer": "RESPIRONICS INC.",
+      "predicted_oem": "PHILIPS",
+      "reference_oem": "ANALYTICA",
+      "fda_applicant": "Analytica Pty, Ltd.",
+      "example_mdr_report_key": "11724047",
+      "example_filed_k_number": "K092905",
+      "rows": 2
+     },
+     {
+      "raw_manufacturer": "RESPIRONICS, INC",
+      "predicted_oem": "PHILIPS",
+      "reference_oem": "SUMMIT MEDICAL",
+      "fda_applicant": "Summit Medical, Inc.",
+      "example_mdr_report_key": "11894356",
+      "example_filed_k_number": "K151166",
+      "rows": 2
+     },
+     {
+      "raw_manufacturer": "ICU MEDICAL, INC.",
+      "predicted_oem": "ICU MEDICAL",
+      "reference_oem": "EXCEL MEDICAL",
+      "fda_applicant": "Excel Medical, Inc.",
+      "example_mdr_report_key": "12505121",
+      "example_filed_k_number": "K914988",
+      "rows": 2
+     },
+     {
+      "raw_manufacturer": "SMITHS MEDICAL ASD, INC.",
+      "predicted_oem": "SMITHS MEDICAL",
+      "reference_oem": "MEDFUSION",
+      "fda_applicant": "Medfusion, Inc.",
+      "example_mdr_report_key": "12636129",
+      "example_filed_k_number": "K890120",
+      "rows": 2
+     },
+     {
+      "raw_manufacturer": "RESPIRONICS, INC",
+      "predicted_oem": "PHILIPS",
+      "reference_oem": "BIOMET",
+      "fda_applicant": "Biomet, Inc.",
+      "example_mdr_report_key": "12637213",
+      "example_filed_k_number": "K161166",
+      "rows": 2
+     },
+     {
+      "raw_manufacturer": "ST PAUL",
+      "predicted_oem": "ST PAUL",
+      "reference_oem": "",
+      "fda_applicant": "",
+      "example_mdr_report_key": "13389404",
+      "example_filed_k_number": "K111368",
+      "rows": 2
+     },
+     {
+      "raw_manufacturer": "ICU MEDICAL COSTA RICA LTD.",
+      "predicted_oem": "ICU MEDICAL",
+      "reference_oem": "SORENSEN RESEARCH",
+      "fda_applicant": "Sorensen Research",
+      "example_mdr_report_key": "14986980",
+      "example_filed_k_number": "K831939",
+      "rows": 2
+     },
+     {
+      "raw_manufacturer": "CAREFUSION SD",
+      "predicted_oem": "BECTON DICKINSON",
+      "reference_oem": "PARAGONIX TECHNOLOGIES",
+      "fda_applicant": "Paragonix Technologies, Inc.",
+      "example_mdr_report_key": "15128488",
+      "example_filed_k_number": "K133432",
+      "rows": 2
+     },
+     {
       "raw_manufacturer": "WELCH ALLYN, INC.",
       "predicted_oem": "WELCH ALLYN",
       "reference_oem": "BREATHE TECHNOLOGIES",
@@ -695,30 +2033,237 @@
       "rows": 2
      },
      {
-      "raw_manufacturer": "INFUTRONIX,  LLC",
-      "predicted_oem": "INFUTRONIX",
-      "reference_oem": "ZYNO MEDICAL",
-      "fda_applicant": "Zyno Medical, LLC",
-      "example_mdr_report_key": "18891539",
-      "example_filed_k_number": "K153193",
+      "raw_manufacturer": "DATEX-OHMEDA",
+      "predicted_oem": "GE HEALTHCARE",
+      "reference_oem": "",
+      "fda_applicant": "",
+      "example_mdr_report_key": "15482158",
+      "example_filed_k_number": "K104575",
       "rows": 2
      },
      {
-      "raw_manufacturer": "COSTA MESA MFG DC",
-      "predicted_oem": "COSTA MESA MFG DC",
-      "reference_oem": "NEWPORT MEDICAL INSTRUMENTS",
-      "fda_applicant": "Newport Medical Instruments, Inc.",
-      "example_mdr_report_key": "20109364",
-      "example_filed_k_number": "K111146",
+      "raw_manufacturer": "WIPRO GE HEALTHCARE PRIVATE LTD.",
+      "predicted_oem": "GE HEALTHCARE",
+      "reference_oem": "VERSAMED MEDICAL SYSTEMS",
+      "fda_applicant": "Versamed Medical Systems, Inc.",
+      "example_mdr_report_key": "15883206",
+      "example_filed_k_number": "K073694",
       "rows": 2
      },
      {
-      "raw_manufacturer": "BAXTER HEALTHCARECORPORATION",
-      "predicted_oem": "BAXTER",
-      "reference_oem": "SIGMA",
-      "fda_applicant": "Sigma Intl.",
-      "example_mdr_report_key": "10004415",
-      "example_filed_k_number": "K042121",
+      "raw_manufacturer": "PHILIPS MEDICAL SYSTEMS NEDERLAND B.V.",
+      "predicted_oem": "PHILIPS",
+      "reference_oem": "NORTHGATE TECHNOLOGIES",
+      "fda_applicant": "Northgate Technologies, Inc.",
+      "example_mdr_report_key": "16249629",
+      "example_filed_k_number": "K130368",
+      "rows": 2
+     },
+     {
+      "raw_manufacturer": "980 VENTILATOR",
+      "predicted_oem": "980 VENTILATOR",
+      "reference_oem": "MEDTRONIC",
+      "fda_applicant": "Covidien, LLC",
+      "example_mdr_report_key": "17716008",
+      "example_filed_k_number": "K193056",
+      "rows": 2
+     },
+     {
+      "raw_manufacturer": "VYAIRE MEDICAL,",
+      "predicted_oem": "VYAIRE MEDICAL",
+      "reference_oem": "CARDINAL HEALTH 207",
+      "fda_applicant": "Cardinal Health 207, Inc.",
+      "example_mdr_report_key": "18179221",
+      "example_filed_k_number": "K093094",
+      "rows": 2
+     },
+     {
+      "raw_manufacturer": "VYAIRE MEDICA",
+      "predicted_oem": "VYAIRE MEDICA",
+      "reference_oem": "CARDINAL HEALTH 207",
+      "fda_applicant": "Cardinal Health 207, Inc.",
+      "example_mdr_report_key": "19056618",
+      "example_filed_k_number": "K093094",
+      "rows": 2
+     },
+     {
+      "raw_manufacturer": "VYAIRE MEDICAL, INC.",
+      "predicted_oem": "VYAIRE MEDICAL",
+      "reference_oem": "IMTMEDICAL",
+      "fda_applicant": "Imtmedical AG",
+      "example_mdr_report_key": "19479498",
+      "example_filed_k_number": "K163127",
+      "rows": 2
+     },
+     {
+      "raw_manufacturer": "SMTIHS MEDICAL ASD, INC",
+      "predicted_oem": "SMTIHS MEDICAL ASD",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Smiths Medical MD, Inc.",
+      "example_mdr_report_key": "20013269",
+      "example_filed_k_number": "K111386",
+      "rows": 2
+     },
+     {
+      "raw_manufacturer": "ICU MEDICAL, INC.",
+      "predicted_oem": "ICU MEDICAL",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Deltec Systems, Inc.",
+      "example_mdr_report_key": "20304253",
+      "example_filed_k_number": "K843772",
+      "rows": 2
+     },
+     {
+      "raw_manufacturer": "SMITIHS MEDICAL ASD, INC.",
+      "predicted_oem": "SMITIHS MEDICAL ASD",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Smiths Medical MD, Inc.",
+      "example_mdr_report_key": "20533392",
+      "example_filed_k_number": "K111386",
+      "rows": 2
+     },
+     {
+      "raw_manufacturer": "ICU MEDICAL ASD, INC",
+      "predicted_oem": "ICU MEDICAL",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Smiths Medical Asd, Inc.",
+      "example_mdr_report_key": "21315498",
+      "example_filed_k_number": "K111275",
+      "rows": 2
+     },
+     {
+      "raw_manufacturer": "ICU MEDICAL, INC.",
+      "predicted_oem": "ICU MEDICAL",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Medex, Inc.",
+      "example_mdr_report_key": "21697134",
+      "example_filed_k_number": "K040899",
+      "rows": 2
+     },
+     {
+      "raw_manufacturer": "ICU MEDICAL, INC., OAKDALE MN",
+      "predicted_oem": "ICU MEDICAL",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Smiths Medical Ads, Inc.",
+      "example_mdr_report_key": "21793006",
+      "example_filed_k_number": "K170982",
+      "rows": 2
+     },
+     {
+      "raw_manufacturer": "Vyaire Medical, Inc",
+      "predicted_oem": "VYAIRE MEDICAL",
+      "reference_oem": "IMTMEDICAL",
+      "fda_applicant": "Imtmedical AG",
+      "example_mdr_report_key": "21809066",
+      "example_filed_k_number": "K183364",
+      "rows": 2
+     },
+     {
+      "raw_manufacturer": "HAMILTON MEDIAL AG",
+      "predicted_oem": "HAMILTON MEDIAL",
+      "reference_oem": "HAMILTON MEDICAL",
+      "fda_applicant": "Hamilton Medical AG",
+      "example_mdr_report_key": "21839056",
+      "example_filed_k_number": "K201658",
+      "rows": 2
+     },
+     {
+      "raw_manufacturer": "ICU MEDICAL, INC.,",
+      "predicted_oem": "ICU MEDICAL",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Smiths Medical Asd, Inc.",
+      "example_mdr_report_key": "22235136",
+      "example_filed_k_number": "K111275",
+      "rows": 2
+     },
+     {
+      "raw_manufacturer": "RMS MEDICAL PRODUCTS",
+      "predicted_oem": "RMS MEDICAL PRODUCTS",
+      "reference_oem": "REPRO MED SYSTEMS",
+      "fda_applicant": "Repro-Med Systems, Inc. Dba Rms Medical Products",
+      "example_mdr_report_key": "8575318",
+      "example_filed_k_number": "K162613",
+      "rows": 2
+     },
+     {
+      "raw_manufacturer": "PHILIPS RESPIRONICS INC.",
+      "predicted_oem": "PHILIPS",
+      "reference_oem": "LIFECARE SERVICES",
+      "fda_applicant": "Lifecare Services, Inc.",
+      "example_mdr_report_key": "8821744",
+      "example_filed_k_number": "K832467",
+      "rows": 2
+     },
+     {
+      "raw_manufacturer": "INFUSYSTEM INC",
+      "predicted_oem": "INFUSYSTEM",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Smiths Medical Asd, Inc.",
+      "example_mdr_report_key": "9405944",
+      "example_filed_k_number": "K111275",
+      "rows": 2
+     },
+     {
+      "raw_manufacturer": "CAREFUSION",
+      "predicted_oem": "BECTON DICKINSON",
+      "reference_oem": "AROBELLA MEDICAL",
+      "fda_applicant": "Arobella Medical, LLC",
+      "example_mdr_report_key": "10486459",
+      "example_filed_k_number": "K091038",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "CAREFUSION SD",
+      "predicted_oem": "BECTON DICKINSON",
+      "reference_oem": "EST",
+      "fda_applicant": "Est International Corporation",
+      "example_mdr_report_key": "10634125",
+      "example_filed_k_number": "K032236",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "AVANOS MEDICAL INC.",
+      "predicted_oem": "AVANOS MEDICAL",
+      "reference_oem": "SORENSON MEDICAL",
+      "fda_applicant": "Sorenson Medical, Inc.",
+      "example_mdr_report_key": "10683309",
+      "example_filed_k_number": "K052221",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "UNKNOWN",
+      "predicted_oem": "UNKNOWN",
+      "reference_oem": "BECTON DICKINSON",
+      "fda_applicant": "Carefusion 303, Inc.",
+      "example_mdr_report_key": "11101027",
+      "example_filed_k_number": "K133532",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "SPACELABS HEALTHCARE INC.",
+      "predicted_oem": "SPACELABS HEALTHCARE",
+      "reference_oem": "SPACELABS MEDICAL",
+      "fda_applicant": "Spacelabs Medical, Inc.",
+      "example_mdr_report_key": "11388279",
+      "example_filed_k_number": "K983996",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "CAREFUSION SD",
+      "predicted_oem": "BECTON DICKINSON",
+      "reference_oem": "Y",
+      "fda_applicant": "Y",
+      "example_mdr_report_key": "11588048",
+      "example_filed_k_number": "K931549",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "PACIFIC MEDICAL SUPPLY",
+      "predicted_oem": "PACIFIC MEDICAL SUPPLY",
+      "reference_oem": "BECTON DICKINSON",
+      "fda_applicant": "Carefusion 303, Inc.",
+      "example_mdr_report_key": "11778325",
+      "example_filed_k_number": "K133532",
       "rows": 1
      },
      {
@@ -731,12 +2276,111 @@
       "rows": 1
      },
      {
-      "raw_manufacturer": "RESPORINOC INC",
-      "predicted_oem": "RESPORINOC",
-      "reference_oem": "PHILIPS",
-      "fda_applicant": "Respironics Inc., Sleep & Home Respiratory Group",
-      "example_mdr_report_key": "13042984",
-      "example_filed_k_number": "K083526",
+      "raw_manufacturer": "PHILIPS MEDICAL SYSTEMS NEDERLAND B.V.",
+      "predicted_oem": "PHILIPS",
+      "reference_oem": "AST PRODUCTS",
+      "fda_applicant": "Ast Products, Inc.",
+      "example_mdr_report_key": "12391521",
+      "example_filed_k_number": "K172228",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "SIEMENS HEALTHCARE GMBH-AT",
+      "predicted_oem": "SIEMENS HEALTHINEERS",
+      "reference_oem": "",
+      "fda_applicant": "",
+      "example_mdr_report_key": "12697004",
+      "example_filed_k_number": "K021156",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "BREAS MEDICAL AB",
+      "predicted_oem": "BREAS MEDICAL AB",
+      "reference_oem": "GE HEALTHCARE",
+      "fda_applicant": "Ge Healthcare, Breas Medical AB",
+      "example_mdr_report_key": "12967503",
+      "example_filed_k_number": "K123144",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "RESPIRONICS, INC.",
+      "predicted_oem": "PHILIPS",
+      "reference_oem": "AESCULAP",
+      "fda_applicant": "Aesculap, Inc.",
+      "example_mdr_report_key": "13290830",
+      "example_filed_k_number": "K053526",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "AND",
+      "predicted_oem": "AND",
+      "reference_oem": "MEDTRONIC",
+      "fda_applicant": "Covidien",
+      "example_mdr_report_key": "14137276",
+      "example_filed_k_number": "K131252",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "ST PAUL",
+      "predicted_oem": "ST PAUL",
+      "reference_oem": "ARTHUR L WOOL",
+      "fda_applicant": "Arthur L. Wool",
+      "example_mdr_report_key": "14359511",
+      "example_filed_k_number": "K843722",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "C",
+      "predicted_oem": "C",
+      "reference_oem": "NEWPORT MEDICAL INSTRUMENTS",
+      "fda_applicant": "Newport Medical Instruments, Inc.",
+      "example_mdr_report_key": "14593876",
+      "example_filed_k_number": "K111146",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "SUMMIT MEDICAL PRODUCTS, INC.",
+      "predicted_oem": "SUMMIT MEDICAL PRODUCTS",
+      "reference_oem": "SORENSON MEDICAL",
+      "fda_applicant": "Sorenson Medical, Inc.",
+      "example_mdr_report_key": "14635564",
+      "example_filed_k_number": "K052221",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "SIEMENS HEALTHCARE GMBH",
+      "predicted_oem": "SIEMENS HEALTHINEERS",
+      "reference_oem": "COOK IRELAND",
+      "fda_applicant": "Cook Ireland, Ltd.",
+      "example_mdr_report_key": "14702539",
+      "example_filed_k_number": "K060623",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "VYAIRE MEDICAL MET",
+      "predicted_oem": "VYAIRE MEDICAL MET",
+      "reference_oem": "CARDINAL HEALTH 207",
+      "fda_applicant": "Cardinal Health 207, Inc.",
+      "example_mdr_report_key": "14762418",
+      "example_filed_k_number": "K093094",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "VYAIRE MEDICAL MET",
+      "predicted_oem": "VYAIRE MEDICAL MET",
+      "reference_oem": "PULMONETIC SYSTEMS",
+      "fda_applicant": "Pulmonetic Systems, Inc.",
+      "example_mdr_report_key": "14762676",
+      "example_filed_k_number": "K060647",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "RESPIRONICS, INC.",
+      "predicted_oem": "PHILIPS",
+      "reference_oem": "ANALYTICA",
+      "fda_applicant": "Analytica Pty, Ltd.",
+      "example_mdr_report_key": "15095674",
+      "example_filed_k_number": "K092905",
       "rows": 1
      },
      {
@@ -749,68 +2393,1139 @@
       "rows": 1
      },
      {
-      "raw_manufacturer": "980 VENTILATOR",
-      "predicted_oem": "980 VENTILATOR",
+      "raw_manufacturer": "IMI CO., LTD",
+      "predicted_oem": "IMI",
+      "reference_oem": "IMTMEDICAL",
+      "fda_applicant": "Imtmedical AG",
+      "example_mdr_report_key": "15325351",
+      "example_filed_k_number": "K163127",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "DATEX-OHMEDA",
+      "predicted_oem": "GE HEALTHCARE",
+      "reference_oem": "VERSAMED MEDICAL SYSTEMS",
+      "fda_applicant": "Versamed Medical Systems, Inc.",
+      "example_mdr_report_key": "15486330",
+      "example_filed_k_number": "K073694",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "GALWAY",
+      "predicted_oem": "GALWAY",
+      "reference_oem": "NEWPORT MEDICAL INSTRUMENTS",
+      "fda_applicant": "Newport Medical Instruments, Inc.",
+      "example_mdr_report_key": "15499002",
+      "example_filed_k_number": "K111146",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "BAXTER HEALTHCARE CORPORATION",
+      "predicted_oem": "BAXTER",
+      "reference_oem": "C R BARD",
+      "fda_applicant": "C.R. Bard, Inc.",
+      "example_mdr_report_key": "15553234",
+      "example_filed_k_number": "K883577",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "ST PAUL",
+      "predicted_oem": "ST PAUL",
+      "reference_oem": "BIVONA MEDICAL TECHNOLOGIES",
+      "fda_applicant": "Bivona Medical Technologies",
+      "example_mdr_report_key": "15584425",
+      "example_filed_k_number": "K923878",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "RESPORINOC INC",
+      "predicted_oem": "RESPORINOC",
+      "reference_oem": "PHILIPS",
+      "fda_applicant": "Respironics, Inc.",
+      "example_mdr_report_key": "15625990",
+      "example_filed_k_number": "K093416",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "MILLYARD ADVANCED MEDICAL PRODUXTS LLC",
+      "predicted_oem": "MILLYARD ADVANCED MEDICAL PRODUXTS",
+      "reference_oem": "DEKA RESEARCH AND DEVELOPMENT",
+      "fda_applicant": "DEKA Research & Development",
+      "example_mdr_report_key": "15807600",
+      "example_filed_k_number": "K190182",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "RESPIRONICS, INC.",
+      "predicted_oem": "PHILIPS",
+      "reference_oem": "EQUI TRON MFG",
+      "fda_applicant": "Equi-Tron Mfg., Inc.",
+      "example_mdr_report_key": "15851551",
+      "example_filed_k_number": "K903905",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "RESPIRONICS, INC.",
+      "predicted_oem": "PHILIPS",
+      "reference_oem": "MRI CARDIAC SERVICES",
+      "fda_applicant": "Mri Cardiac Services, Incorporated",
+      "example_mdr_report_key": "15904791",
+      "example_filed_k_number": "K082526",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "KORU MEDICAL SYSTEMS",
+      "predicted_oem": "KORU MEDICAL SYSTEMS",
+      "reference_oem": "REPRO MED SYSTEMS",
+      "fda_applicant": "Repro-Med Systems, Inc.",
+      "example_mdr_report_key": "15916320",
+      "example_filed_k_number": "K933652",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "CBK",
+      "predicted_oem": "CBK",
+      "reference_oem": "SENSOR MEDICS",
+      "fda_applicant": "Sensor Medics Corp.",
+      "example_mdr_report_key": "16061837",
+      "example_filed_k_number": "K031745",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "PHILIPS MEDICAL SYSTEMS NEDERLAND B.V.",
+      "predicted_oem": "PHILIPS",
+      "reference_oem": "EXACTECH",
+      "fda_applicant": "Exactech, Inc.",
+      "example_mdr_report_key": "16122521",
+      "example_filed_k_number": "K141797",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "ST PAUL",
+      "predicted_oem": "ST PAUL",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Pharmacia Deltec, Inc.",
+      "example_mdr_report_key": "16258971",
+      "example_filed_k_number": "K943310",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "ND",
+      "predicted_oem": "ND",
       "reference_oem": "MEDTRONIC",
-      "fda_applicant": "Covidien, LLC",
-      "example_mdr_report_key": "17716008",
-      "example_filed_k_number": "K193056",
+      "fda_applicant": "Covidien",
+      "example_mdr_report_key": "16358289",
+      "example_filed_k_number": "K131252",
       "rows": 1
      },
      {
-      "raw_manufacturer": "VYAIRE MEDICAL, INC",
+      "raw_manufacturer": "ST PAUL",
+      "predicted_oem": "ST PAUL",
+      "reference_oem": "WONJIN MULSAN",
+      "fda_applicant": "Wonjin Mulsan Co., Ltd.",
+      "example_mdr_report_key": "16551794",
+      "example_filed_k_number": "K113275",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "VYAIRE PALM SPRINGS",
+      "predicted_oem": "VYAIRE PALM SPRINGS",
+      "reference_oem": "CARDINAL HEALTH 207",
+      "fda_applicant": "Cardinal Health 207, Inc.",
+      "example_mdr_report_key": "16592992",
+      "example_filed_k_number": "K093094",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "VYAIRE MEDICAL INC .",
       "predicted_oem": "VYAIRE MEDICAL",
-      "reference_oem": "IMTMEDICAL",
-      "fda_applicant": "Imtmedical AG",
-      "example_mdr_report_key": "19558685",
-      "example_filed_k_number": "K183364",
+      "reference_oem": "CARDINAL HEALTH 207",
+      "fda_applicant": "Cardinal Health 207, Inc.",
+      "example_mdr_report_key": "16739484",
+      "example_filed_k_number": "K093094",
       "rows": 1
      },
      {
-      "raw_manufacturer": "26125 N. RIVERWOODS BLVD.",
-      "predicted_oem": "26125 N RIVERWOODS BLVD",
+      "raw_manufacturer": "SMITHS MEDICAL INTERNATIONAL, LTD.",
+      "predicted_oem": "SMITHS MEDICAL",
+      "reference_oem": "PNEUPAC",
+      "fda_applicant": "Pneupac , Ltd.",
+      "example_mdr_report_key": "17009754",
+      "example_filed_k_number": "K792459",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "SMITHS MEDICAL ASD, INC.",
+      "predicted_oem": "SMITHS MEDICAL",
+      "reference_oem": "JETPREP",
+      "fda_applicant": "Jetprep, Ltd.",
+      "example_mdr_report_key": "17367791",
+      "example_filed_k_number": "K111274",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "VYAIRE MEDICA",
+      "predicted_oem": "VYAIRE MEDICA",
+      "reference_oem": "CARE FUSION",
+      "fda_applicant": "Care Fusion",
+      "example_mdr_report_key": "17726731",
+      "example_filed_k_number": "K103211",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "VYAIRE MEDICAL, INC.",
+      "predicted_oem": "VYAIRE MEDICAL",
+      "reference_oem": "PULMONETIC SYSTEMS",
+      "fda_applicant": "Pulmonetic Systems, Inc.",
+      "example_mdr_report_key": "17814820",
+      "example_filed_k_number": "K060647",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "STRYKER INSTRUMENTS-A DIVISION OF STRYKER CORP",
+      "predicted_oem": "STRYKER INSTRUMENTS",
+      "reference_oem": "STRYKER",
+      "fda_applicant": "Stryker Corp.",
+      "example_mdr_report_key": "18113515",
+      "example_filed_k_number": "K014091",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "CAREFUSION SD",
+      "predicted_oem": "BECTON DICKINSON",
+      "reference_oem": "",
+      "fda_applicant": "",
+      "example_mdr_report_key": "18128796",
+      "example_filed_k_number": "K133531",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "INFUTRONIX",
+      "predicted_oem": "INFUTRONIX",
+      "reference_oem": "ZYNO MEDICAL",
+      "fda_applicant": "Zyno Medical, LLC",
+      "example_mdr_report_key": "18131341",
+      "example_filed_k_number": "K153193",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "INFUTRONIC LLC",
+      "predicted_oem": "INFUTRONIC",
+      "reference_oem": "ZYNO MEDICAL",
+      "fda_applicant": "Zyno Medical, LLC",
+      "example_mdr_report_key": "18208974",
+      "example_filed_k_number": "K153193",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "INFUTROINX, LLC",
+      "predicted_oem": "INFUTROINX",
+      "reference_oem": "ZYNO MEDICAL",
+      "fda_applicant": "Zyno Medical, LLC",
+      "example_mdr_report_key": "18210447",
+      "example_filed_k_number": "K153193",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "CBK",
+      "predicted_oem": "CBK",
+      "reference_oem": "CARDINAL HEALTH 207",
+      "fda_applicant": "Cardinal Health 207, Inc.",
+      "example_mdr_report_key": "18256616",
+      "example_filed_k_number": "K093094",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "RESPIRONICS, INC.",
+      "predicted_oem": "PHILIPS",
+      "reference_oem": "COOK UROLOGICAL",
+      "fda_applicant": "Cook Urological, Inc.",
+      "example_mdr_report_key": "18309808",
+      "example_filed_k_number": "K082536",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "INFUTROIX, LLC",
+      "predicted_oem": "INFUTROIX",
+      "reference_oem": "ZYNO MEDICAL",
+      "fda_applicant": "Zyno Medical, LLC",
+      "example_mdr_report_key": "18405805",
+      "example_filed_k_number": "K153193",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "INFUTRONIC, LLC",
+      "predicted_oem": "INFUTRONIC",
+      "reference_oem": "ZYNO MEDICAL",
+      "fda_applicant": "Zyno Medical, LLC",
+      "example_mdr_report_key": "18406308",
+      "example_filed_k_number": "K153193",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "INFUTRONIX. LLC",
+      "predicted_oem": "INFUTRONIX",
+      "reference_oem": "ZYNO MEDICAL",
+      "fda_applicant": "Zyno Medical, LLC",
+      "example_mdr_report_key": "18418376",
+      "example_filed_k_number": "K153193",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "INFUTROMIX, LLC",
+      "predicted_oem": "INFUTROMIX",
+      "reference_oem": "ZYNO MEDICAL",
+      "fda_applicant": "Zyno Medical, LLC",
+      "example_mdr_report_key": "18424818",
+      "example_filed_k_number": "K153193",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "INFUTRONX, LLC",
+      "predicted_oem": "INFUTRONX",
+      "reference_oem": "ZYNO MEDICAL",
+      "fda_applicant": "Zyno Medical, LLC",
+      "example_mdr_report_key": "18474799",
+      "example_filed_k_number": "K153193",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "VYAIRE MEDICAL, INC PALM",
+      "predicted_oem": "VYAIRE MEDICAL INC PALM",
+      "reference_oem": "PULMONETIC SYSTEMS",
+      "fda_applicant": "Pulmonetic Systems, Inc.",
+      "example_mdr_report_key": "18669236",
+      "example_filed_k_number": "K060647",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "VYAIRE MEDICAL,",
+      "predicted_oem": "VYAIRE MEDICAL",
+      "reference_oem": "CARE FUSION",
+      "fda_applicant": "Care Fusion",
+      "example_mdr_report_key": "18816269",
+      "example_filed_k_number": "K103211",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "SMITHS MEDICAL INTERNATIONAL LTD.",
+      "predicted_oem": "SMITHS MEDICAL",
+      "reference_oem": "PNEUPAC",
+      "fda_applicant": "Pneupac , Ltd.",
+      "example_mdr_report_key": "19066822",
+      "example_filed_k_number": "K792459",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "VYAIRE MEDCAL",
+      "predicted_oem": "VYAIRE MEDCAL",
+      "reference_oem": "CARDINAL HEALTH 207",
+      "fda_applicant": "Cardinal Health 207, Inc.",
+      "example_mdr_report_key": "19239499",
+      "example_filed_k_number": "K093094",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "BD SWITZERLAND SARL NOGALES",
+      "predicted_oem": "BD SWITZERLAND SARL NOGALES",
+      "reference_oem": "BECTON DICKINSON",
+      "fda_applicant": "Carefusion 303, Inc.",
+      "example_mdr_report_key": "19282304",
+      "example_filed_k_number": "K133532",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "CADD LEGACY PLUS AMBULATORY INFUSION SYSTEM",
+      "predicted_oem": "CADD LEGACY PLUS AMBULATORY INFUSION SYSTEM",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Sims Deltec, Inc.",
+      "example_mdr_report_key": "19483636",
+      "example_filed_k_number": "K982836",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "SMTIHS MEDICAL MD, INC",
+      "predicted_oem": "SMTIHS MEDICAL MD",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Sims Deltec, Inc.",
+      "example_mdr_report_key": "19523922",
+      "example_filed_k_number": "K982836",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "VYAIRE MEDICAL INC",
+      "predicted_oem": "VYAIRE MEDICAL",
+      "reference_oem": "",
+      "fda_applicant": "",
+      "example_mdr_report_key": "19629676",
+      "example_filed_k_number": "K101463",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "SMITHS MEDICLA MD, INC",
+      "predicted_oem": "SMITHS MEDICLA MD",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Sims Deltec, Inc.",
+      "example_mdr_report_key": "19778582",
+      "example_filed_k_number": "K982838",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "VYAIRE MEDICAL, INCE",
+      "predicted_oem": "VYAIRE MEDICAL INCE",
       "reference_oem": "IMTMEDICAL",
       "fda_applicant": "Imtmedical AG",
-      "example_mdr_report_key": "20231669",
-      "example_filed_k_number": "K183364",
+      "example_mdr_report_key": "19806987",
+      "example_filed_k_number": "K163127",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "SMITHS MEDCIAL ASD, INC",
+      "predicted_oem": "SMITHS MEDCIAL ASD",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Sims Deltec, Inc.",
+      "example_mdr_report_key": "19811545",
+      "example_filed_k_number": "K982836",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "CADD-SOLIS VIP AMBULATORY INFUSION PUMP",
+      "predicted_oem": "CADD SOLIS VIP AMBULATORY INFUSION PUMP",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Smiths Medical Asd, Inc.",
+      "example_mdr_report_key": "19837661",
+      "example_filed_k_number": "K111275",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "SMITHS MEDICALL MD, INC",
+      "predicted_oem": "SMITHS MEDICALL MD",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Sims Deltec, Inc.",
+      "example_mdr_report_key": "19924493",
+      "example_filed_k_number": "K982838",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "6000 NATHAN LANE N",
+      "predicted_oem": "6000 NATHAN LANE N",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Smiths Medical Asd, Inc.",
+      "example_mdr_report_key": "19955178",
+      "example_filed_k_number": "K111275",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "SMITSH MEDICAL ASD, INC.",
+      "predicted_oem": "SMITSH MEDICAL ASD",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Smiths Medical MD, Inc.",
+      "example_mdr_report_key": "19988868",
+      "example_filed_k_number": "K051568",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "6000 NATHAN LN N",
+      "predicted_oem": "6000 NATHAN LN N",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Smiths Medical MD, Inc.",
+      "example_mdr_report_key": "20008090",
+      "example_filed_k_number": "K111386",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "FRN",
+      "predicted_oem": "FRN",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Smiths Medical Asd, Inc.",
+      "example_mdr_report_key": "20085627",
+      "example_filed_k_number": "K111275",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "SMITHS MEIDCAL ASD, INC.",
+      "predicted_oem": "SMITHS MEIDCAL ASD",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Smiths Medical MD, Inc.",
+      "example_mdr_report_key": "20345859",
+      "example_filed_k_number": "K111386",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "SMITHS MEDIICAL ASD, INC.",
+      "predicted_oem": "SMITHS MEDIICAL ASD",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Sims Deltec, Inc.",
+      "example_mdr_report_key": "20374619",
+      "example_filed_k_number": "K982838",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "6000 NATHAN LANE N",
+      "predicted_oem": "6000 NATHAN LANE N",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Medex, Inc.",
+      "example_mdr_report_key": "20509488",
+      "example_filed_k_number": "K040899",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "PUMP,INFUSION",
+      "predicted_oem": "PUMP INFUSION",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Smiths Medical Asd, Inc.",
+      "example_mdr_report_key": "20560389",
+      "example_filed_k_number": "K111275",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "6000 NATHAN LN N",
+      "predicted_oem": "6000 NATHAN LN N",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Smiths Medical Asd, Inc.",
+      "example_mdr_report_key": "20620497",
+      "example_filed_k_number": "K111275",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "SMITHS MEDICA ASD, INC.",
+      "predicted_oem": "SMITHS MEDICA ASD",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Smiths Medical MD, Inc.",
+      "example_mdr_report_key": "20802311",
+      "example_filed_k_number": "K111386",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "SMITHIS MEDICAL ASD, INC.",
+      "predicted_oem": "SMITHIS MEDICAL ASD",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Smiths Medical Asd, Inc.",
+      "example_mdr_report_key": "20956736",
+      "example_filed_k_number": "K111275",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "SMITHS HEALTHCARE MANUFACTURING S.A. DE C.V.",
+      "predicted_oem": "SMITHS HEALTHCARE MANUFACTURING S A DE C V",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Smiths Medical Asd, Inc.",
+      "example_mdr_report_key": "21140171",
+      "example_filed_k_number": "K111275",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "SMITHS MEDICAL ASD, INC.",
+      "predicted_oem": "SMITHS MEDICAL",
+      "reference_oem": "ULTRADENT PRODUCTS",
+      "fda_applicant": "Ultradent Products, Inc.",
+      "example_mdr_report_key": "21152890",
+      "example_filed_k_number": "K111836",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "6000 NATHAN LANE NORTH",
+      "predicted_oem": "6000 NATHAN LANE NORTH",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Sims Deltec, Inc.",
+      "example_mdr_report_key": "21241502",
+      "example_filed_k_number": "K982836",
       "rows": 1
      },
      {
       "raw_manufacturer": "SMITH¿S MEDICAL ASD, INC.",
       "predicted_oem": "SMITH S MEDICAL ASD",
       "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Smiths Medical Ads, Inc.",
+      "example_mdr_report_key": "21315784",
+      "example_filed_k_number": "K170982",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "ICU MEDICAL COSTA RICA LTD.",
+      "predicted_oem": "ICU MEDICAL",
+      "reference_oem": "",
+      "fda_applicant": "",
+      "example_mdr_report_key": "21381262",
+      "example_filed_k_number": "K147189",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "CYPRUS MEDICAL DEVICES COMPETENT AUTHORITY",
+      "predicted_oem": "CYPRUS MEDICAL DEVICES COMPETENT AUTHORITY",
+      "reference_oem": "PHILIPS",
+      "fda_applicant": "Respironics Inc., Sleep & Home Respiratory Group",
+      "example_mdr_report_key": "21503510",
+      "example_filed_k_number": "K083526",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "BAXTER HEALTHCARE CORPORATION",
+      "predicted_oem": "BAXTER",
+      "reference_oem": "BAXA",
+      "fda_applicant": "Baxa Corp.",
+      "example_mdr_report_key": "21589480",
+      "example_filed_k_number": "K002705",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "ZOLL Medical Corporation",
+      "predicted_oem": "ZOLL MEDICAL",
+      "reference_oem": "VYAIRE MEDICAL",
+      "fda_applicant": "Vyaire Medical, Inc.",
+      "example_mdr_report_key": "21678934",
+      "example_filed_k_number": "K201082",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "SMTIHS MEDICAL ASD, INC.",
+      "predicted_oem": "SMTIHS MEDICAL ASD",
+      "reference_oem": "SMITHS MEDICAL",
       "fda_applicant": "Smiths Medical Asd, Inc.",
-      "example_mdr_report_key": "21496939",
+      "example_mdr_report_key": "21792857",
       "example_filed_k_number": "K111275",
       "rows": 1
      },
      {
-      "raw_manufacturer": "ICU Medical, Inc",
+      "raw_manufacturer": "VENTEC LIFE SYSTEMS, INC",
+      "predicted_oem": "VENTEC LIFE SYSTEMS",
+      "reference_oem": "BAXTER",
+      "fda_applicant": "Baxter Healthcare Corporation",
+      "example_mdr_report_key": "21964201",
+      "example_filed_k_number": "K162887",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "V",
+      "predicted_oem": "V",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Smiths Medical Asd, Inc.",
+      "example_mdr_report_key": "22072784",
+      "example_filed_k_number": "K111275",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "ICU MEDICAL INC.",
       "predicted_oem": "ICU MEDICAL",
       "reference_oem": "SMITHS MEDICAL",
       "fda_applicant": "Smiths Medical Asd, Inc.",
-      "example_mdr_report_key": "51413569",
+      "example_mdr_report_key": "22084976",
       "example_filed_k_number": "K111275",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "ACCREDO THERAPEUTICS",
+      "predicted_oem": "ACCREDO THERAPEUTICS",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Sims Deltec, Inc.",
+      "example_mdr_report_key": "22085038",
+      "example_filed_k_number": "K982838",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "ICU MEDICAL ASD, INC.",
+      "predicted_oem": "ICU MEDICAL",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Smiths Medical MD, Inc.",
+      "example_mdr_report_key": "22132232",
+      "example_filed_k_number": "K051568",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "SMITHS HEALTHCARE MANUFACTURING S.A. DE C.V.",
+      "predicted_oem": "SMITHS HEALTHCARE MANUFACTURING S A DE C V",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Pharmacia Deltec, Inc.",
+      "example_mdr_report_key": "22709418",
+      "example_filed_k_number": "K942046",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "ICU MEDICAL, INC. 3350",
+      "predicted_oem": "ICU MEDICAL",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Smiths Medical Asd, Inc.",
+      "example_mdr_report_key": "22841405",
+      "example_filed_k_number": "K111275",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "SIEMENS HEALTHINEERS AG",
+      "predicted_oem": "SIEMENS HEALTHINEERS",
+      "reference_oem": "VARIAN MEDICAL SYSTEMS",
+      "fda_applicant": "Varian Medical Systems, Inc.",
+      "example_mdr_report_key": "22905583",
+      "example_filed_k_number": "K181404",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "WALKMED TECHNOLOGIES, LLC",
+      "predicted_oem": "WALKMED TECHNOLOGIES",
+      "reference_oem": "MCKINLEY",
+      "fda_applicant": "Mckinley, Inc.",
+      "example_mdr_report_key": "22907469",
+      "example_filed_k_number": "K991275",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "HAMILON MEDICAL AG",
+      "predicted_oem": "HAMILON MEDICAL",
+      "reference_oem": "HAMILTON MEDICAL",
+      "fda_applicant": "Hamilton Medical AG",
+      "example_mdr_report_key": "22931631",
+      "example_filed_k_number": "K181216",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "WALKMED TECHNOLOGIES, LLC",
+      "predicted_oem": "WALKMED TECHNOLOGIES",
+      "reference_oem": "MED FUSION SYSTEMS",
+      "fda_applicant": "Med Fusion Systems, Inc.",
+      "example_mdr_report_key": "22986876",
+      "example_filed_k_number": "K870524",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "ICU  MEDICAL, INC.",
+      "predicted_oem": "ICU MEDICAL",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Smiths Medical Asd, Inc.",
+      "example_mdr_report_key": "23067186",
+      "example_filed_k_number": "K111275",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "ICU MEDICAL INC",
+      "predicted_oem": "ICU MEDICAL",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Smiths Medical Asd, Inc.",
+      "example_mdr_report_key": "23076294",
+      "example_filed_k_number": "K111275",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "ICU MEDICAL INC.",
+      "predicted_oem": "ICU MEDICAL",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Smiths Medical MD, Inc.",
+      "example_mdr_report_key": "23260277",
+      "example_filed_k_number": "K111386",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "ZOLL MEDICAL CORPORATION",
+      "predicted_oem": "ZOLL MEDICAL",
+      "reference_oem": "IMTMEDICAL",
+      "fda_applicant": "Imtmedical AG",
+      "example_mdr_report_key": "23285222",
+      "example_filed_k_number": "K183364",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "3350 GRANADA AVENUE NORTH",
+      "predicted_oem": "3350 GRANADA AVENUE NORTH",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Sims Deltec, Inc.",
+      "example_mdr_report_key": "23352844",
+      "example_filed_k_number": "K982836",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "ICU MEDICAL ASD, INC",
+      "predicted_oem": "ICU MEDICAL",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Sims Deltec, Inc.",
+      "example_mdr_report_key": "23357405",
+      "example_filed_k_number": "K982836",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "ICU MEDICAL ASD, INC.",
+      "predicted_oem": "ICU MEDICAL",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Sims Deltec, Inc.",
+      "example_mdr_report_key": "23357463",
+      "example_filed_k_number": "K982836",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "VENTEC LIFE SYSTEMS, INC",
+      "predicted_oem": "VENTEC LIFE SYSTEMS",
+      "reference_oem": "",
+      "fda_applicant": "",
+      "example_mdr_report_key": "23444427",
+      "example_filed_k_number": "K168277",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "ICU MEDICAL, INC",
+      "predicted_oem": "ICU MEDICAL",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Medex, Inc.",
+      "example_mdr_report_key": "23465027",
+      "example_filed_k_number": "K982640",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "ICU MEDICAL,INC",
+      "predicted_oem": "ICU MEDICAL",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Smiths Medical Asd, Inc.",
+      "example_mdr_report_key": "23575521",
+      "example_filed_k_number": "K111275",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "; ICU MEDICAL, INC",
+      "predicted_oem": "ICU MEDICAL",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Smiths Medical Asd, Inc.",
+      "example_mdr_report_key": "23645654",
+      "example_filed_k_number": "K111275",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "CU MEDICAL, INC.",
+      "predicted_oem": "CU MEDICAL",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Smiths Medical Asd, Inc.",
+      "example_mdr_report_key": "23651035",
+      "example_filed_k_number": "K111275",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "ICU MEDICAL HEALTHCARE MANUFACTURING S.A. DE C.V.",
+      "predicted_oem": "ICU MEDICAL",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Smiths Medical Asd, Inc.",
+      "example_mdr_report_key": "23771549",
+      "example_filed_k_number": "K111275",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "MILLYARD ADVANCED MEDICAL PRODUCTS, LLC",
+      "predicted_oem": "MILLYARD ADVANCED MEDICAL PRODUCTS",
+      "reference_oem": "DEKA RESEARCH AND DEVELOPMENT",
+      "fda_applicant": "Deka Research & Development Corp.",
+      "example_mdr_report_key": "23845890",
+      "example_filed_k_number": "K250357",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "ICU MEDICAL,INC",
+      "predicted_oem": "ICU MEDICAL",
+      "reference_oem": "SMITHS MEDICAL",
+      "fda_applicant": "Smiths Medical MD, Inc.",
+      "example_mdr_report_key": "23933867",
+      "example_filed_k_number": "K111386",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "ICU MEDICAL, INC",
+      "predicted_oem": "ICU MEDICAL",
+      "reference_oem": "",
+      "fda_applicant": "",
+      "example_mdr_report_key": "23935486",
+      "example_filed_k_number": "K111276",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "MAGNUS LINDQVIST",
+      "predicted_oem": "MAGNUS LINDQVIST",
+      "reference_oem": "GETINGE",
+      "fda_applicant": "Maquet Critical Care AB",
+      "example_mdr_report_key": "8239985",
+      "example_filed_k_number": "K123149",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "RESPIRONICS, INC",
+      "predicted_oem": "PHILIPS",
+      "reference_oem": "KCI USA INC KINETIC CONCEPTS",
+      "fda_applicant": "Kci USA, Inc. (Kinetic Concepts, Inc.)",
+      "example_mdr_report_key": "8253568",
+      "example_filed_k_number": "K093526",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "840 VENTILATOR",
+      "predicted_oem": "840 VENTILATOR",
+      "reference_oem": "MEDTRONIC",
+      "fda_applicant": "Covidien LP",
+      "example_mdr_report_key": "8318268",
+      "example_filed_k_number": "K151252",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "RESPIRONICS INC.",
+      "predicted_oem": "PHILIPS",
+      "reference_oem": "NEWDEAL",
+      "fda_applicant": "Newdeal Sas",
+      "example_mdr_report_key": "8354109",
+      "example_filed_k_number": "K093914",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "CONMED CORPORATION",
+      "predicted_oem": "CONMED",
+      "reference_oem": "VALLEY WEST",
+      "fda_applicant": "Valley West, Inc.",
+      "example_mdr_report_key": "8434499",
+      "example_filed_k_number": "K980089",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "PHILIPS RESPIRONICS INC.",
+      "predicted_oem": "PHILIPS",
+      "reference_oem": "SLEEPNET",
+      "fda_applicant": "Sleepnet Corporation",
+      "example_mdr_report_key": "8473715",
+      "example_filed_k_number": "K090935",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "RESPIRONICS, INC",
+      "predicted_oem": "PHILIPS",
+      "reference_oem": "MEDAMICUS",
+      "fda_applicant": "Medamicus, Inc.",
+      "example_mdr_report_key": "8474317",
+      "example_filed_k_number": "K030905",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "SECHRIST INDUSTRIES, INC.",
+      "predicted_oem": "SECHRIST INDUSTRIES",
+      "reference_oem": "",
+      "fda_applicant": "",
+      "example_mdr_report_key": "8476592",
+      "example_filed_k_number": "K760852",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "MAQUET CRITICAL CARE AB",
+      "predicted_oem": "GETINGE",
+      "reference_oem": "",
+      "fda_applicant": "",
+      "example_mdr_report_key": "8491245",
+      "example_filed_k_number": "K108898",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "SANMINA -SCI SYSTEMS",
+      "predicted_oem": "SANMINA SCI SYSTEMS",
+      "reference_oem": "BREAKAWAY IMAGING",
+      "fda_applicant": "Breakaway Imaging, LLC",
+      "example_mdr_report_key": "8500801",
+      "example_filed_k_number": "K050996",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "SIEMENS HEALTHCARE GMBH, ADVANCED THERAPIES",
+      "predicted_oem": "SIEMENS HEALTHINEERS",
+      "reference_oem": "ETHICON",
+      "fda_applicant": "ETHICON, Inc.",
+      "example_mdr_report_key": "8560205",
+      "example_filed_k_number": "K132054",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "B. BRAUN MEDICAL INC.",
+      "predicted_oem": "B BRAUN",
+      "reference_oem": "MICOR",
+      "fda_applicant": "Micor, Inc.",
+      "example_mdr_report_key": "8627911",
+      "example_filed_k_number": "K031600",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "BAXTER HEALTHCARE - DEERFIELD",
+      "predicted_oem": "BAXTER",
+      "reference_oem": "C R BARD",
+      "fda_applicant": "C.R. Bard, Inc.",
+      "example_mdr_report_key": "8664804",
+      "example_filed_k_number": "K883577",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "VYAIRE MEDICAL",
+      "predicted_oem": "VYAIRE MEDICAL",
+      "reference_oem": "BIRD PRODUCTS",
+      "fda_applicant": "Bird Products Corp.",
+      "example_mdr_report_key": "8741394",
+      "example_filed_k_number": "K032451",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "RESPIRONICS INC.",
+      "predicted_oem": "PHILIPS",
+      "reference_oem": "EQUI TRON MFG",
+      "fda_applicant": "Equi-Tron Mfg., Inc.",
+      "example_mdr_report_key": "8812258",
+      "example_filed_k_number": "K903905",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "SUMMIT MEDICAL PRODUCTS INC",
+      "predicted_oem": "SUMMIT MEDICAL PRODUCTS",
+      "reference_oem": "SORENSON MEDICAL",
+      "fda_applicant": "Sorenson Medical, Inc.",
+      "example_mdr_report_key": "8896556",
+      "example_filed_k_number": "K033325",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "TECHNOCOM SYSTEMS SDN BHD",
+      "predicted_oem": "TECHNOCOM SYSTEMS SDN BHD",
+      "reference_oem": "IMTMEDICAL",
+      "fda_applicant": "Imtmedical AG",
+      "example_mdr_report_key": "8913415",
+      "example_filed_k_number": "K163127",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "RESPIRONICS INC.",
+      "predicted_oem": "PHILIPS",
+      "reference_oem": "MRI CARDIAC SERVICES",
+      "fda_applicant": "Mri Cardiac Services, Incorporated",
+      "example_mdr_report_key": "8951532",
+      "example_filed_k_number": "K082526",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "SMITHS MEDICAL ASD, INC.",
+      "predicted_oem": "SMITHS MEDICAL",
+      "reference_oem": "3M",
+      "fda_applicant": "3M Company",
+      "example_mdr_report_key": "8977412",
+      "example_filed_k_number": "K894360",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "SECHRIST INDUSTRIES",
+      "predicted_oem": "SECHRIST INDUSTRIES",
+      "reference_oem": "SECHRIST",
+      "fda_applicant": "Sechrist",
+      "example_mdr_report_key": "9057077",
+      "example_filed_k_number": "K920121",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "SANMINA - SCI SYSTEMS",
+      "predicted_oem": "SANMINA SCI SYSTEMS",
+      "reference_oem": "MEDTRONIC",
+      "fda_applicant": "Medtronic, Inc.",
+      "example_mdr_report_key": "9191918",
+      "example_filed_k_number": "K151000",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "RESPIRONICS, INC.",
+      "predicted_oem": "PHILIPS",
+      "reference_oem": "K JUMP HEALTH",
+      "fda_applicant": "K-Jump Health Co., Ltd.",
+      "example_mdr_report_key": "9245742",
+      "example_filed_k_number": "K083256",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "VYAIRE MEDICAL",
+      "predicted_oem": "VYAIRE MEDICAL",
+      "reference_oem": "HSINER",
+      "fda_applicant": "Hsiner Co., Ltd.",
+      "example_mdr_report_key": "9250944",
+      "example_filed_k_number": "K102120",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "SANMINA -SCI SYSTEMS",
+      "predicted_oem": "SANMINA SCI SYSTEMS",
+      "reference_oem": "MEDTRONIC",
+      "fda_applicant": "Medtronic Navigation, Inc. (Littleton)",
+      "example_mdr_report_key": "9271410",
+      "example_filed_k_number": "K092564",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "COROMETRICS MEDICAL SYSTEMS, INC.",
+      "predicted_oem": "COROMETRICS MEDICAL SYSTEMS",
+      "reference_oem": "BECTON DICKINSON",
+      "fda_applicant": "Alaris Medical Systems, Inc.",
+      "example_mdr_report_key": "9312654",
+      "example_filed_k_number": "K030459",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "COSTA MESA MFG",
+      "predicted_oem": "COSTA MESA MFG",
+      "reference_oem": "NEWPORT MEDICAL INSTRUMENTS",
+      "fda_applicant": "Newport Medical Instruments, Inc.",
+      "example_mdr_report_key": "9477715",
+      "example_filed_k_number": "K101803",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "SECHRIST INDUSTRIES",
+      "predicted_oem": "SECHRIST INDUSTRIES",
+      "reference_oem": "",
+      "fda_applicant": "",
+      "example_mdr_report_key": "9500987",
+      "example_filed_k_number": "K760852",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "PHILIPS RESPIRONICS INC.",
+      "predicted_oem": "PHILIPS",
+      "reference_oem": "",
+      "fda_applicant": "",
+      "example_mdr_report_key": "9671055",
+      "example_filed_k_number": "K083529",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "SMITHS MEDICAL ASD,INC",
+      "predicted_oem": "SMITHS MEDICAL",
+      "reference_oem": "PNEUPAC",
+      "fda_applicant": "Pneupac, Inc.",
+      "example_mdr_report_key": "9709330",
+      "example_filed_k_number": "K970158",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "RESPIRONICS INC",
+      "predicted_oem": "PHILIPS",
+      "reference_oem": "COOK UROLOGICAL",
+      "fda_applicant": "Cook Urological, Inc.",
+      "example_mdr_report_key": "9795001",
+      "example_filed_k_number": "K082536",
+      "rows": 1
+     },
+     {
+      "raw_manufacturer": "RESPIRONICS, INC",
+      "predicted_oem": "PHILIPS",
+      "reference_oem": "MRI CARDIAC SERVICES",
+      "fda_applicant": "Mri Cardiac Services, Incorporated",
+      "example_mdr_report_key": "9871866",
+      "example_filed_k_number": "K082526",
       "rows": 1
      }
     ],
     "stale_reference_k_numbers": 0,
     "sample_stale_references": [],
-    "recomputed_reference_accuracy": 0.841,
-    "unique_raw_names": 97,
-    "name_only_ceiling": 0.96,
-    "attainable_accuracy": 0.96,
-    "macro_name_accuracy": 0.7451,
+    "recomputed_reference_accuracy": 0.9678,
+    "unique_raw_names": 335,
+    "name_only_ceiling": 0.9941,
+    "attainable_accuracy": 0.9941,
+    "macro_name_accuracy": 0.6111,
     "accuracy_ci_by_name": [
-     0.6981,
-     0.9473
+     0.6381,
+     0.9936
     ],
-    "required_accuracy": 0.9408,
+    "required_accuracy": 0.9742,
     "referential_consistency": {
      "description": "Invariant, not accuracy: ingestion copies the event OEM from the K-number-matched clearance, so this is 1.0 by construction unless stored rows drift.",
      "passed": true,
-     "pair_count": 5410,
-     "exact_matches": 5410,
+     "pair_count": 1580143,
+     "exact_matches": 1580143,
      "match_rate": 1.0,
      "sample_mismatches": []
     }
@@ -819,10 +3534,10 @@
   {
    "gate_id": "G3",
    "name": "Hybrid search beats the best single channel",
-   "passed": false,
-   "outcome": "inconclusive",
+   "passed": true,
+   "outcome": "pass",
    "metric_name": "ndcg_at_10_gain",
-   "measured_value": -0.0463,
+   "measured_value": 0.0789,
    "threshold": ">= 0.05 with a 95% interval above 0, complete pools",
    "details": {
     "invalid_pools": [],
@@ -830,11 +3545,11 @@
     "unembedded_events": 0,
     "min_attainable_recall": 1.0,
     "split": "test",
-    "cases": 7,
+    "cases": 15,
     "best_channel": "dense",
-    "delta": -0.04629117661662426,
-    "ci_low": -0.25258129919795663,
-    "ci_high": 0.09939939343054682
+    "delta": 0.0789124316097304,
+    "ci_low": 0.010610592614368275,
+    "ci_high": 0.14377200389095207
    }
   },
   {
@@ -859,55 +3574,55 @@
    "track": "track2_h9_blinded",
    "pool": "original",
    "split": "test",
-   "cases": 7,
+   "cases": 15,
    "modes": {
     "random": {
-     "ndcg_at_10": 0.2506075918339024,
-     "recall_at_20": 0.5015618612995489,
-     "mrr": 0.4178887421015119
+     "ndcg_at_10": 0.1544229228350675,
+     "recall_at_20": 0.20305921039016794,
+     "mrr": 0.3272994349925437
     },
     "newest_first": {
-     "ndcg_at_10": 0.8270335928697952,
-     "recall_at_20": 0.9546218487394958,
-     "mrr": 0.9047619047619048
+     "ndcg_at_10": 0.24777239594927286,
+     "recall_at_20": 0.3267837131594247,
+     "mrr": 0.32165926182491567
     },
     "bm25": {
-     "ndcg_at_10": 0.5921269563362369,
-     "recall_at_20": 0.712929717341482,
-     "mrr": 0.875
+     "ndcg_at_10": 0.445836188077993,
+     "recall_at_20": 0.3793047189770474,
+     "mrr": 0.6802645502645502
     },
     "exact_code": {
-     "ndcg_at_10": 0.0,
-     "recall_at_20": 0.0,
-     "mrr": 0.0
+     "ndcg_at_10": 0.042523252226078084,
+     "recall_at_20": 0.06666666666666667,
+     "mrr": 0.03333333333333333
     },
     "dense": {
-     "ndcg_at_10": 0.6412481219345242,
-     "recall_at_20": 0.7756684491978609,
-     "mrr": 0.7619047619047619
+     "ndcg_at_10": 0.4750280907212429,
+     "recall_at_20": 0.44157665415753067,
+     "mrr": 0.5134453781512606
     },
     "hybrid": {
-     "ndcg_at_10": 0.5949569453179,
-     "recall_at_20": 0.7552902979373568,
-     "mrr": 0.8015873015873015
+     "ndcg_at_10": 0.5539405223309734,
+     "recall_at_20": 0.46579153287673675,
+     "mrr": 0.6585978835978835
     }
    },
    "best_channel": "dense",
    "hybrid_gain": {
     "random": {
-     "delta": 0.3443493534839975,
-     "ci_low": 0.1380004725191358,
-     "ci_high": 0.5614888060570425
+     "delta": 0.3995175994959059,
+     "ci_low": 0.2341926624285542,
+     "ci_high": 0.5668179980848634
     },
     "newest_first": {
-     "delta": -0.23207664755189517,
-     "ci_low": -0.49406681312054995,
-     "ci_high": 0.06502539510333613
+     "delta": 0.30616812638170043,
+     "ci_low": 0.019010292607105097,
+     "ci_high": 0.5943263202660221
     },
     "dense": {
-     "delta": -0.04629117661662426,
-     "ci_low": -0.25258129919795663,
-     "ci_high": 0.09939939343054682
+     "delta": 0.0789124316097304,
+     "ci_low": 0.010610592614368275,
+     "ci_high": 0.14377200389095207
     }
    }
   },
@@ -915,55 +3630,55 @@
    "track": "track2_h9_blinded",
    "pool": "original",
    "split": "train",
-   "cases": 9,
+   "cases": 19,
    "modes": {
     "random": {
-     "ndcg_at_10": 0.16799853187167463,
-     "recall_at_20": 0.21496172959516138,
-     "mrr": 0.34692232470544426
+     "ndcg_at_10": 0.1517248061164684,
+     "recall_at_20": 0.0894991661473838,
+     "mrr": 0.33131514624414576
     },
     "newest_first": {
-     "ndcg_at_10": 0.5472772378955671,
-     "recall_at_20": 0.526114050558495,
-     "mrr": 0.5207891386622939
+     "ndcg_at_10": 0.10042710311512078,
+     "recall_at_20": 0.08442789592601359,
+     "mrr": 0.1745138251539305
     },
     "bm25": {
-     "ndcg_at_10": 0.48272185565027187,
-     "recall_at_20": 0.4646709366007611,
-     "mrr": 0.5131497043261749
+     "ndcg_at_10": 0.5129168763125533,
+     "recall_at_20": 0.18885500132381172,
+     "mrr": 0.6319991154356479
     },
     "exact_code": {
      "ndcg_at_10": 0.0,
      "recall_at_20": 0.0,
-     "mrr": 0.0
+     "mrr": 0.0002039983680130559
     },
     "dense": {
-     "ndcg_at_10": 0.5317843647020433,
-     "recall_at_20": 0.39549939663974754,
-     "mrr": 0.7334401709401709
+     "ndcg_at_10": 0.45115313796753,
+     "recall_at_20": 0.14649836059057195,
+     "mrr": 0.5499012301134674
     },
     "hybrid": {
-     "ndcg_at_10": 0.4828079577755244,
-     "recall_at_20": 0.3320161514898357,
-     "mrr": 0.5612282242717025
+     "ndcg_at_10": 0.48284672504951903,
+     "recall_at_20": 0.13254726675407005,
+     "mrr": 0.5891216970164339
     }
    },
-   "best_channel": "dense",
+   "best_channel": "bm25",
    "hybrid_gain": {
     "random": {
-     "delta": 0.3148094259038498,
-     "ci_low": 0.07100190941404581,
-     "ci_high": 0.5723220682919341
+     "delta": 0.3311219189330507,
+     "ci_low": 0.17006757073364928,
+     "ci_high": 0.49232224357381005
     },
     "newest_first": {
-     "delta": -0.06446928012004277,
-     "ci_low": -0.4242387510040951,
-     "ci_high": 0.3003160942175914
+     "delta": 0.38241962193439827,
+     "ci_low": 0.18211233768854854,
+     "ci_high": 0.5766666834450549
     },
-    "dense": {
-     "delta": -0.04897640692651877,
-     "ci_low": -0.12570568803626092,
-     "ci_high": 0.017690685480185153
+    "bm25": {
+     "delta": -0.03007015126303421,
+     "ci_low": -0.15737077980975847,
+     "ci_high": 0.0936031906359604
     }
    }
   },
@@ -971,55 +3686,55 @@
    "track": "track2_h9_blinded",
    "pool": "original",
    "split": "all",
-   "cases": 16,
+   "cases": 34,
    "modes": {
     "random": {
-     "ndcg_at_10": 0.20413999560514928,
-     "recall_at_20": 0.3403492872158309,
-     "mrr": 0.37797013231622384
+     "ndcg_at_10": 0.15291515172761508,
+     "recall_at_20": 0.13959918566625915,
+     "mrr": 0.32954350892726253
     },
     "newest_first": {
-     "ndcg_at_10": 0.6696706431967919,
-     "recall_at_20": 0.7135862122626828,
-     "mrr": 0.6887772238308737
+     "ndcg_at_10": 0.16543237936548197,
+     "recall_at_20": 0.1913495799995773,
+     "mrr": 0.23943092956760043
     },
     "bm25": {
-     "ndcg_at_10": 0.5305865872003815,
-     "recall_at_20": 0.5732841531748265,
-     "mrr": 0.6714592086834734
+     "ndcg_at_10": 0.48332245503260024,
+     "recall_at_20": 0.2728769355825922,
+     "mrr": 0.6532926896248695
     },
     "exact_code": {
-     "ndcg_at_10": 0.0,
-     "recall_at_20": 0.0,
-     "mrr": 0.0
+     "ndcg_at_10": 0.018760258335034447,
+     "recall_at_20": 0.029411764705882353,
+     "mrr": 0.014819881440948472
     },
     "dense": {
-     "ndcg_at_10": 0.5796747584912536,
-     "recall_at_20": 0.5618233571339222,
-     "mrr": 0.7458934294871795
+     "ndcg_at_10": 0.4616862053588739,
+     "recall_at_20": 0.27667996069364204,
+     "mrr": 0.5338177660124938
     },
     "hybrid": {
-     "ndcg_at_10": 0.5318731398253137,
-     "recall_at_20": 0.5171985905606261,
-     "mrr": 0.6663853205972771
+     "ndcg_at_10": 0.5142116356148665,
+     "recall_at_20": 0.2795667959258348,
+     "mrr": 0.6197729558023676
     }
    },
-   "best_channel": "dense",
+   "best_channel": "bm25",
    "hybrid_gain": {
     "random": {
-     "delta": 0.3277331442201644,
-     "ci_low": 0.15320636002808571,
-     "ci_high": 0.49303929883789727
+     "delta": 0.36129648388725144,
+     "ci_low": 0.25246296963413284,
+     "ci_high": 0.47564897035317016
     },
     "newest_first": {
-     "delta": -0.13779750337147817,
-     "ci_low": -0.36712187796792567,
-     "ci_high": 0.09343158420794644
+     "delta": 0.34877925624938455,
+     "ci_low": 0.1812031101303815,
+     "ci_high": 0.519585755781884
     },
-    "dense": {
-     "delta": -0.047801618665939925,
-     "ci_low": -0.1381936209685196,
-     "ci_high": 0.030142318858158944
+    "bm25": {
+     "delta": 0.03088918058226632,
+     "ci_low": -0.062095915011810464,
+     "ci_high": 0.12051307708912469
     }
    }
   },
@@ -1027,55 +3742,55 @@
    "track": "track2_h9_blinded",
    "pool": "date_matched",
    "split": "test",
-   "cases": 3,
+   "cases": 15,
    "modes": {
     "random": {
-     "ndcg_at_10": 0.6803315059262997,
-     "recall_at_20": 0.9696969696969697,
-     "mrr": 0.7025831492066011
+     "ndcg_at_10": 0.5535380412099898,
+     "recall_at_20": 0.5916596173179688,
+     "mrr": 0.6976639401552884
     },
     "newest_first": {
-     "ndcg_at_10": 0.7004316858720182,
-     "recall_at_20": 0.9696969696969697,
-     "mrr": 0.8333333333333334
+     "ndcg_at_10": 0.5649793488151693,
+     "recall_at_20": 0.6005008678586686,
+     "mrr": 0.8688888888888889
     },
     "bm25": {
-     "ndcg_at_10": 0.6926096410557198,
-     "recall_at_20": 0.9333333333333332,
-     "mrr": 0.8333333333333334
+     "ndcg_at_10": 0.7165465199062167,
+     "recall_at_20": 0.5468538264828819,
+     "mrr": 0.9
     },
     "exact_code": {
-     "ndcg_at_10": 0.0,
-     "recall_at_20": 0.0,
-     "mrr": 0.0
+     "ndcg_at_10": 0.06666666666666668,
+     "recall_at_20": 0.06666666666666667,
+     "mrr": 0.06666666666666667
     },
     "dense": {
-     "ndcg_at_10": 0.6636590097825825,
-     "recall_at_20": 1.0,
-     "mrr": 0.4166666666666667
+     "ndcg_at_10": 0.7841147552006393,
+     "recall_at_20": 0.7197405541377402,
+     "mrr": 0.8355555555555555
     },
     "hybrid": {
-     "ndcg_at_10": 0.6635399778627344,
-     "recall_at_20": 1.0,
-     "mrr": 0.611111111111111
+     "ndcg_at_10": 0.8122364384747915,
+     "recall_at_20": 0.7236631187369373,
+     "mrr": 0.888888888888889
     }
    },
-   "best_channel": "bm25",
+   "best_channel": "dense",
    "hybrid_gain": {
     "random": {
-     "delta": -0.01679152806356517,
-     "ci_low": -0.1620200335966543,
-     "ci_high": 0.14771899308840242
+     "delta": 0.25869839726480165,
+     "ci_low": 0.16414472954528123,
+     "ci_high": 0.3477372457909801
     },
     "newest_first": {
-     "delta": -0.03689170800928373,
-     "ci_low": -0.2705129656134635,
-     "ci_high": 0.09065750252070193
+     "delta": 0.2472570896596222,
+     "ci_low": 0.157784650939157,
+     "ci_high": 0.3313812859035503
     },
-    "bm25": {
-     "delta": -0.029069663192985356,
-     "ci_low": -0.2651820209911868,
-     "ci_high": 0.18097131664969335
+    "dense": {
+     "delta": 0.02812168327415221,
+     "ci_low": -0.03185825117108526,
+     "ci_high": 0.07587015899172482
     }
    }
   },
@@ -1083,55 +3798,55 @@
    "track": "track2_h9_blinded",
    "pool": "date_matched",
    "split": "train",
-   "cases": 5,
+   "cases": 19,
    "modes": {
     "random": {
-     "ndcg_at_10": 0.5067943400918291,
-     "recall_at_20": 0.672562358276644,
-     "mrr": 0.6971305563179147
+     "ndcg_at_10": 0.5160246820709787,
+     "recall_at_20": 0.2643243077097431,
+     "mrr": 0.6950001507181511
     },
     "newest_first": {
-     "ndcg_at_10": 0.3555397053300063,
-     "recall_at_20": 0.672562358276644,
-     "mrr": 0.6533333333333333
+     "ndcg_at_10": 0.561601458954623,
+     "recall_at_20": 0.2565466906132544,
+     "mrr": 0.8903508771929826
     },
     "bm25": {
-     "ndcg_at_10": 0.7604028165759662,
-     "recall_at_20": 0.653469387755102,
-     "mrr": 0.85
+     "ndcg_at_10": 0.7296946169053831,
+     "recall_at_20": 0.2678699012766734,
+     "mrr": 0.8724696356275303
     },
     "exact_code": {
-     "ndcg_at_10": 0.0,
-     "recall_at_20": 0.0,
-     "mrr": 0.0
+     "ndcg_at_10": 0.02476611141909272,
+     "recall_at_20": 0.007775119617224881,
+     "mrr": 0.02631578947368421
     },
     "dense": {
-     "ndcg_at_10": 0.7264554994132733,
-     "recall_at_20": 0.7052154195011338,
-     "mrr": 0.8
+     "ndcg_at_10": 0.7154170860644857,
+     "recall_at_20": 0.2587025566405019,
+     "mrr": 0.7668016194331984
     },
     "hybrid": {
-     "ndcg_at_10": 0.7308305477894985,
-     "recall_at_20": 0.7020408163265306,
-     "mrr": 0.85
+     "ndcg_at_10": 0.7646644388801511,
+     "recall_at_20": 0.2614450941111615,
+     "mrr": 0.8959899749373434
     }
    },
    "best_channel": "bm25",
    "hybrid_gain": {
     "random": {
-     "delta": 0.22403620769766946,
-     "ci_low": -0.031468902886091145,
-     "ci_high": 0.42946725231319133
+     "delta": 0.2486397568091724,
+     "ci_low": 0.11751269316242567,
+     "ci_high": 0.3601722289723891
     },
     "newest_first": {
-     "delta": 0.37529084245949224,
-     "ci_low": 0.06462514282144619,
-     "ci_high": 0.6523238307509084
+     "delta": 0.20306297992552813,
+     "ci_low": 0.06887198208752991,
+     "ci_high": 0.3030157147571591
     },
     "bm25": {
-     "delta": -0.029572268786467674,
-     "ci_low": -0.08600980936523524,
-     "ci_high": 0.0023214476852519315
+     "delta": 0.034969821974767994,
+     "ci_low": -0.04382810463639163,
+     "ci_high": 0.13663689792637698
     }
    }
   },
@@ -1139,22 +3854,134 @@
    "track": "track2_h9_blinded",
    "pool": "date_matched",
    "split": "all",
+   "cases": 34,
+   "modes": {
+    "random": {
+     "ndcg_at_10": 0.5325746934558365,
+     "recall_at_20": 0.40873694430160734,
+     "mrr": 0.6961753519404176
+    },
+    "newest_first": {
+     "ndcg_at_10": 0.5630917044813346,
+     "recall_at_20": 0.4082911805744665,
+     "mrr": 0.8808823529411764
+    },
+    "bm25": {
+     "ndcg_at_10": 0.7238939858763391,
+     "recall_at_20": 0.39095104475000064,
+     "mrr": 0.8846153846153846
+    },
+    "exact_code": {
+     "ndcg_at_10": 0.04325165049890476,
+     "recall_at_20": 0.033756684491978606,
+     "mrr": 0.04411764705882353
+    },
+    "dense": {
+     "ndcg_at_10": 0.7457248812716123,
+     "recall_at_20": 0.4621016731834012,
+     "mrr": 0.7971342383107088
+    },
+    "hybrid": {
+     "ndcg_at_10": 0.7856520857601396,
+     "recall_at_20": 0.4653648108578274,
+     "mrr": 0.8928571428571429
+    }
+   },
+   "best_channel": "dense",
+   "hybrid_gain": {
+    "random": {
+     "delta": 0.25307739230430293,
+     "ci_low": 0.17636419431811629,
+     "ci_high": 0.32675881523998557
+    },
+    "newest_first": {
+     "delta": 0.22256038127880495,
+     "ci_low": 0.1465754596398918,
+     "ci_high": 0.2930664707764666
+    },
+    "dense": {
+     "delta": 0.03992720448852721,
+     "ci_low": -0.010586910387117194,
+     "ci_high": 0.101581610490919
+    }
+   }
+  },
+  {
+   "track": "track1_pre_recall",
+   "pool": "original",
+   "split": "test",
+   "cases": 18,
+   "modes": {
+    "random": {
+     "ndcg_at_10": 0.023896125115557432,
+     "recall_at_20": 0.06876327809925191,
+     "mrr": 0.04702326483699924
+    },
+    "newest_first": {
+     "ndcg_at_10": 0.14992587680016028,
+     "recall_at_20": 0.21783625730994152,
+     "mrr": 0.16477740264473703
+    },
+    "bm25": {
+     "ndcg_at_10": 0.11278882651527576,
+     "recall_at_20": 0.14005847953216374,
+     "mrr": 0.1537763302089895
+    },
+    "exact_code": {
+     "ndcg_at_10": 0.0,
+     "recall_at_20": 0.0,
+     "mrr": 0.0
+    },
+    "dense": {
+     "ndcg_at_10": 0.09671839388598796,
+     "recall_at_20": 0.14619883040935674,
+     "mrr": 0.09269680334060988
+    },
+    "hybrid": {
+     "ndcg_at_10": 0.1111111111111111,
+     "recall_at_20": 0.16133040935672516,
+     "mrr": 0.13156356708740458
+    }
+   },
+   "best_channel": "bm25",
+   "hybrid_gain": {
+    "random": {
+     "delta": 0.08721498599555369,
+     "ci_low": -0.019867453232297376,
+     "ci_high": 0.24044770435407725
+    },
+    "newest_first": {
+     "delta": -0.038814765689049166,
+     "ci_low": -0.16086245416529465,
+     "ci_high": 0.07661443484027602
+    },
+    "bm25": {
+     "delta": -0.0016777154041646455,
+     "ci_low": -0.07290490331260749,
+     "ci_high": 0.06839276937570908
+    }
+   }
+  },
+  {
+   "track": "track1_pre_recall",
+   "pool": "original",
+   "split": "train",
    "cases": 8,
    "modes": {
     "random": {
-     "ndcg_at_10": 0.5718707772797555,
-     "recall_at_20": 0.7839878375592662,
-     "mrr": 0.699175278651172
+     "ndcg_at_10": 0.1516746462910995,
+     "recall_at_20": 0.12474723920728249,
+     "mrr": 0.20523301785436587
     },
     "newest_first": {
-     "ndcg_at_10": 0.48487419803326076,
-     "recall_at_20": 0.7839878375592662,
-     "mrr": 0.7208333333333333
+     "ndcg_at_10": 0.1477075563800785,
+     "recall_at_20": 0.21527777777777776,
+     "mrr": 0.1794356108536644
     },
     "bm25": {
-     "ndcg_at_10": 0.7349803757558738,
-     "recall_at_20": 0.7584183673469388,
-     "mrr": 0.84375
+     "ndcg_at_10": 0.22539959756224517,
+     "recall_at_20": 0.13830905269261434,
+     "mrr": 0.2542637395459976
     },
     "exact_code": {
      "ndcg_at_10": 0.0,
@@ -1162,144 +3989,32 @@
      "mrr": 0.0
     },
     "dense": {
-     "ndcg_at_10": 0.7029068158017642,
-     "recall_at_20": 0.8157596371882087,
-     "mrr": 0.65625
+     "ndcg_at_10": 0.1749461089229872,
+     "recall_at_20": 0.07491211857650214,
+     "mrr": 0.3786831225443019
     },
     "hybrid": {
-     "ndcg_at_10": 0.705596584066962,
-     "recall_at_20": 0.8137755102040817,
-     "mrr": 0.7604166666666666
+     "ndcg_at_10": 0.20945177340525373,
+     "recall_at_20": 0.11807820540697253,
+     "mrr": 0.3169725212751285
     }
    },
    "best_channel": "bm25",
    "hybrid_gain": {
     "random": {
-     "delta": 0.13372580678720647,
-     "ci_low": -0.039421069841507096,
-     "ci_high": 0.29745118417036864
+     "delta": 0.057777127114154225,
+     "ci_low": -0.013148416021656366,
+     "ci_high": 0.18975892891653376
     },
     "newest_first": {
-     "delta": 0.22072238603370126,
-     "ci_low": 0.001857319306686274,
-     "ci_high": 0.4599571514589561
+     "delta": 0.06174421702517524,
+     "ci_low": -0.1492353045323423,
+     "ci_high": 0.2773089837139028
     },
     "bm25": {
-     "delta": -0.029383791688911805,
-     "ci_low": -0.1142998604304091,
-     "ci_high": 0.04686817746313064
-    }
-   }
-  },
-  {
-   "track": "track1_pre_recall",
-   "pool": "original",
-   "split": "test",
-   "cases": 7,
-   "modes": {
-    "random": {
-     "ndcg_at_10": 0.1155321684474958,
-     "recall_at_20": 0.3048220206168733,
-     "mrr": 0.18738507856071412
-    },
-    "newest_first": {
-     "ndcg_at_10": 0.643826013936749,
-     "recall_at_20": 0.7428571428571429,
-     "mrr": 0.6394110275689223
-    },
-    "bm25": {
-     "ndcg_at_10": 0.33077775179209284,
-     "recall_at_20": 0.5714285714285714,
-     "mrr": 0.4657897249809015
-    },
-    "exact_code": {
-     "ndcg_at_10": 0.0,
-     "recall_at_20": 0.0,
-     "mrr": 0.0
-    },
-    "dense": {
-     "ndcg_at_10": 0.3609002700293121,
-     "recall_at_20": 0.5535714285714286,
-     "mrr": 0.3384920634920635
-    },
-    "hybrid": {
-     "ndcg_at_10": 0.23976005864960465,
-     "recall_at_20": 0.2571428571428572,
-     "mrr": 0.3544451871657754
-    }
-   },
-   "best_channel": "dense",
-   "hybrid_gain": {
-    "random": {
-     "delta": 0.12422789020210885,
-     "ci_low": -0.0656358777485475,
-     "ci_high": 0.3692483221018078
-    },
-    "newest_first": {
-     "delta": -0.40406595528714434,
-     "ci_low": -0.7764346820510777,
-     "ci_high": -0.032186607721853465
-    },
-    "dense": {
-     "delta": -0.12114021137970744,
-     "ci_low": -0.40556658392936346,
-     "ci_high": 0.08986731913092452
-    }
-   }
-  },
-  {
-   "track": "track1_pre_recall",
-   "pool": "original",
-   "split": "train",
-   "cases": 4,
-   "modes": {
-    "random": {
-     "ndcg_at_10": 0.33658207887953384,
-     "recall_at_20": 0.37988619567566934,
-     "mrr": 0.4521063832543138
-    },
-    "newest_first": {
-     "ndcg_at_10": 0.5739641500053296,
-     "recall_at_20": 0.6008771929824561,
-     "mrr": 0.7555555555555555
-    },
-    "bm25": {
-     "ndcg_at_10": 0.4338449443181404,
-     "recall_at_20": 0.6800334168755221,
-     "mrr": 0.5772058823529411
-    },
-    "exact_code": {
-     "ndcg_at_10": 0.0,
-     "recall_at_20": 0.0,
-     "mrr": 0.0
-    },
-    "dense": {
-     "ndcg_at_10": 0.40985306604802885,
-     "recall_at_20": 0.34617794486215536,
-     "mrr": 0.7586206896551724
-    },
-    "hybrid": {
-     "ndcg_at_10": 0.436845698893875,
-     "recall_at_20": 0.6544486215538847,
-     "mrr": 0.6428571428571429
-    }
-   },
-   "best_channel": "bm25",
-   "hybrid_gain": {
-    "random": {
-     "delta": 0.10026362001434112,
-     "ci_low": -0.026398990585454276,
-     "ci_high": 0.30360000326046366
-    },
-    "newest_first": {
-     "delta": -0.1371184511114546,
-     "ci_low": -0.747679900813524,
-     "ci_high": 0.34506149636240674
-    },
-    "bm25": {
-     "delta": 0.0030007545757345794,
-     "ci_low": -0.1501675107524823,
-     "ci_high": 0.12445416351129737
+     "delta": -0.015947824156991433,
+     "ci_low": -0.04367195321364624,
+     "ci_high": 0.0024113116819824976
     }
    }
   },
@@ -1307,22 +4022,22 @@
    "track": "track1_pre_recall",
    "pool": "original",
    "split": "all",
-   "cases": 11,
+   "cases": 26,
    "modes": {
     "random": {
-     "ndcg_at_10": 0.195913954059146,
-     "recall_at_20": 0.3321180842746173,
-     "mrr": 0.2836473711765686
+     "ndcg_at_10": 0.06321259316957038,
+     "recall_at_20": 0.08598911228633824,
+     "mrr": 0.09570318884234283
     },
     "newest_first": {
-     "ndcg_at_10": 0.6184216997798692,
-     "recall_at_20": 0.6912280701754386,
-     "mrr": 0.6816454013822435
+     "ndcg_at_10": 0.14924331667090435,
+     "recall_at_20": 0.21704903283850652,
+     "mrr": 0.1692876205551762
     },
     "bm25": {
-     "ndcg_at_10": 0.36825673089247374,
-     "recall_at_20": 0.6109212425001899,
-     "mrr": 0.5063046912980068
+     "ndcg_at_10": 0.1474382945297279,
+     "recall_at_20": 0.13952019435076393,
+     "mrr": 0.18469553308191508
     },
     "exact_code": {
      "ndcg_at_10": 0.0,
@@ -1330,32 +4045,32 @@
      "mrr": 0.0
     },
     "dense": {
-     "ndcg_at_10": 0.3787012867633909,
-     "recall_at_20": 0.47815561631351106,
-     "mrr": 0.4912661093695576
+     "ndcg_at_10": 0.1207884600512185,
+     "recall_at_20": 0.12426445753770915,
+     "mrr": 0.18069259386482284
     },
     "hybrid": {
-     "ndcg_at_10": 0.3114275641929756,
-     "recall_at_20": 0.401617680565049,
-     "mrr": 0.4593222619626363
+     "ndcg_at_10": 0.14136977643238577,
+     "recall_at_20": 0.1480220389106474,
+     "mrr": 0.18861247606824266
     }
    },
-   "best_channel": "dense",
+   "best_channel": "bm25",
    "hybrid_gain": {
     "random": {
-     "delta": 0.1155136101338297,
-     "ci_low": -0.026194499807664105,
-     "ci_high": 0.285155961644791
+     "delta": 0.07815718326281539,
+     "ci_low": -0.008989835931823061,
+     "ci_high": 0.1887037508423462
     },
     "newest_first": {
-     "delta": -0.3069941355868936,
-     "ci_low": -0.6171102953568444,
-     "ci_high": 0.007799409791390741
+     "delta": -0.007873540238518585,
+     "ci_low": -0.11350510825013103,
+     "ci_high": 0.1010382897979348
     },
-    "dense": {
-     "delta": -0.06727372257041524,
-     "ci_low": -0.2607184468620044,
-     "ci_high": 0.07128798320695974
+    "bm25": {
+     "delta": -0.006068518097342119,
+     "ci_low": -0.05464185280624068,
+     "ci_high": 0.039120867425970374
     }
    }
   },
@@ -1363,134 +4078,22 @@
    "track": "track1_pre_recall",
    "pool": "date_matched",
    "split": "test",
-   "cases": 3,
-   "modes": {
-    "random": {
-     "ndcg_at_10": 0.7052082024531819,
-     "recall_at_20": 1.0,
-     "mrr": 0.7032406893518003
-    },
-    "newest_first": {
-     "ndcg_at_10": 0.7089210975821475,
-     "recall_at_20": 1.0,
-     "mrr": 0.7777777777777778
-    },
-    "bm25": {
-     "ndcg_at_10": 0.8115521693731607,
-     "recall_at_20": 0.9333333333333332,
-     "mrr": 1.0
-    },
-    "exact_code": {
-     "ndcg_at_10": 0.0,
-     "recall_at_20": 0.0,
-     "mrr": 0.0
-    },
-    "dense": {
-     "ndcg_at_10": 0.7451177725506462,
-     "recall_at_20": 1.0,
-     "mrr": 0.5833333333333334
-    },
-    "hybrid": {
-     "ndcg_at_10": 0.7616716148656715,
-     "recall_at_20": 1.0,
-     "mrr": 0.7777777777777778
-    }
-   },
-   "best_channel": "bm25",
-   "hybrid_gain": {
-    "random": {
-     "delta": 0.05646341241248957,
-     "ci_low": -0.1579619243050997,
-     "ci_high": 0.179633168454166
-    },
-    "newest_first": {
-     "delta": 0.05275051728352396,
-     "ci_low": -0.2664548563219089,
-     "ci_high": 0.3555260691075704
-    },
-    "bm25": {
-     "delta": -0.04988055450748922,
-     "ci_low": -0.2611239116996322,
-     "ci_high": 0.18097131664969335
-    }
-   }
-  },
-  {
-   "track": "track1_pre_recall",
-   "pool": "date_matched",
-   "split": "train",
-   "cases": 3,
-   "modes": {
-    "random": {
-     "ndcg_at_10": 0.5113239001530485,
-     "recall_at_20": 0.6772486772486772,
-     "mrr": 0.6972381989568509
-    },
-    "newest_first": {
-     "ndcg_at_10": 0.4738320080282095,
-     "recall_at_20": 0.6931216931216931,
-     "mrr": 0.7222222222222222
-    },
-    "bm25": {
-     "ndcg_at_10": 0.4694271021027234,
-     "recall_at_20": 0.49206349206349204,
-     "mrr": 0.7083333333333334
-    },
-    "exact_code": {
-     "ndcg_at_10": 0.0,
-     "recall_at_20": 0.0,
-     "mrr": 0.0
-    },
-    "dense": {
-     "ndcg_at_10": 0.5559545435970874,
-     "recall_at_20": 0.6984126984126985,
-     "mrr": 0.8333333333333334
-    },
-    "hybrid": {
-     "ndcg_at_10": 0.5472274399153583,
-     "recall_at_20": 0.7142857142857143,
-     "mrr": 0.7333333333333334
-    }
-   },
-   "best_channel": "dense",
-   "hybrid_gain": {
-    "random": {
-     "delta": 0.03590353976230981,
-     "ci_low": -0.21161794860567826,
-     "ci_high": 0.24670459588946825
-    },
-    "newest_first": {
-     "delta": 0.07339543188714877,
-     "ci_low": -0.24862590721324188,
-     "ci_high": 0.3058230803522249
-    },
-    "dense": {
-     "delta": -0.008727103681729104,
-     "ci_low": -0.08091255419640375,
-     "ci_high": 0.05473124315121644
-    }
-   }
-  },
-  {
-   "track": "track1_pre_recall",
-   "pool": "date_matched",
-   "split": "all",
    "cases": 6,
    "modes": {
     "random": {
-     "ndcg_at_10": 0.6082660513031152,
-     "recall_at_20": 0.8386243386243386,
-     "mrr": 0.7002394441543256
+     "ndcg_at_10": 0.6233471786626082,
+     "recall_at_20": 0.8734335839598998,
+     "mrr": 0.7007463567308824
     },
     "newest_first": {
-     "ndcg_at_10": 0.5913765528051785,
-     "recall_at_20": 0.8465608465608465,
-     "mrr": 0.75
+     "ndcg_at_10": 0.7205856213560339,
+     "recall_at_20": 0.8822055137844611,
+     "mrr": 1.0
     },
     "bm25": {
-     "ndcg_at_10": 0.640489635737942,
-     "recall_at_20": 0.7126984126984127,
-     "mrr": 0.8541666666666666
+     "ndcg_at_10": 0.6413836029367522,
+     "recall_at_20": 0.7189223057644111,
+     "mrr": 0.9166666666666666
     },
     "exact_code": {
      "ndcg_at_10": 0.0,
@@ -1498,41 +4101,156 @@
      "mrr": 0.0
     },
     "dense": {
-     "ndcg_at_10": 0.6505361580738668,
-     "recall_at_20": 0.8492063492063492,
-     "mrr": 0.7083333333333334
+     "ndcg_at_10": 0.818674245154432,
+     "recall_at_20": 0.9530075187969924,
+     "mrr": 0.875
     },
     "hybrid": {
-     "ndcg_at_10": 0.6544495273905149,
-     "recall_at_20": 0.8571428571428571,
-     "mrr": 0.7555555555555555
+     "ndcg_at_10": 0.8632321936130452,
+     "recall_at_20": 0.961779448621554,
+     "mrr": 0.8888888888888888
     }
    },
    "best_channel": "dense",
    "hybrid_gain": {
     "random": {
-     "delta": 0.04618347608739969,
-     "ci_low": -0.09009310494413818,
-     "ci_high": 0.1788364156298017
+     "delta": 0.23988501495043701,
+     "ci_low": 0.06561611388259832,
+     "ci_high": 0.3765090208112939
     },
     "newest_first": {
-     "delta": 0.06307297458533638,
-     "ci_low": -0.132998677580488,
-     "ci_high": 0.2519368688239429
+     "delta": 0.14264657225701133,
+     "ci_low": -0.034122855138543996,
+     "ci_high": 0.2775377697762153
     },
     "dense": {
-     "delta": 0.003913369316648055,
-     "ci_low": -0.06913003962625441,
-     "ci_high": 0.08607865211808659
+     "delta": 0.044557948458613196,
+     "ci_low": -0.009323301233053935,
+     "ci_high": 0.09243598522267983
+    }
+   }
+  },
+  {
+   "track": "track1_pre_recall",
+   "pool": "date_matched",
+   "split": "train",
+   "cases": 3,
+   "modes": {
+    "random": {
+     "ndcg_at_10": 0.5,
+     "recall_at_20": 0.3377255925201131,
+     "mrr": 0.6950745454075182
+    },
+    "newest_first": {
+     "ndcg_at_10": 0.4616229641994456,
+     "recall_at_20": 0.3243922591867797,
+     "mrr": 0.7222222222222222
+    },
+    "bm25": {
+     "ndcg_at_10": 0.5183145109747295,
+     "recall_at_20": 0.3773602957164601,
+     "mrr": 0.5666666666666667
+    },
+    "exact_code": {
+     "ndcg_at_10": 0.0,
+     "recall_at_20": 0.0,
+     "mrr": 0.0
+    },
+    "dense": {
+     "ndcg_at_10": 0.503172289120153,
+     "recall_at_20": 0.31054577081974344,
+     "mrr": 0.8333333333333334
+    },
+    "hybrid": {
+     "ndcg_at_10": 0.5025131342557606,
+     "recall_at_20": 0.3243922591867797,
+     "mrr": 0.7222222222222222
+    }
+   },
+   "best_channel": "bm25",
+   "hybrid_gain": {
+    "random": {
+     "delta": 0.0025131342557605887,
+     "ci_low": -0.35534750756693567,
+     "ci_high": 0.43056877806322263
+    },
+    "newest_first": {
+     "delta": 0.04089017005631498,
+     "ci_low": -0.41024642020942603,
+     "ci_high": 0.31204907722178055
+    },
+    "bm25": {
+     "delta": -0.015801376718968824,
+     "ci_low": -0.17128999482749604,
+     "ci_high": 0.13380771181592344
+    }
+   }
+  },
+  {
+   "track": "track1_pre_recall",
+   "pool": "date_matched",
+   "split": "all",
+   "cases": 9,
+   "modes": {
+    "random": {
+     "ndcg_at_10": 0.5822314524417388,
+     "recall_at_20": 0.6948642534799708,
+     "mrr": 0.6988557529564277
+    },
+    "newest_first": {
+     "ndcg_at_10": 0.6342647356371711,
+     "recall_at_20": 0.6962677622519007,
+     "mrr": 0.9074074074074073
+    },
+    "bm25": {
+     "ndcg_at_10": 0.6003605722827446,
+     "recall_at_20": 0.605068302415094,
+     "mrr": 0.8
+    },
+    "exact_code": {
+     "ndcg_at_10": 0.0,
+     "recall_at_20": 0.0,
+     "mrr": 0.0
+    },
+    "dense": {
+     "ndcg_at_10": 0.7135069264763391,
+     "recall_at_20": 0.7388536028045761,
+     "mrr": 0.8611111111111112
+    },
+    "hybrid": {
+     "ndcg_at_10": 0.742992507160617,
+     "recall_at_20": 0.7493170521432959,
+     "mrr": 0.8333333333333334
+    }
+   },
+   "best_channel": "dense",
+   "hybrid_gain": {
+    "random": {
+     "delta": 0.1607610547188782,
+     "ci_low": -0.028010020150816713,
+     "ci_high": 0.3276820709599932
+    },
+    "newest_first": {
+     "delta": 0.10872777152344587,
+     "ci_low": -0.08085987825237625,
+     "ci_high": 0.2604139649312162
+    },
+    "dense": {
+     "delta": 0.029485580684278003,
+     "ci_low": -0.03725059978059591,
+     "ci_high": 0.0892644688462114
     }
    }
   }
  ],
  "notes": [
-  "17 recalls initiated from 2026 on are a reserved holdout. Their outcomes were not read.",
+  "44 recalls initiated from 2026 on are a reserved holdout. Their outcomes were not read.",
   "Excluded recall t1:89820 (track1_pre_recall, train, too_few_searchable_positives): 0 searchable and 2 unsearchable positives",
+  "Excluded recall t1:94994 (track1_pre_recall, test, too_few_searchable_positives): 0 searchable and 1 unsearchable positives",
   "Excluded recall t1:97502 (track1_pre_recall, test, too_few_positives_under_recall_k_numbers): 1 searchable and 0 unsearchable positives",
-  "Excluded recall t2:84579 (track2_h9_blinded, train, too_few_searchable_positives): 4 searchable and 23 unsearchable positives",
-  "Excluded recall t2:94589 (track2_h9_blinded, test, too_few_searchable_positives): 1 searchable and 4 unsearchable positives"
+  "Excluded recall t2:94225 (track2_h9_blinded, test, too_few_searchable_positives): 4 searchable and 1 unsearchable positives",
+  "Excluded recall t2:94566 (track2_h9_blinded, test, too_few_searchable_positives): 0 searchable and 22 unsearchable positives",
+  "Excluded recall t2:94589 (track2_h9_blinded, test, too_few_searchable_positives): 1 searchable and 4 unsearchable positives",
+  "Excluded recall t2:97669 (track2_h9_blinded, test, too_few_searchable_positives): 4 searchable and 1 unsearchable positives"
  ]
 }

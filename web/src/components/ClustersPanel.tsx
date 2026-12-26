@@ -15,7 +15,7 @@ export function ClustersPanel({ clusters, onSelectCode }: ClustersPanelProps) {
             <span className="badge mono">{clusters.length}</span>
           </h2>
           <div className="panel-subtitle">
-            Percentages are shares of the reports grouped here, not failure rates. Select a code to search for it.
+            Groups the newest 250 reports at most. Percentages are shares of the reports grouped here, not failure rates. Select a code to search for it.
           </div>
         </div>
       </div>
