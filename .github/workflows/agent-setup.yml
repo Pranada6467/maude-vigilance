@@ -1,0 +1,50 @@
+name: Agent setup
+
+# Proves that a fresh Linux clone can run what a cloud agent session relies on.
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fresh-clone:
+    name: Set up, launch and check a fresh clone
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run the Hoplite setup command
+        run: bash -c "$(jq -r .scripts.setup.command .hoplite/settings.json)"
+
+      - name: Run the Hoplite check command
+        run: bash -c "$(jq -r .scripts.check.command .hoplite/settings.json)"
+
+      - name: Launch with the verify skill and look up a device
+        run: |
+          .agents/skills/verify/control launch > /tmp/launch.log 2>&1 &
+          timeout 60 sh -c 'until grep -q "running on" /tmp/launch.log; do sleep 1; done' || {
+            cat /tmp/launch.log; exit 1; }
+          pid=$(sed -n 's/.*server process \[\([0-9]*\)\].*/\1/p' /tmp/launch.log)
+          port=$(sed -n 's/.*running on http:\/\/127.0.0.1:\([0-9]*\).*/\1/p' /tmp/launch.log)
+          .claude/skills/verify/control doctor "$pid" "$port"
+          curl -fsS "http://127.0.0.1:$port/api/entities/resolve?k_number=K111386&as_of_date=2022-03-18" \
+            | jq -e '(.timeline | length > 0) and (tostring | contains("K111386"))'
+          kill "$pid"
+
+      - name: Start the Hoplite preview command
+        run: |
+          bash -c "$(jq -r .scripts.run.command .hoplite/settings.json)" &
+          curl -fsS --retry 30 --retry-delay 1 --retry-connrefused http://127.0.0.1:3000/api/health

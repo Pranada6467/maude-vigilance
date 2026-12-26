@@ -1,0 +1,40 @@
+#!/bin/bash
+set -euo pipefail
+case "${1:-}" in
+  launch)
+    test -s data/revamp.db && test -s web/dist/index.html || {
+      echo 'Run scripts/setup.sh first.' >&2
+      exit 1
+    }
+    scratch=$(mktemp -d data/verify-db.XXXXXXXX)
+    trap 'rm -rf "$scratch"' EXIT
+    cp data/revamp.db "$scratch/sample.db"
+    DATABASE_URL="sqlite:///$scratch/sample.db" DATA_DIR="$scratch" \
+      .venv/bin/uvicorn revamp.api.app:create_app --factory --host 127.0.0.1 --port 0
+    ;;
+  doctor)
+    pid=${2:?Use the server PID from launch}
+    port=${3:?Use the port from launch}
+    if command -v lsof >/dev/null; then
+      lsof -nP -a -p "$pid" -iTCP:"$port" -sTCP:LISTEN | grep "127.0.0.1:$port " >/dev/null
+    else
+      ss -ltnp "sport = :$port" | grep "pid=$pid," >/dev/null
+    fi || {
+      echo 'PID does not own this listener. Check launch output.' >&2
+      exit 1
+    }
+    url="http://127.0.0.1:$port"
+    curl -fsS "$url/" | cmp - web/dist/index.html
+    curl -fsS "$url/api/health" | .venv/bin/python -c '
+import json, sys
+h = json.load(sys.stdin)
+if h["status"] != "ok" or h["complete_years"] or not h["searchable_reports"] or not h["top_entity_count"]:
+    sys.exit("Expected searchable sample data. Check data/revamp.db.")
+print(json.dumps(h))'
+    ;;
+  *)
+    echo 'From repo root: control launch (foreground, Ctrl-C to discard private DB)
+                control doctor PID PORT (check listener, build and sample health)'
+    test "${1:-}" = --help
+    ;;
+esac
