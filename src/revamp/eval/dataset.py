@@ -14,7 +14,7 @@ import random
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field, replace
-from datetime import date
+from datetime import date, timedelta
 from typing import Literal
 
 from revamp.db.repository import Repository
@@ -345,16 +345,16 @@ def date_matched_case(
             repo, case_search_scope(case), embedding_dim=embedding_dim
         ).searchable.items()
     }
-    unused = received.keys() - case.positive_ids
+    unused: dict[date, list[str]] = defaultdict(list)
+    for key in sorted(received.keys() - case.positive_ids, reverse=True):
+        unused[received[key]].append(key)  # The first key of a day is last, where pop() takes it.
     pairs: dict[str, str] = {}
     for positive in sorted(case.positive_ids & received.keys(), key=lambda k: (received[k], k)):
-        gap, partner = min(
-            ((abs((received[key] - received[positive]).days), key) for key in unused),
-            default=(DATE_MATCH_WINDOW_DAYS + 1, ""),
-        )
-        if gap <= DATE_MATCH_WINDOW_DAYS:
-            pairs[positive] = partner
-            unused.discard(partner)
+        for gap in range(DATE_MATCH_WINDOW_DAYS + 1):
+            days = [received[positive] + timedelta(days=days) for days in (-gap, gap)]
+            if on_file := [day for day in days if unused.get(day)]:
+                pairs[positive] = unused[min(on_file, key=lambda day: unused[day][-1])].pop()
+                break
     return replace(
         case,
         positive_ids=set(pairs),

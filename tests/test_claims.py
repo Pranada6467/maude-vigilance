@@ -16,7 +16,7 @@ import pytest
 
 from revamp.db.shared import build_timeline
 from revamp.dossier.renderer import DEFAULT_DATA_CAVEATS
-from revamp.eval.report import load_published_report, render_readme_block
+from revamp.eval.report import FULL, SAMPLE, Publication, render_published_block
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -89,12 +89,14 @@ def test_timeline_keeps_empty_months_and_never_changes_a_count() -> None:
     assert build_timeline([]) == []
 
 
-def test_readme_shows_exactly_the_published_run() -> None:
-    report = load_published_report()
+@pytest.mark.parametrize("kept", [FULL, SAMPLE], ids=["full", "sample"])
+def test_each_page_shows_exactly_its_published_run(kept: Publication) -> None:
+    report = kept.load()
     assert report is not None
     assert report.git_dirty is False
     assert report.embedder is not None and report.embedder.backend == "fastembed-onnx"
-    assert render_readme_block(report) in (ROOT / "README.md").read_text(encoding="utf-8")
+    shown = (ROOT / kept.document).read_text(encoding="utf-8")
+    assert render_published_block(report, kept.data) in shown
 
 
 def _facts() -> dict[str, Any]:
@@ -109,7 +111,7 @@ def test_documents_quote_the_measured_facts() -> None:
     assert f"holds {facts['database']['reports']:,} reports" in readme
     assert f"roughly {total / 1e6:.1f} million" in readme
     assert f"{facts['database']['reports']:,}-report SQLite sample" in readme
-    published = load_published_report()
+    published = SAMPLE.load()
     assert published is not None and published.db_sha256 == facts["database"]["content_sha256"]
 
 

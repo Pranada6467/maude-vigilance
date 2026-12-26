@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import itertools
 import random
+from dataclasses import replace
 from datetime import date, timedelta
 from statistics import fmean
 
@@ -161,6 +162,14 @@ def test_date_matching_pairs_each_positive_within_ninety_days() -> None:
     assert matched.candidate_pool_ids == {*matched.positive_ids, "200", "201", "202", "203"}
     # The case itself keeps all of its positives.
     assert len(case.positive_ids) == 5
+
+
+def test_date_matching_takes_the_nearest_day_then_the_lowest_number() -> None:
+    # Report 100 has one other report the day before it (200) and two the day after (101, 201).
+    repo = _dated_repo([-1, 1, 30, 31, 32], initiated=date(2025, 1, 1))
+    (case,) = build_dual_track_dataset(repo).track2_cases
+    matched = date_matched_case(repo, replace(case, positive_ids={"100"}), embedding_dim=384)
+    assert matched.candidate_pool_ids == {"100", "101"}
 
 
 @pytest.mark.parametrize(("pairs", "scored"), [(5, True), (4, False)])

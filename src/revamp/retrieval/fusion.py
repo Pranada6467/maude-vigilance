@@ -14,6 +14,9 @@ KEYWORD_WEIGHT, MEANING_WEIGHT = 1.0, 2.0
 # How much of a report's final score comes from its neighbours, how sharply near ones count for
 # more than far ones, and how many steps the support travels.
 NEIGHBOR_SHARE, NEIGHBOR_SHARPNESS, NEIGHBOR_STEPS = 0.7, 8.0, 3
+# Only the evaluation ranks more reports than this at once. The app weighs up 4,500 at most.
+_WHOLE_MATRIX = 6_000
+_BLOCK = 2_000
 
 _SENTENCE = re.compile(r"(?<=[.;])\s+")
 _DEVICE_DESCRIPTION = re.compile(
@@ -79,10 +82,35 @@ def share_with_neighbors(
     weight = 1.0 / copies[narrative]
     centred = vectors - np.average(vectors, axis=0, weights=weight)
     centred /= np.linalg.norm(centred, axis=1, keepdims=True) + 1e-9
+    if len(scores) > _WHOLE_MATRIX:
+        return _share_in_blocks(scores, centred, narrative, copies)
     support = np.exp(NEIGHBOR_SHARPNESS * (centred @ centred.T)) * weight
     support[narrative[:, None] == narrative] = 0.0
     support /= support.sum(axis=1, keepdims=True)
     own = shared = standardize(scores)
     for _ in range(NEIGHBOR_STEPS):
         shared = (1 - NEIGHBOR_SHARE) * own + NEIGHBOR_SHARE * (support @ shared)
+    return shared
+
+
+def _share_in_blocks(
+    scores: np.ndarray, centred: np.ndarray, narrative: np.ndarray, copies: np.ndarray
+) -> np.ndarray:
+    """Do the same sum one block of narratives at a time, as the whole table would not fit.
+
+    Copies of a narrative have the same neighbours, so each narrative needs only one row, and its
+    copies count together as their average.
+    """
+    first = np.unique(narrative, return_index=True)[1]
+    distinct = centred[first].astype(np.float32)
+    own = shared = standardize(scores)
+    for _ in range(NEIGHBOR_STEPS):
+        average = np.bincount(narrative, weights=shared) / copies
+        support = np.empty(len(copies))
+        for start in range(0, len(copies), _BLOCK):
+            near = np.exp(NEIGHBOR_SHARPNESS * (distinct[start : start + _BLOCK] @ distinct.T))
+            rows = np.arange(len(near))
+            near[rows, start + rows] = 0.0
+            support[start : start + _BLOCK] = (near @ average) / near.sum(axis=1, dtype=np.float64)
+        shared = (1 - NEIGHBOR_SHARE) * own + NEIGHBOR_SHARE * support[narrative]
     return shared

@@ -573,7 +573,8 @@ def test_published_run_is_served_only_for_the_data_it_scored(
         passed_all_gates=False,
         gates=[],
     )
-    monkeypatch.setattr("revamp.api.routes.load_published_report", lambda: published)
+    other = published.model_copy(update={"run_id": "eval-other", "db_sha256": "1" * 64})
+    monkeypatch.setattr("revamp.api.routes.load_published_reports", lambda: [other, published])
     latest = client.get("/api/eval/latest").json()
     assert latest.get("run_id") == ("eval-published" if same_data else None)
 

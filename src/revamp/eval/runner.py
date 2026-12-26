@@ -22,9 +22,10 @@ from revamp.eval.gates import (
     evaluate_g4_span_grounding,
 )
 from revamp.eval.report import (
-    PUBLISHED_REPORT,
+    FULL,
+    SAMPLE,
     render_eval_markdown,
-    replace_readme_block,
+    replace_published_block,
     write_report_files,
 )
 from revamp.models import EvalReport, ModelProvenance
@@ -208,20 +209,21 @@ def cmd_run(
 
 @app.command("publish")
 def cmd_publish(database_url: _DatabaseUrl = None) -> None:
-    """Replace the committed report and the README results with a fresh run from a clean commit."""
+    """Replace the committed report on this data and its page with a run from a clean commit."""
     if _detect_git_state()[1] is not False:
         typer.echo("Commit first: a published run must name the exact code it ran.", err=True)
         raise typer.Exit(code=1)
     repo = create_repository(database_url=database_url, settings=get_settings())
     try:
+        kept = FULL if repo.complete_years() else SAMPLE
         report = run_evaluation(repo, persist=False)
     finally:
         repo.close()
     package_dir = Path(__file__).resolve().parent
-    readme = package_dir.parents[2] / "README.md"
-    updated = replace_readme_block(readme.read_text(encoding="utf-8"), report)
-    (package_dir / PUBLISHED_REPORT).write_text(
+    page = package_dir.parents[2] / kept.document
+    updated = replace_published_block(page.read_text(encoding="utf-8"), report, kept.data)
+    (package_dir / kept.report).write_text(
         report.model_dump_json(indent=1) + "\n", encoding="utf-8"
     )
-    readme.write_text(updated, encoding="utf-8")
-    typer.echo(f"Published {report.run_id}. Commit README.md and {PUBLISHED_REPORT}.")
+    page.write_text(updated, encoding="utf-8")
+    typer.echo(f"Published {report.run_id}. Commit {kept.document} and {kept.report}.")

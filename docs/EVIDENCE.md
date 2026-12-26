@@ -10,7 +10,7 @@ Three results are plain failures or open questions: gate G2 fails, gate G3 is in
 | --- | --- | --- |
 | The data is a small sample gathered around recalls | `test_every_surface_that_shows_counts_says_the_reports_are_a_sample` | Holds. README, API, dossier and web pages all say so. |
 | Sizes, dates and FDA totals in README and SPEC | `test_documents_quote_the_measured_facts`, `test_the_facts_are_still_true_of_the_released_database` | Holds. `scripts/measure_facts.py` writes them. The database is measured again when it is present. The FDA totals are a dated snapshot and need the network to refresh. |
-| README evaluation is the published run | `test_readme_shows_exactly_the_published_run`, `test_publishing_refuses_uncommitted_code` | Holds. |
+| README evaluation is the published run | `test_each_page_shows_exactly_its_published_run`, `test_publishing_refuses_uncommitted_code` | Holds. |
 | The app shows an evaluation only for the data it serves | `test_published_run_is_served_only_for_the_data_it_scored` | Holds. |
 | Missing months are shown as zero | `test_timeline_keeps_empty_months_and_never_changes_a_count` | Holds. The old chart skipped them. |
 | Every quote is an exact piece of its report | `test_a_quote_that_differs_by_one_character_is_not_exact`, `test_quotes_are_rechecked_against_the_report_they_cite`, `test_an_inexact_quote_is_never_shown` | Holds. An exact quote shows what the report says, not that it is true. |

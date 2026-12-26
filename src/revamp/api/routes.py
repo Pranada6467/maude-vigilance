@@ -32,7 +32,7 @@ from revamp.dossier.renderer import (
     render_html,
     render_markdown,
 )
-from revamp.eval.report import load_published_report
+from revamp.eval.report import load_published_reports
 from revamp.evidence import VALID_PRODUCT_CODES, load_device_evidence
 from revamp.ingest.codes import query_codes
 from revamp.models import (
@@ -72,12 +72,12 @@ def _get_retriever(request: Request) -> Any:
 
 
 def _get_eval_report(request: Request, fingerprint: str | None = None) -> EvalReport | None:
-    """Return the published run, else the latest stored one, if it scored exactly this data."""
+    """Return a published run, else the latest stored one, if it scored exactly this data."""
     state = request.app.state
     repo = _get_repo(request)
-    if not hasattr(state, "published_eval"):
-        state.published_eval = load_published_report()
-    candidates = [run for run in (state.published_eval, repo.get_latest_eval_run()) if run]
+    if not hasattr(state, "published_evals"):
+        state.published_evals = load_published_reports()
+    candidates = [run for run in (*state.published_evals, repo.get_latest_eval_run()) if run]
     if not candidates:
         return None
     served = fingerprint or repo.data_summary().fingerprint
